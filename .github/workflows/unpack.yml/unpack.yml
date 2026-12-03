@@ -1,0 +1,31 @@
+name: Unpack site zip
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack site zip
+        run: |
+          set -e
+          test -f iombd-website.zip
+          rm -rf /tmp/site && mkdir -p /tmp/site
+          unzip -q iombd-website.zip -d /tmp/site
+          if [ "$(find /tmp/site -mindepth 1 -maxdepth 1 -type d | wc -l)" = "1" ] && [ "$(find /tmp/site -mindepth 1 -maxdepth 1 ! -type d | wc -l)" = "0" ]; then
+            mv /tmp/site/*/* /tmp/site/ 2>/dev/null || true
+            rmdir /tmp/site/*/ 2>/dev/null || true
+          fi
+          test -f /tmp/site/index.html
+          find . -mindepth 1 -maxdepth 1 ! -name '.git' -exec rm -rf {} +
+          cp -a /tmp/site/. .
+          rm -f iombd-website.zip
+      - name: Commit unpacked site
+        run: |
+          git config user.name "monybnn-rgb"
+          git config user.email "monybnn-rgb@users.noreply.github.com"
+          git add -A
+          git commit -m "Add management-platform page with 4 year links" || echo "nothing to commit"
+          git push
