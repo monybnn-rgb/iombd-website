@@ -367,3 +367,16 @@ footer p{color:#bccbb4;margin:0}
 .cert-frame figcaption b{color:#0b3d2e;font-size:1.05rem}
 .cert-frame figcaption span{color:#44544c;font-size:.9rem;line-height:1.6}
 @media (max-width:700px){.cert-grid{grid-template-columns:1fr}}
+
+/* ---- Language switcher (top bar, like the screenshot) ---- */
+.lang-switch{position:relative}
+.lang-btn{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:999px;padding:4px 12px;font:inherit;font-size:.88rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.lang-btn svg{width:15px;height:15px;flex:none}
+.lang-btn .caret{font-size:.7rem}
+.lang-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:220px;background:#fff;color:#1d2b25;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.28);padding:6px;display:none;z-index:300;text-align:left}
+.lang-menu.open{display:block}
+.lang-menu a{display:block;padding:9px 12px;border-radius:8px;color:#1d2b25;text-decoration:none;font-size:.95rem;line-height:1.4}
+.lang-menu a:hover{background:#f1ede0}
+#google_translate_element{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.goog-te-banner-frame{display:none!important}
+body{top:0!important}

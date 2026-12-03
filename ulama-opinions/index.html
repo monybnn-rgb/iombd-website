@@ -149,6 +149,13 @@
   <div class="wrap">
     <span>স্থাপিত: ২০১৯ · অফলাইন প্রতিষ্ঠান: <a href="https://taqwaiombd.madrasha.cloud" target="_blank" rel="noopener">তাক্বওয়া মডেল মাদ্রাসা, রহনপুর, গোমস্তাপুর, চাঁপাইনবাবগঞ্জ</a></span>
     <span>অফিস: <a href="tel:+8801647399303">০১৬৪৭-৩৯৯৩০৩</a> · <a href="https://iombd.com">iombd.com</a></span>
+  <div class="lang-switch notranslate" id="langSwitch">
+  <button class="lang-btn" id="langBtn" type="button" aria-haspopup="true" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9s-1.4 6.4-3.9 9c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z"/></svg>
+    <span id="langLabel">বাংলা / BD</span><span class="caret">▾</span>
+  </button>
+  <div class="lang-menu" id="langMenu" role="menu"></div>
+</div>
   </div>
 </div>
 
@@ -253,6 +260,95 @@
   function onScroll(){ bar.classList.toggle('show', window.scrollY>520); }
   window.addEventListener('scroll', onScroll, {passive:true});
   onScroll();
+})();
+</script>
+
+
+<div id="google_translate_element" aria-hidden="true"></div>
+<script>
+function googleTranslateElementInit(){try{new google.translate.TranslateElement({pageLanguage:'bn',includedLanguages:'en,bn,ar,hi,ur,as,sw,id,tr',autoDisplay:false},'google_translate_element');}catch(e){}}
+</script>
+<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+<script>
+(function(){
+  var LANGS=[
+    {code:'en',label:'Switch to English',name:'English / EN'},
+    {code:'bn',label:'বাংলা',name:'বাংলা / BD'},
+    {code:'ar',label:'العربية',name:'العربية'},
+    {code:'hi',label:'हिन्दी',name:'हिन्दी'},
+    {code:'ur',label:'اردو',name:'اردو'},
+    {code:'as',label:'অসমীয়া',name:'অসমীয়া'},
+    {code:'sw',label:'Kiswahili',name:'Kiswahili'},
+    {code:'id',label:'Bahasa Indonesia',name:'Bahasa Indonesia'},
+    {code:'tr',label:'Türkçe',name:'Türkçe'}
+  ];
+  function byCode(c){for(var i=0;i<LANGS.length;i++)if(LANGS[i].code===c)return LANGS[i];return LANGS[1];}
+  function currentLang(){
+    var m=document.cookie.match(/(?:^|; )googtrans=\/bn\/([a-z]{2})/);
+    if(m)return m[1];
+    if(location.hostname.indexOf('.translate.goog')>-1){
+      var q=new URLSearchParams(location.search);
+      if(q.get('_x_tr_tl'))return q.get('_x_tr_tl');
+    }
+    return 'bn';
+  }
+  var cur=currentLang();
+  var label=document.getElementById('langLabel');
+  if(label)label.textContent=byCode(cur).name;
+  var menu=document.getElementById('langMenu');
+  var btn=document.getElementById('langBtn');
+  var wrap=document.getElementById('langSwitch');
+  function originalParts(){
+    var h=location.hostname,p=location.pathname,s=location.search;
+    if(h.slice(-14)==='.translate.goog'){
+      h=h.slice(0,-14).split('-').join('.');
+      var sp=new URLSearchParams(s);
+      ['_x_tr_sl','_x_tr_tl','_x_tr_hl','_x_tr_pto'].forEach(function(k){sp.delete(k);});
+      s=sp.toString()?('?'+sp.toString()):'';
+    }
+    return {host:h,path:p,search:s};
+  }
+  function proxyUrl(code){
+    var o=originalParts();
+    var host=o.host.split('.').join('-')+'.translate.goog';
+    return 'https://'+host+o.path+o.search+(o.search?'&':'?')+'_x_tr_sl=bn&_x_tr_tl='+code+'&_x_tr_hl='+code;
+  }
+  function originalUrl(){var o=originalParts();return 'https://'+o.host+o.path+o.search;}
+  function setLang(code){
+    if(code==='bn'){
+      document.cookie='googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+      document.cookie='googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain='+location.hostname+';';
+      location.href=originalUrl();
+      return;
+    }
+    if(window.google&&google.translate){
+      var v='/bn/'+code;
+      document.cookie='googtrans='+v+'; path=/;';
+      document.cookie='googtrans='+v+'; path=/; domain='+location.hostname+';';
+      location.reload();
+    }else{
+      location.href=proxyUrl(code);
+    }
+  }
+  ['en','bn','ar','hi','ur','as','sw','id','tr'].forEach(function(code){
+    if(code===cur)return;
+    var L=byCode(code);
+    var a=document.createElement('a');
+    a.href=code==='bn'?originalUrl():proxyUrl(code);
+    a.setAttribute('role','menuitem');
+    a.textContent=(code==='en'&&cur==='bn')?'Switch to English':(code==='bn'?'বাংলায় ফিরে যান (Switch to Bengali)':L.label);
+    a.addEventListener('click',function(e){e.preventDefault();setLang(code);});
+    menu.appendChild(a);
+  });
+  btn.addEventListener('click',function(e){
+    e.stopPropagation();
+    var open=menu.classList.toggle('open');
+    btn.setAttribute('aria-expanded',open?'true':'false');
+  });
+  document.addEventListener('click',function(e){
+    if(!wrap.contains(e.target)){menu.classList.remove('open');btn.setAttribute('aria-expanded','false');}
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'){menu.classList.remove('open');btn.setAttribute('aria-expanded','false');}});
 })();
 </script>
 
