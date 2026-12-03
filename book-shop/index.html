@@ -77,8 +77,8 @@
 </div>
 </div>
 <script>
-function openShop(btn){var b=btn.getAttribute('data-book');document.getElementById('shopBook').textContent=b;document.getElementById('shopWa').href='https://wa.me/8801647399303?text='+encodeURIComponent('আসসালামু আলাইকুম, আমি "'+b+'" বইটি কিনতে চাই। পেমেন্ট করেছি, TrxID: ');var m=document.getElementById('shopModal');m.hidden=false;document.body.style.overflow='hidden';}
-function closeShop(){document.getElementById('shopModal').hidden=true;document.body.style.overflow='';}
+function openShop(btn){var b=btn.getAttribute('data-book');document.getElementById('shopBook').textContent=b;document.getElementById('shopWa').href='https://wa.me/8801647399303?text='+encodeURIComponent('আসসালামু আলাইকুম, আমি "'+b+'" বইটি কিনতে চাই। পেমেন্ট করেছি, TrxID: ');var m=document.getElementById('shopModal');m.hidden=false;m.style.display='flex';document.body.style.overflow='hidden';}
+function closeShop(){var m=document.getElementById('shopModal');m.hidden=true;m.style.display='none';document.body.style.overflow='';}
 document.getElementById('shopModal').addEventListener('click',function(e){if(e.target===this)closeShop();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeShop();});
 </script>
