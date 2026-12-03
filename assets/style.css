@@ -401,3 +401,38 @@ body{top:0!important}
 .donate-verse .ar{font-size:1.35rem;line-height:2}
 .donate-verse p{margin:10px 0 0}
 @media(max-width:700px){.donate-grid{grid-template-columns:1fr}}
+
+/* ---- Floating contact buttons ---- */
+.float-wa{position:fixed;left:16px;bottom:16px;z-index:999;display:flex;align-items:center;gap:8px;text-decoration:none}
+.float-wa .ic{width:56px;height:56px;border-radius:50%;background:#25D366;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.float-wa .ic svg{width:30px;height:30px}
+.float-wa .lbl{background:#fff;color:#1d2b25;color-scheme:light;border-radius:20px;padding:7px 12px;font-size:.9rem;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.float-call{position:fixed;left:22px;bottom:84px;z-index:999;width:44px;height:44px;border-radius:50%;background:var(--emerald);display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.28);text-decoration:none}
+.float-call svg{width:22px;height:22px}
+.float-msg{position:fixed;right:16px;bottom:16px;z-index:999;display:flex;align-items:center;gap:8px;text-decoration:none}
+.float-msg .ic{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.28)}
+.float-msg .ic svg{width:56px;height:56px}
+.float-msg .lbl{background:#fff;color:#1d2b25;color-scheme:light;border-radius:20px;padding:7px 12px;font-size:.9rem;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+@media(max-width:700px){.float-wa .lbl,.float-msg .lbl{display:none}}
+
+/* ---- Login panel (header dropdown) ---- */
+.login-wrap{position:relative;display:inline-flex}
+.login-btn svg{width:18px;height:18px}
+.login-menu{display:none;position:absolute;top:calc(100% + 8px);right:0;min-width:280px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;z-index:70}
+.login-wrap:hover .login-menu,.login-menu.open{display:block}
+.login-menu a{display:block;padding:10px 14px;border-radius:8px;text-decoration:none;color:var(--ink)}
+.login-menu a:hover{background:var(--emerald-soft)}
+.login-menu b{display:block;font-size:1rem}
+.login-menu small{color:var(--muted);font-size:.88rem}
+
+/* ---- Donors list ---- */
+.donor-stats{display:flex;gap:16px;margin:18px 0;flex-wrap:wrap}
+.donor-stat{flex:1;min-width:160px;background:#fff;color:#1d2b25;color-scheme:light;border:1px solid var(--line);border-radius:14px;padding:18px;text-align:center}
+.donor-stat-num{display:block;font-size:1.7rem;font-weight:800;color:#0b3d2e}
+.donor-stat-lbl{display:block;margin-top:4px;color:#44544c}
+.donor-table-wrap{background:#fff;color:#1d2b25;color-scheme:light;border:1px solid var(--line);border-radius:14px;overflow-x:auto}
+.donor-table{width:100%;border-collapse:collapse;min-width:520px}
+.donor-table th,.donor-table td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--line);color:#1d2b25}
+.donor-table th{color:#0b3d2e;background:#f7f3e6}
+.donor-table tr:last-child td{border-bottom:0}
+.donor-msg{text-align:center;color:#44544c;padding:20px 14px}
