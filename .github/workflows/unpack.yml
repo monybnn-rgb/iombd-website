@@ -19,11 +19,13 @@ jobs:
           rm -rf /tmp/unpack
           mkdir -p /tmp/unpack
           unzip -o iombd-website.zip -d /tmp/unpack
-          test -f /tmp/unpack/book-shop/index.html
-          test -f /tmp/unpack/sitemap.xml
-          test -d /tmp/unpack/assets/books
-          test -f /tmp/unpack/assets/fonts/SolaimanLipi.ttf
-          cp -a /tmp/unpack/. .
+          SRC=/tmp/unpack
+          if [ -d /tmp/unpack/iombd-website ]; then SRC=/tmp/unpack/iombd-website; fi
+          test -f "$SRC/book-shop/index.html"
+          test -f "$SRC/sitemap.xml"
+          test -d "$SRC/assets/books"
+          test -f "$SRC/assets/fonts/SolaimanLipi.ttf"
+          cp -a "$SRC"/. .
           rm -f iombd-website.zip
       - name: Commit merged files
         run: |
