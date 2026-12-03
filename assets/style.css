@@ -64,6 +64,9 @@ nav.main .submenu{display:none;position:absolute;top:100%;left:0;min-width:240px
 nav.main .has-sub:hover .submenu,nav.main .has-sub:focus-within .submenu{display:block}
 nav.main .submenu a{display:block;padding:10px 14px;border-radius:8px}
 .mobile-nav a.sub{padding-left:38px;color:var(--emerald-3)}
+/* Management platform cards */
+.plat-icon{width:72px;height:72px;border-radius:50%;background:var(--emerald);color:var(--gold-2);display:flex;align-items:center;justify-content:center}
+.plat-icon svg{width:38px;height:38px}
 @media(min-width:1020px){nav.main{display:flex}}
 .menu-btn{background:var(--emerald);color:#fff;border:0;border-radius:9px;min-width:48px;min-height:48px;font-size:1.25rem;cursor:pointer}
 @media(min-width:1020px){.menu-btn{display:none}}
