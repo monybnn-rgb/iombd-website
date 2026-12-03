@@ -1,0 +1,33 @@
+name: Unpack website zip
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack zip and replace site files
+        run: |
+          set -e
+          unzip -o iombd-website.zip -d _extract
+          if [ "$(ls -1 _extract | wc -l)" -eq 1 ] && [ -d "_extract/$(ls -1 _extract)" ]; then
+            SRC="_extract/$(ls -1 _extract)"
+          else
+            SRC="_extract"
+          fi
+          echo "Source dir: $SRC"
+          ls -la "$SRC"
+          find . -maxdepth 1 -not -name '.' -not -name '.git' -not -name '.github' -not -name '_extract' -not -name 'iombd-website.zip' -exec rm -rf {} +
+          cp -a "$SRC"/. .
+          rm -rf _extract iombd-website.zip
+          git config user.name "monybnn-rgb"
+          git config user.email "monybnn-rgb@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Rename menu item to Sample class" || echo "Nothing to commit"
+          git push
