@@ -1,0 +1,41 @@
+name: Unpack website zip
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'iombd-website.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack iombd-website.zip into repo root
+        run: |
+          set -euo pipefail
+          test -f iombd-website.zip || { echo "iombd-website.zip not found"; exit 1; }
+          unzip -o iombd-website.zip
+          test -d iombd-website || { echo "top-level folder iombd-website/ missing after unzip"; exit 1; }
+          cp -a iombd-website/. .
+          rm -rf iombd-website iombd-website.zip
+          test -f book-shop/index.html || { echo "REFUSING TO COMMIT: book-shop/index.html missing after unpack"; exit 1; }
+          test -f sitemap.xml || { echo "REFUSING TO COMMIT: sitemap.xml missing after unpack"; exit 1; }
+          test -d assets/books || { echo "REFUSING TO COMMIT: assets/books missing after unpack"; exit 1; }
+          echo "Guard checks passed."
+      - name: Commit unpacked site
+        run: |
+          git config user.name "monybnn-rgb"
+          git config user.email "mony.bnn@gmail.com"
+          git add -A
+          git status --short
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+          else
+            git commit -m "Add Ulama opinions page (/ulama-opinions/): 8 videos, sitemap and homepage/teachers links"
+            git push
+          fi
