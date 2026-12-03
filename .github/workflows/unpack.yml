@@ -1,0 +1,36 @@
+name: Unpack website zip
+
+on:
+  push:
+    paths:
+      - 'iombd-website.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack and replace site files
+        run: |
+          set -e
+          rm -rf /tmp/site
+          mkdir -p /tmp/site
+          unzip -o iombd-website.zip -d /tmp/site
+          if [ -f /tmp/site/index.html ]; then
+            SRC=/tmp/site
+          else
+            SRC=$(find /tmp/site -maxdepth 3 -name index.html -print -quit | xargs dirname)
+            echo "Site root detected: $SRC"
+          fi
+          find . -mindepth 1 -maxdepth 1 ! -name '.git' ! -name '.github' ! -name 'iombd-website.zip' -exec rm -rf {} +
+          cp -a "$SRC"/. .
+          rm -f iombd-website.zip
+          git add -A
+          git config user.name "monybnn-rgb"
+          git config user.email "monybnn-rgb@users.noreply.github.com"
+          git commit -m "Add Book Shop page with 35 books at 100 BDT" || echo "Nothing to commit"
+          git push
