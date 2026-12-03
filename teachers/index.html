@@ -55,7 +55,7 @@
       <a href="/book-shop/">বুক শপ</a><a href="/management-platform/">ম্যানেজমেন্ট প্ল্যাটফর্ম</a>
       <a href="/contact/">যোগাযোগ</a>
     </nav>
-    <a class="btn btn-gold btn-sm" href="/contact/" style="margin-left:6px">ভর্তি করুন</a>
+    <a class="btn btn-gold btn-sm" href="/contact/" style="margin-left:6px">ভর্তি করুন</a><a class="btn btn-em btn-sm" href="/donation/" style="margin-left:6px">ডোনেশন</a>
     <button class="menu-btn" id="menuBtn" aria-label="মেনু খুলুন" aria-expanded="false">☰</button>
   </div>
   <nav class="mobile-nav" id="mobileNav" aria-label="মোবাইল মেনু">
@@ -123,6 +123,7 @@
           <li><a href="https://taqwaiombd.madrasha.cloud/online-admission" target="_blank" rel="noopener">অনলাইন ভর্তি ফর্ম</a></li>
           <li><a href="/teachers/">শিক্ষকবৃন্দ</a></li>
           <li><a href="/courses/#fees">ভর্তি ও ফি</a></li>
+          <li><a href="/donation/">ডোনেশন — সদকা ও দান</a></li>
           <li><a href="/blog/">ব্লগ</a></li>
           <li><a href="https://forms.gle/CQukuc8uP8DMJLGE6" target="_blank" rel="noopener">হার্ড-কপি সার্টিফিকেট ফর্ম</a></li>
           <li><a href="https://iombd.com" target="_blank" rel="noopener">iombd.com</a></li>
@@ -207,7 +208,7 @@ function googleTranslateElementInit(){try{new google.translate.TranslateElement(
   function originalParts(){
     var h=location.hostname,p=location.pathname,s=location.search;
     if(h.slice(-14)==='.translate.goog'){
-      h=h.slice(0,-14).split('-').join('.');
+      h=h.slice(0,-14).split('--').join('~DH~').split('-').join('.').split('~DH~').join('-');
       var sp=new URLSearchParams(s);
       ['_x_tr_sl','_x_tr_tl','_x_tr_hl','_x_tr_pto'].forEach(function(k){sp.delete(k);});
       s=sp.toString()?('?'+sp.toString()):'';
@@ -216,7 +217,7 @@ function googleTranslateElementInit(){try{new google.translate.TranslateElement(
   }
   function proxyUrl(code){
     var o=originalParts();
-    var host=o.host.split('.').join('-')+'.translate.goog';
+    var host=o.host.replace(/-/g,'--').split('.').join('-')+'.translate.goog';
     return 'https://'+host+o.path+o.search+(o.search?'&':'?')+'_x_tr_sl=bn&_x_tr_tl='+code+'&_x_tr_hl='+code;
   }
   function originalUrl(){var o=originalParts();return 'https://'+o.host+o.path+o.search;}
