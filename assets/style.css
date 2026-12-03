@@ -171,14 +171,16 @@ nav.main a:hover{background:var(--emerald-soft)}
 @media (prefers-color-scheme: dark){.leader h3{color:var(--gold-2)}}
 .leader .role{color:var(--gold);font-weight:700;font-size:.92rem}
 .leader p{margin:6px 0 0;color:var(--ink-2);font-size:.96rem}
-.tgrid{display:grid;gap:14px}
+.tgrid{display:grid;gap:22px}
 @media(min-width:640px){.tgrid{grid-template-columns:repeat(2,1fr)}}
 @media(min-width:980px){.tgrid{grid-template-columns:repeat(3,1fr)}}
-.tcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;display:flex;gap:12px;align-items:flex-start}
-.tcard .avatar{flex-basis:46px;width:46px;height:46px;font-size:1rem}
-.tcard b{color:var(--emerald);display:block;line-height:1.4}
+/* Teacher card: vertical card — photo on top, text below, all the same size */
+.tcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow)}
+.tcard>div{padding:18px 20px 22px;display:flex;flex-direction:column;gap:6px}
+.tcard b{color:var(--emerald);display:block;line-height:1.4;font-size:1.22rem}
 @media (prefers-color-scheme: dark){.tcard b{color:var(--ink)}}
-.tcard span{color:var(--ink-2);font-size:.9rem;line-height:1.45;display:block}
+.tcard span{color:var(--gold);font-weight:700;font-size:.95rem;line-height:1.5;display:block}
+.tcard p.bio{font-size:1rem;line-height:1.8;margin:6px 0 0;color:var(--ink-2)}
 /* free class + steps */
 .freeclass{background:var(--gold-soft);border:1px solid var(--gold);border-radius:18px;padding:34px 28px;display:grid;gap:22px;align-items:center}
 @media(min-width:920px){.freeclass{grid-template-columns:1.2fr .8fr}}
@@ -281,11 +283,12 @@ footer p{color:#bccbb4;margin:0}
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
 
 /* --- multi-page additions --- */
-.tcard img.tphoto{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px 12px 0 0;display:block}
-.leader img.tphoto{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:12px;display:block;margin-bottom:12px}
-.photo-missing{width:100%;aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;background:var(--sand,#faf6ec);color:#5b6b5e;border:1px dashed #b9975b;border-radius:12px 12px 0 0;text-align:center;padding:12px;font-size:.95rem}
+/* Teacher photos: every photo the same size — 280px tall, cropped from the top so faces stay visible */
+.tcard img.tphoto{width:100%;height:280px;aspect-ratio:auto;object-fit:cover;object-position:top center;border-radius:0;display:block;flex:0 0 auto}
+.leader img.tphoto{width:100%;height:280px;aspect-ratio:auto;object-fit:cover;object-position:top center;border-radius:12px;display:block;margin-bottom:12px}
+.photo-missing{width:100%;height:280px;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;background:var(--sand,#faf6ec);color:#5b6b5e;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:center;padding:12px;font-size:1rem;flex:0 0 auto}
 .leader .photo-missing{border-radius:12px}
-.tcard p.bio{font-size:.92rem;line-height:1.7;margin:8px 0 0}
+.tcard p.bio{font-size:1rem;line-height:1.8;margin:6px 0 0}
 .page-head{padding:38px 0 8px}
 .page-head h1{font-size:1.9rem;line-height:1.35}
 .backlink{display:inline-block;margin:18px 0 0}
