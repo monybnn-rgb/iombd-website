@@ -1,0 +1,52 @@
+name: Unpack website zip (one-time)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'iombd-website.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack zip into repo root and verify
+        run: |
+          set -euo pipefail
+          if [ ! -f iombd-website.zip ]; then
+            echo 'No iombd-website.zip found, nothing to do.'
+            exit 0
+          fi
+          rm -rf /tmp/unpack
+          mkdir -p /tmp/unpack
+          unzip -o iombd-website.zip -d /tmp/unpack
+          ls -la /tmp/unpack
+          if [ ! -d /tmp/unpack/iombd-website ]; then
+            echo 'ERROR: top-level folder iombd-website/ not found in zip'
+            exit 1
+          fi
+          cp -a /tmp/unpack/iombd-website/. .
+          test -f book-shop/index.html || { echo 'ERROR: book-shop/index.html missing after unpack'; exit 1; }
+          test -f sitemap.xml || { echo 'ERROR: sitemap.xml missing after unpack'; exit 1; }
+          test -d assets/books || { echo 'ERROR: assets/books missing after unpack'; exit 1; }
+          echo 'Verified: book-shop/index.html, sitemap.xml and assets/books are present.'
+          echo "Book cover files: $(find assets/books -type f | wc -l)"
+          rm -f iombd-website.zip
+          rm -rf /tmp/unpack
+      - name: Commit unpacked site
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'No changes to commit.'
+            exit 0
+          fi
+          git commit -m 'Update Sample class page /videos/: compact 3-column video cards, 39 cards for 20 books'
+          git push
