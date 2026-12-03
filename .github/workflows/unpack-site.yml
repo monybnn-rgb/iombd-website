@@ -1,0 +1,38 @@
+name: One-time unpack site zip
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack site zip into repo root
+        run: |
+          set -euo pipefail
+          test -f iombd-website.zip
+          rm -rf iombd-website
+          unzip -q iombd-website.zip
+          test -d iombd-website
+          cp -a iombd-website/. .
+          test -f book-shop/index.html
+          test -f sitemap.xml
+          test -d assets/books
+          rm -rf iombd-website iombd-website.zip
+          git status --short
+      - name: Commit unpacked site
+        run: |
+          set -euo pipefail
+          git config user.name "monybnn-rgb"
+          git config user.email "mony.bnn@gmail.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Deploy Dawra corrections: remove 5th-year platform card, mark 9 Dawra books stock out, 2028 wording"
+            git push
+          fi
