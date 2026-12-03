@@ -294,4 +294,9 @@ footer p{color:#bccbb4;margin:0}
 .page-head h1{font-size:1.9rem;line-height:1.35}
 .backlink{display:inline-block;margin:18px 0 0}
 .blog-article p{line-height:1.9;margin:0 0 14px}
+.routine-table{width:100%;border-collapse:collapse;margin:14px 0 22px;font-size:1rem}
+.routine-table th,.routine-table td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+.routine-table th{background:var(--emerald);color:#f5efdd}
+.routine-table td:first-child{font-weight:700;color:var(--emerald);white-space:nowrap}
+@media (prefers-color-scheme: dark){.routine-table td:first-child{color:var(--gold-2)}}
 .notice{border:1px solid #b9975b;border-left:5px solid #0b3d2e;background:#fffdf6;border-radius:10px;padding:16px 18px;margin:0 0 16px}
