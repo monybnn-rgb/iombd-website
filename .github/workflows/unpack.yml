@@ -16,9 +16,8 @@ jobs:
           unzip -o iombd-website.zip
           rm -f iombd-website.zip
           if [ -d iombd-website ]; then
-            shopt -s dotglob nullglob
-            mv iombd-website/* .
-            rmdir iombd-website
+            cp -a iombd-website/. .
+            rm -rf iombd-website
           fi
           ls -la
       - name: Commit extracted site
