@@ -1,0 +1,46 @@
+name: Unpack website zip (one-time)
+
+on:
+  push:
+    paths:
+      - 'iombd-website.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack zip into repo root
+        run: |
+          set -e
+          if [ ! -f iombd-website.zip ]; then
+            echo "No iombd-website.zip present; nothing to unpack."
+            exit 0
+          fi
+          rm -rf /tmp/unpack
+          mkdir -p /tmp/unpack
+          unzip -o iombd-website.zip -d /tmp/unpack
+          test -d /tmp/unpack/iombd-website || { echo "Expected top-level folder iombd-website/ in zip"; exit 1; }
+          cp -a /tmp/unpack/iombd-website/. .
+          rm -f iombd-website.zip
+          rm -rf /tmp/unpack
+          test -f book-shop/index.html || { echo "REFUSING TO COMMIT: book-shop/index.html missing after unpacking"; exit 1; }
+          test -f sitemap.xml || { echo "REFUSING TO COMMIT: sitemap.xml missing after unpacking"; exit 1; }
+          test -d assets/books || { echo "REFUSING TO COMMIT: assets/books missing after unpacking"; exit 1; }
+          echo "Unpack verification passed: book-shop/index.html, sitemap.xml and assets/books are present."
+      - name: Commit unpacked files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git status --short
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "Follow-up dark-mode readability fix: shop button label and book-cover text colours"
+          git push
