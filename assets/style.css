@@ -436,3 +436,16 @@ body{top:0!important}
 .donor-table th{color:#0b3d2e;background:#f7f3e6}
 .donor-table tr:last-child td{border-bottom:0}
 .donor-msg{text-align:center;color:#44544c;padding:20px 14px}
+
+.buy-opts{margin-top:10px}
+.buy-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0 2px;font-size:1rem}
+.buy-row span{color:#5a6b62}
+.buy-row b{color:#0b3d2e;font-size:1.15rem}
+.buy-opts .btn{margin-top:6px}
+.cod-note{font-size:.9rem;color:#5a6b62;margin:6px 0 0}
+
+.cod-guide{background:#fff;color:#1d2b25;color-scheme:light;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.cod-guide h2{color:#0b3d2e;font-size:1.35rem;margin:0 0 10px}
+.cod-guide h3{color:#0b3d2e;font-size:1.1rem;margin:14px 0 6px}
+.cod-guide ol,.cod-guide ul{margin:6px 0 6px 20px;line-height:1.9}
+.cod-guide p{margin:10px 0 0;line-height:1.9}
