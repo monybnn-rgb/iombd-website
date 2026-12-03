@@ -283,10 +283,11 @@ footer p{color:#bccbb4;margin:0}
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
 
 /* --- multi-page additions --- */
-/* Teacher photos: every photo the same size — 280px tall, cropped from the top so faces stay visible */
-.tcard img.tphoto{width:100%;height:280px;aspect-ratio:auto;object-fit:cover;object-position:top center;border-radius:0;display:block;flex:0 0 auto}
-.leader img.tphoto{width:100%;height:280px;aspect-ratio:auto;object-fit:cover;object-position:top center;border-radius:12px;display:block;margin-bottom:12px}
-.photo-missing{width:100%;height:280px;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;background:var(--sand,#faf6ec);color:#5b6b5e;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:center;padding:12px;font-size:1rem;flex:0 0 auto}
+/* Teacher photos: every photo the same 600x600 standard size, shown whole with no zoom/crop */
+.tcard img.tphoto{width:100%;height:300px;aspect-ratio:auto;object-fit:contain;object-position:center;background:var(--sand-2);border-radius:0;display:block;flex:0 0 auto}
+.tcard img.tphoto-female{background:#fff}
+.leader img.tphoto{width:100%;height:300px;aspect-ratio:auto;object-fit:contain;object-position:center;background:var(--sand-2);border-radius:12px;display:block;margin-bottom:12px}
+.photo-missing{width:100%;height:300px;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;background:var(--sand,#faf6ec);color:#5b6b5e;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:center;padding:12px;font-size:1rem;flex:0 0 auto}
 .leader .photo-missing{border-radius:12px}
 .tcard p.bio{font-size:1rem;line-height:1.8;margin:6px 0 0}
 .page-head{padding:38px 0 8px}
