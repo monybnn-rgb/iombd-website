@@ -322,7 +322,7 @@ footer p{color:#bccbb4;margin:0}
   .topstrip .wrap span:first-child{display:none}
   .topstrip .wrap{justify-content:center}
 }
-.mock-note{background:var(--gold);color:#241a02;text-align:center;font-size:.9rem;font-weight:600;padding:8px 16px}
+
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
 
