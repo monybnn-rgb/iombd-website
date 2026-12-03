@@ -1,0 +1,45 @@
+name: Unpack site zip (one-time)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack zip contents into repo root
+        run: |
+          set -euo pipefail
+          test -f iombd-website.zip || { echo 'ERROR: iombd-website.zip not found in repo root'; exit 1; }
+          rm -rf /tmp/site
+          mkdir -p /tmp/site
+          unzip -q iombd-website.zip -d /tmp/site
+          test -d /tmp/site/iombd-website || { echo 'ERROR: top-level folder iombd-website/ not found in zip'; ls -R /tmp/site | head -n 100; exit 1; }
+          cp -a /tmp/site/iombd-website/. .
+          rm -rf /tmp/site iombd-website.zip
+      - name: Verify required files (refuse to commit if missing)
+        run: |
+          set -euo pipefail
+          test -f book-shop/index.html || { echo 'MISSING book-shop/index.html'; exit 1; }
+          test -f sitemap.xml || { echo 'MISSING sitemap.xml'; exit 1; }
+          test -d assets/books || { echo 'MISSING assets/books'; exit 1; }
+          test -f assets/fonts/SolaimanLipi.ttf || { echo 'MISSING assets/fonts/SolaimanLipi.ttf'; exit 1; }
+          test -f donation/index.html || { echo 'MISSING donation/index.html'; exit 1; }
+          echo 'All required files present.'
+          grep -o 'donation' sitemap.xml | wc -l
+      - name: Commit and push unpacked site
+        run: |
+          set -euo pipefail
+          git config user.name 'monybnn-rgb'
+          git config user.email 'mony.bnn@gmail.com'
+          git add -A
+          git status --short
+          if git diff --cached --quiet; then
+            echo 'No changes to commit.'
+          else
+            git commit -m 'Deploy: Donation page, header/footer Donation links, language switcher proxy fix'
+            git push
+          fi
