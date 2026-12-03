@@ -56,6 +56,14 @@ header.site .wrap{display:flex;align-items:center;gap:18px;padding-top:12px;padd
 nav.main{display:none;gap:4px}
 nav.main a{color:var(--ink);text-decoration:none;font-weight:600;padding:10px 12px;border-radius:8px;font-size:.98rem}
 nav.main a:hover{background:var(--emerald-soft)}
+/* Courses dropdown in the main menu */
+nav.main .has-sub{position:relative;display:inline-flex}
+nav.main .has-sub>a{padding-right:22px}
+nav.main .has-sub>a::after{content:"▾";position:absolute;right:6px;top:50%;transform:translateY(-50%);color:var(--gold);font-size:.85rem}
+nav.main .submenu{display:none;position:absolute;top:100%;left:0;min-width:240px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;z-index:60}
+nav.main .has-sub:hover .submenu,nav.main .has-sub:focus-within .submenu{display:block}
+nav.main .submenu a{display:block;padding:10px 14px;border-radius:8px}
+.mobile-nav a.sub{padding-left:38px;color:var(--emerald-3)}
 @media(min-width:1020px){nav.main{display:flex}}
 .menu-btn{background:var(--emerald);color:#fff;border:0;border-radius:9px;min-width:48px;min-height:48px;font-size:1.25rem;cursor:pointer}
 @media(min-width:1020px){.menu-btn{display:none}}
