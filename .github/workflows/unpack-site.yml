@@ -1,0 +1,29 @@
+name: Unpack site zip
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack zip into repo root
+        run: |
+          set -e
+          rm -rf /tmp/site
+          mkdir -p /tmp/site
+          unzip -o iombd-website.zip -d /tmp/site
+          cp -a /tmp/site/iombd-website/. .
+          rm -f iombd-website.zip
+          test -f book-shop/index.html
+          test -f sitemap.xml
+          test -d assets/books
+      - name: Commit unpacked site
+        run: |
+          git config user.name "monybnn-rgb"
+          git config user.email "mony.bnn@gmail.com"
+          git add -A
+          git diff --cached --quiet && echo "No changes to commit" && exit 0
+          git commit -m "Deploy language switcher on all 35 pages"
+          git push
