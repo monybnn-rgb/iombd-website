@@ -1,4 +1,4 @@
-@font-face{font-family:"SolaimanLipi";src:url("/assets/fonts/SolaimanLipi.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"SolaimanLipi";src:url("/assets/fonts/SolaimanLipi.woff2") format("woff2"),url("/assets/fonts/SolaimanLipi.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
 
 :root{
   --emerald:#0b3d2e; --emerald-2:#0e4d39; --emerald-3:#14624a; --emerald-soft:#e3efe7;
