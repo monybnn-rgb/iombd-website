@@ -1,0 +1,60 @@
+name: Unpack site zip
+
+on:
+  push:
+    paths:
+      - iombd-website.zip
+      - .github/workflows/unpack.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check zip exists
+        run: test -f iombd-website.zip || { echo "iombd-website.zip not found, nothing to unpack"; exit 0; }
+
+      - name: Unpack zip
+        run: |
+          rm -rf _unpack_tmp
+          mkdir -p _unpack_tmp
+          unzip -o iombd-website.zip -d _unpack_tmp
+          ls -la _unpack_tmp
+
+      - name: Guard — required files must exist inside the unpacked folder
+        run: |
+          set -e
+          test -f _unpack_tmp/iombd-website/book-shop/index.html
+          test -f _unpack_tmp/iombd-website/sitemap.xml
+          test -d _unpack_tmp/iombd-website/assets/books
+          test -f _unpack_tmp/iombd-website/assets/fonts/SolaimanLipi.ttf
+          if grep -R "নমুনা ডিজাইন" _unpack_tmp/iombd-website --include="*.html" --include="*.txt" --include="*.xml" --include="*.md" -l; then
+            echo "Refusing to deploy: নমুনা ডিজাইন found in unpacked files"
+            exit 1
+          fi
+          echo "Guard passed: all required files present, no নমুনা ডিজাইন"
+
+      - name: Merge into repo root and remove zip
+        run: |
+          cp -a _unpack_tmp/iombd-website/. .
+          rm -rf _unpack_tmp
+          rm -f iombd-website.zip
+          git status --short | head -n 100
+
+      - name: Commit deploy
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Deploy site update from iombd-website.zip"
+            git push
+          fi
