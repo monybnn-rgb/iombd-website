@@ -50,7 +50,7 @@ header.site{position:sticky;top:0;z-index:50;background:var(--sand);border-botto
 header.site .wrap{display:flex;align-items:center;gap:18px;padding-top:12px;padding-bottom:12px}
 .brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);margin-right:auto}
 .brand-logo{background:#fff;border:1px solid var(--gold);border-radius:10px;padding:6px 12px;line-height:0;flex:0 0 auto}
-.brand-logo img{height:54px;width:auto}
+.brand-logo img{height:66px;width:auto}
 .brand b{font-family:"SolaimanLipi",serif;font-size:1.06rem;line-height:1.3;display:block;color:var(--emerald)}
 @media (prefers-color-scheme: dark){.brand b{color:var(--ink)}}
 .brand small{color:var(--ink-2);font-size:.8rem;letter-spacing:.02em}
@@ -296,8 +296,8 @@ footer{background:var(--emerald);color:#d9dfcc;border-top:3px solid var(--gold);
 @media(min-width:920px){footer{padding-bottom:40px}}
 .fgrid{display:grid;gap:30px}
 @media(min-width:860px){.fgrid{grid-template-columns:1.3fr 1fr 1fr 1.1fr}}
-.foot-logo{background:#fff;border-radius:12px;padding:10px 16px;display:inline-block;margin-bottom:16px;line-height:0}
-.foot-logo img{height:74px;width:auto}
+.foot-logo{background:transparent;border-radius:12px;padding:10px 16px;display:inline-block;margin-bottom:16px;line-height:0}
+.foot-logo img{height:89px;width:auto}
 footer h3{color:#fff;font-size:1.1rem;margin-bottom:12px}
 footer a{color:#e6d9ab;text-decoration:none}
 footer a:hover{text-decoration:underline}
@@ -316,7 +316,7 @@ footer p{color:#bccbb4;margin:0}
   header.site .btn{display:none}
   .brand{gap:10px;min-width:0}
   .brand-logo{padding:4px 8px}
-  .brand-logo img{height:42px}
+  .brand-logo img{height:54px}
   .brand b{font-size:.98rem}
   .brand small{display:none}
   .topstrip .wrap span:first-child{display:none}
@@ -449,3 +449,11 @@ body{top:0!important}
 .cod-guide h3{color:#0b3d2e;font-size:1.1rem;margin:14px 0 6px}
 .cod-guide ol,.cod-guide ul{margin:6px 0 6px 20px;line-height:1.9}
 .cod-guide p{margin:10px 0 0;line-height:1.9}
+
+/* book preview (first 5 pages free) */
+.preview-box{max-width:720px}
+.preview-img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:#fff}
+.preview-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.preview-count{font-weight:700;color:#0b3d2e}
+.preview-nav .btn:disabled{opacity:.45;cursor:default}
+.preview-btn{margin-top:6px}
