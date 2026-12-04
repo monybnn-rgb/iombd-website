@@ -1,0 +1,39 @@
+name: Unpack deploy zip
+
+on:
+  push:
+    paths:
+      - 'iombd-website.zip'
+      - '.github/workflows/unpack.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack deploy zip
+        run: |
+          set -euo pipefail
+          test -f iombd-website.zip
+          rm -rf /tmp/iombd-unpack
+          mkdir -p /tmp/iombd-unpack
+          unzip -q iombd-website.zip -d /tmp/iombd-unpack
+          test -d /tmp/iombd-unpack/iombd-website
+          cp -a /tmp/iombd-unpack/iombd-website/. .
+          rm -rf /tmp/iombd-unpack
+          rm -f iombd-website.zip
+          test -f book-shop/index.html
+          test -f sitemap.xml
+          test -d assets/books
+          test -f assets/fonts/SolaimanLipi.ttf
+          if grep -r -i --include='*.html' "নমুনা ডিজাইন" .; then echo "Forbidden text found"; exit 1; fi
+      - name: Commit unpacked site
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Deploy: unpack iombd-website.zip"
+          git push
