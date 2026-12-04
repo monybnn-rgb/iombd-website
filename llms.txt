@@ -24,6 +24,7 @@
 - [Book Shop — PDF & hard-copy books](https://iombd.com/book-shop/)
 - [Management Platform](https://iombd.com/management-platform/)
 - [Blog](https://iombd.com/blog/)
+- [Class Routine — today's class](https://iombd.com/class-routine/)
 - [Donation — Sadaqah & Zakat](https://iombd.com/donation/)
 - [Dawah & Tabligh videos](https://iombd.com/dawah/)
 - [Ulama opinions](https://iombd.com/ulama-opinions/)

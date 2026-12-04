@@ -343,6 +343,22 @@ footer p{color:#bccbb4;margin:0}
 .routine-table th{background:var(--emerald);color:#f5efdd}
 .routine-table td:first-child{font-weight:700;color:var(--emerald);white-space:nowrap}
 @media (prefers-color-scheme: dark){.routine-table td:first-child{color:var(--gold-2)}}
+/* Class Routine page — today's classes */
+.routine-today{background:#0b3d2e;color:#f5efdd;border-radius:14px;padding:20px 22px;margin:18px 0 24px}
+.routine-today .rt-label{display:block;font-size:.92rem;font-weight:700;color:#c9a86a;letter-spacing:.04em;margin-bottom:4px}
+.routine-today .rt-date{font-size:1.45rem;font-weight:700;line-height:1.4}
+.routine-today .rt-sub{margin:8px 0 0;color:#e9e2cb;font-size:.98rem}
+.routine-list{display:flex;flex-direction:column;gap:16px;margin:0 0 8px}
+.routine-row{background:#fff;color:#1d2b25;color-scheme:light;border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline}
+.routine-row h3{color:#0b3d2e;font-size:1.2rem;margin:0;flex:1 1 200px}
+.routine-row h3 span{display:block;font-size:.92rem;color:#b9975b;font-weight:700}
+.routine-row p{margin:0}
+.routine-row .rt-book{font-weight:700;font-size:1.1rem;flex:2 1 260px}
+.routine-row .rt-teacher{color:#44544c;flex:1 1 200px}
+.routine-row .rt-time{font-weight:700;color:#0b3d2e;white-space:nowrap}
+.routine-row .rt-holiday{font-weight:700;color:#0b3d2e}
+.routine-row .rt-blank{color:#7a8a80;font-size:1.5rem;line-height:1}
+@media (max-width:520px){.routine-today .rt-date{font-size:1.2rem}.routine-row .rt-time{white-space:normal}}
 .notice{border:1px solid #b9975b;border-left:5px solid #0b3d2e;background:#fffdf6;border-radius:10px;padding:16px 18px;margin:0 0 16px}
 
 .video-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:18px}
