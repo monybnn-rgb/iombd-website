@@ -235,11 +235,48 @@
     });
   }
 
+  // ---------- live class links (my teaching years only) ----------
+  // The server returns only the links for the years this teacher teaches
+  // (their teaching_years) — a year they don't teach never appears here.
+  // Cached (liveData) so a language toggle re-renders instantly.
+  let liveData = null;
+  let liveLoaded = false;
+  function renderLiveClass(d) {
+    const host = document.getElementById('liveClassCard');
+    if (!host) return;
+    const links = (d.links || []).filter((l) => l.meet_link);
+    if (!links.length) {
+      host.innerHTML = `<p class="empty">${window.t('teacher.liveNoLink')}</p>`;
+      return;
+    }
+    host.innerHTML = links.map((l) => `<div class="card"><div class="row between"><div><h3>${esc(l.year_name)}</h3></div>
+      <a class="btn btn-em" href="${esc(l.meet_link)}" target="_blank" rel="noopener">${window.t('teacher.liveJoinBtn')}</a></div></div>`).join('');
+  }
+  async function loadLiveClass() {
+    const host = document.getElementById('liveClassCard');
+    if (!host) return;
+    if (liveData) { renderLiveClass(liveData); return; }
+    try {
+      const d = await window.api('/api/live-class');
+      liveData = d;
+      renderLiveClass(d);
+      liveLoaded = true;
+    } catch (ex) {
+      host.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
+    }
+  }
+  function refreshLiveClass() {
+    if (!liveData) { loadLiveClass(); return; }
+    renderLiveClass(liveData);
+    window.api('/api/live-class').then((d) => { liveData = d; renderLiveClass(d); }).catch(() => { /* keep cache */ });
+  }
+
   if (window.onExamLangChange) window.onExamLangChange(() => {
     load();
+    if (liveLoaded) refreshLiveClass();
     if (lastRoutineExams) renderRoutine(lastRoutineExams, lastRoutineTeacher);
     loadMyQuestions();
   });
 
-  window.guard(['teacher']).then((user) => { me = user; load(); loadSyllabus(user); initQuestionForm(user); loadMyQuestions(); }).catch(() => { /* redirect handled in guard */ });
+  window.guard(['teacher']).then((user) => { me = user; load(); loadSyllabus(user); initQuestionForm(user); loadMyQuestions(); loadLiveClass(); }).catch(() => { /* redirect handled in guard */ });
 })();

@@ -7,7 +7,8 @@
 // It reads ONLY the 'প্রশ্ন' sheet (first sheet as fallback) and validates
 // every row against the template format. Returns { questions, errors }.
 // questions: [{ subject, type: 'mcq'|'typed'|'khata', question,
-//               options: {ক,খ,গ,ঘ} | null, correct_answer, marks }]
+//               options: {ক,খ[,গ,ঘ]} (2–4 keys — গ/ঘ খালি থাকলে সত্য/মিথ্যা
+//               ধরনের প্রশ্ন) | null, correct_answer, marks }]
 
 const TYPE_MAP = {
   'টিক-মার্ক': 'mcq',
@@ -168,7 +169,13 @@ function parseSheet(xml, shared) {
       cells.push({ col: colIndex(ref), value });
     }
     cells.sort((a, b) => a.col - b.col);
-    rows.push(cells.map((c) => c.value));
+    // Sparse rows: a file may omit empty cells entirely (openpyxl does —
+    // e.g. a 2-option MCQ row has no গ/ঘ cells, a khata row has no option
+    // cells at all). Keep column positions so later columns (correct
+    // answer, marks) do not shift left — missing columns become holes.
+    const dense = [];
+    for (const c of cells) dense[c.col] = c.value;
+    rows.push(dense);
   }
   return rows;
 }
@@ -235,16 +242,20 @@ export async function parseXlsx(arrayBuffer) {
     if (!Number.isFinite(marks) || marks <= 0) { errors.push(`সারি ${line}: নম্বর ঠিক নয়`); return; }
     let options = null;
     if (type === 'mcq') {
-      options = {
-        'ক': norm(get('ok')), 'খ': norm(get('okh')),
-        'গ': norm(get('og')), 'ঘ': norm(get('ogh')),
-      };
-      if (Object.values(options).some((v) => !v)) {
-        errors.push(`সারি ${line}: টিক-মার্ক প্রশ্নে চারটা অপশনই (ক, খ, গ, ঘ) লিখতে হবে`);
+      // টিক-মার্ক: কমপক্ষে ২টা অপশন (ক, খ) লাগবে; গ/ঘ খালি থাকলে সেটা
+      // সত্য/মিথ্যা ধরনের প্রশ্ন। খালি অপশন জমা হয় না, যাতে পরীক্ষার
+      // পাতায় ঠিক ততগুলোই অপশন দেখায়।
+      options = {};
+      for (const [letter, key] of [['ক', 'ok'], ['খ', 'okh'], ['গ', 'og'], ['ঘ', 'ogh']]) {
+        const v = norm(get(key));
+        if (v) options[letter] = v;
+      }
+      if (!options['ক'] || !options['খ']) {
+        errors.push(`সারি ${line}: টিক-মার্ক প্রশ্নে কমপক্ষে দুইটা অপশন (ক, খ) লিখতে হবে`);
         return;
       }
-      if (!['ক', 'খ', 'গ', 'ঘ'].includes(correct)) {
-        errors.push(`সারি ${line}: সঠিক উত্তরে শুধু ক / খ / গ / ঘ লিখুন`);
+      if (!options[correct]) {
+        errors.push(`সারি ${line}: সঠিক উত্তরে শুধু দেওয়া অপশনগুলোর একটা লিখুন — খালি অপশন সঠিক উত্তর হতে পারে না`);
         return;
       }
     } else if (correct && correct !== 'শিক্ষক দেখবেন') {

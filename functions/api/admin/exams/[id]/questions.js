@@ -26,9 +26,16 @@ export async function onRequestPost(context) {
   let options = null, correct = 'শিক্ষক দেখবেন';
   if (d.type === 'mcq') {
     const o = d.options || {};
-    if (!o['ক'] || !o['খ'] || !o['গ'] || !o['ঘ']) return error('টিক-মার্ক প্রশ্নে চারটা অপশনই দিন।', 400);
-    if (!['ক', 'খ', 'গ', 'ঘ'].includes(d.correct_answer)) return error('সঠিক উত্তরে ক / খ / গ / ঘ দিন।', 400);
-    options = JSON.stringify({ 'ক': o['ক'], 'খ': o['খ'], 'গ': o['গ'], 'ঘ': o['ঘ'] });
+    // কমপক্ষে ২টা অপশন (ক, খ) লাগবে; গ/ঘ খালি থাকলে সত্য/মিথ্যা প্রশ্ন।
+    // খালি অপশন জমা হয় না, যাতে পরীক্ষার পাতায় ঠিক ততগুলোই দেখায়।
+    const clean = {};
+    for (const k of ['ক', 'খ', 'গ', 'ঘ']) {
+      const v = String(o[k] ?? '').trim();
+      if (v) clean[k] = v;
+    }
+    if (!clean['ক'] || !clean['খ']) return error('টিক-মার্ক প্রশ্নে কমপক্ষে দুইটা অপশন (ক, খ) দিন।', 400);
+    if (!clean[d.correct_answer]) return error('সঠিক উত্তরে দেওয়া অপশনগুলোর একটা দিন — খালি অপশন সঠিক উত্তর হতে পারে না।', 400);
+    options = JSON.stringify(clean);
     correct = d.correct_answer;
   }
   const marks = Number(d.marks);

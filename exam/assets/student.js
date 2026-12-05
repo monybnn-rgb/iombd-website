@@ -254,6 +254,49 @@
     window.api('/api/recordings').then((d) => { recData = d; renderRecordings(d); }).catch(() => { /* keep cache */ });
   }
 
+  // Live class link: only MY year's Google Meet link (the server enforces
+  // it — a student can never see another year's link). A big join button
+  // at the top of the panel, always visible above the tabs. Exposed on
+  // window so the mock harness can drive it. Cached (liveData) and the
+  // render is split out (renderLiveClass) so a language toggle re-renders
+  // INSTANTLY from the cache, like books/recordings.
+  let liveData = null;
+  let liveLoaded = false;
+  function renderLiveClass(d) {
+    const host = document.getElementById('liveClassCard');
+    if (!host) return;
+    const links = d.links || [];
+    let inner = `<h2>${window.t('student.liveTitle')}</h2>`;
+    if (!d.year) {
+      inner += `<div class="card"><p class="muted">${window.t('student.liveNoYear')}</p></div>`;
+    } else if (!links.length || !links[0].meet_link) {
+      inner += `<div class="card"><p class="muted">${window.t('student.liveNoLink')}</p></div>`;
+    } else {
+      const l = links[0];
+      inner += `<div class="card"><div class="row between"><div><h3>${esc(l.year_name)}</h3></div>
+        <a class="btn btn-em" href="${esc(l.meet_link)}" target="_blank" rel="noopener">${window.t('student.liveJoinBtn')}</a></div></div>`;
+    }
+    host.innerHTML = inner;
+  }
+  window.loadLiveClass = async function () {
+    const host = document.getElementById('liveClassCard');
+    if (!host) return;
+    if (liveData) { renderLiveClass(liveData); return; }
+    try {
+      const d = await window.api('/api/live-class');
+      liveData = d;
+      renderLiveClass(d);
+      liveLoaded = true;
+    } catch (ex) {
+      host.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
+    }
+  };
+  function refreshLiveClass() {
+    if (!liveData) { window.loadLiveClass(); return; }
+    renderLiveClass(liveData);
+    window.api('/api/live-class').then((d) => { liveData = d; renderLiveClass(d); }).catch(() => { /* keep cache */ });
+  }
+
   // Switch between the four views. Exposed on window so the mock harness
   // can drive it.
   window.setStudentView = function (v) {
@@ -326,6 +369,7 @@
   async function load() {
     bindTabs();
     window.renderPwCard();
+    window.loadLiveClass();
     const examsEl = document.getElementById('examList');
     const resEl = document.getElementById('resultList');
     try {
@@ -349,7 +393,7 @@
         ? r.results.map((x) => `<div class="card"><div class="row between">
             <div><h3>${esc(x.title)}</h3>
             <p class="muted">${esc(x.type)} · ${esc(x.subject)} · জমা: ${fmtDT(x.submitted_at)}</p></div>
-            <div style="text-align:right"><div style="font-size:1.4rem;font-weight:800;color:var(--emerald)">${bn(x.total_marks)} / ${bn(x.max_marks)}</div>
+            <div style="text-align:right"><div style="font-size:1.4rem;font-weight:800;color:#0b3d2e">${bn(x.total_marks)} / ${bn(x.max_marks)}</div>
             <a class="btn btn-ghost btn-sm" href="/exam/result.html?attempt=${encodeURIComponent(x.attempt_id)}">${window.t('admin.view')}</a></div>
           </div></div>`).join('')
         : '<p class="empty">' + window.t('student.noResults') + '</p>';
@@ -365,6 +409,7 @@
   if (window.onExamLangChange) window.onExamLangChange(() => {
     renderExams();
     loadResults();
+    if (liveLoaded) refreshLiveClass();
     if (booksLoaded) refreshBooks();
     if (recLoaded) refreshRecordings();
     const f = document.getElementById('pwForm');

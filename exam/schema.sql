@@ -9,6 +9,10 @@ PRAGMA foreign_keys = ON;
 -- id is the login ID (Edufy student ID for students, e.g. S001; teacher code, e.g. T001).
 -- subject: for teachers, the subject they teach (must match an exam subject exactly).
 -- year: for students, e.g. '১ম বর্ষ'. Pilot is 1st year only.
+-- teaching_years: for teachers, a JSON array of the year ints they teach,
+-- e.g. '[2,3]'. NULL / '' / invalid JSON = the teacher teaches no year =
+-- they see no live-class links. Set ONLY by the admin (PUT
+-- /api/admin/users/:id/teaching-years); a teacher can never set their own.
 -- password_hash = '' (empty) means NO password set yet — an imported student
 -- (Excel import) or an account whose password the office cleared. The student
 -- sets their own password on first login (POST /api/auth/setup-password);
@@ -16,14 +20,15 @@ PRAGMA foreign_keys = ON;
 -- change was needed for this: '' fits the existing NOT NULL column, so the
 -- live database needs no migration. A set password is SHA-256(salt + password).
 CREATE TABLE IF NOT EXISTS users (
-  id            TEXT PRIMARY KEY,
-  name          TEXT NOT NULL,
-  role          TEXT NOT NULL CHECK (role IN ('admin','teacher','student')),
-  year          TEXT,
-  subject       TEXT,
-  password_hash TEXT NOT NULL,
-  salt          TEXT NOT NULL,
-  created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+  id             TEXT PRIMARY KEY,
+  name           TEXT NOT NULL,
+  role           TEXT NOT NULL CHECK (role IN ('admin','teacher','student')),
+  year           TEXT,
+  subject        TEXT,
+  teaching_years TEXT,
+  password_hash  TEXT NOT NULL,
+  salt           TEXT NOT NULL,
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 
 -- Sessions (cookie token -> user). Token is a random hex string.
@@ -164,3 +169,19 @@ CREATE TABLE IF NOT EXISTS recordings (
   created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_recordings_year ON recordings(year, book, class_date);
+
+-- Live class links (Google Meet, one link per year, 1–5).
+-- The office sets one Meet link per year from the admin panel; students see
+-- ONLY their own year's link (a "লাইভ ক্লাসে যোগ দিন" button that opens
+-- the Meet link in a new tab), teachers see ONLY the links for the years
+-- they teach (users.teaching_years), and the admin sees/manages all five.
+-- A year with no row has no link yet. The link is stored as-is (any https
+-- URL; the admin UI labels it a Google Meet link). Live class links are
+-- NOT exam data: the 1-year data purge never touches them — a link stays
+-- until the office changes or clears it.
+CREATE TABLE IF NOT EXISTS live_class_links (
+  year       INTEGER PRIMARY KEY CHECK (year BETWEEN 1 AND 5),
+  meet_link  TEXT NOT NULL,
+  updated_by TEXT,
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);

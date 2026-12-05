@@ -16,7 +16,16 @@ export async function onRequestPost(context) {
     if (!q || q.subject !== exam.subject || !['mcq', 'typed', 'khata'].includes(q.type) || !q.question) { skipped++; continue; }
     if (q.type === 'mcq') {
       const o = q.options || {};
-      if (!o['ক'] || !o['খ'] || !o['গ'] || !o['ঘ'] || !['ক', 'খ', 'গ', 'ঘ'].includes(q.correct_answer)) { skipped++; continue; }
+      // কমপক্ষে ২টা অপশন (ক, খ) লাগবে; সঠিক উত্তর দেওয়া অপশনগুলোর একটা
+      // হতে হবে। খালি অপশন বাদ দিয়ে জমা হয়, যাতে পরীক্ষার পাতায় ঠিক
+      // ততগুলোই অপশন দেখায়।
+      const clean = {};
+      for (const k of ['ক', 'খ', 'গ', 'ঘ']) {
+        const v = typeof o[k] === 'string' ? o[k].trim() : o[k];
+        if (v) clean[k] = v;
+      }
+      if (!clean['ক'] || !clean['খ'] || !clean[q.correct_answer]) { skipped++; continue; }
+      q.options = clean;
     }
     const dup = await env.EXAM_DB.prepare(
       'SELECT id FROM questions WHERE exam_id = ? AND question = ?'

@@ -15,7 +15,7 @@
       </div>`;
     }
     const answer = d.type === 'typed'
-      ? `<p style="white-space:pre-wrap;background:var(--sand-2);border-radius:10px;padding:12px">${esc(d.my_answer || t('mark.noAnswer'))}</p>`
+      ? `<p style="white-space:pre-wrap;background:#f3ecd9;color:#1d2b25;border-radius:10px;padding:12px">${esc(d.my_answer || t('mark.noAnswer'))}</p>`
       : (d.photo_url
         ? `<a href="${esc(d.photo_url)}" target="_blank" rel="noopener"><img class="photo-prev" src="${esc(d.photo_url)}" alt="${t('mark.photoAlt')}"></a>`
         : `<p class="muted">${t('mark.photoNone')}</p>`);

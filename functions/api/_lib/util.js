@@ -198,6 +198,44 @@ export function yearTextToInt(text) {
   return null;
 }
 
+// ---------- live class links (Google Meet, one per year) ----------
+// A teacher's teaching_years is stored in users.teaching_years as a JSON
+// array of year ints, e.g. '[2,3]'. NULL / empty / invalid JSON = the
+// teacher teaches no year = they see no live-class links. The ADMIN sets
+// it (PUT /api/admin/users/:id/teaching-years); a teacher can never set
+// their own. parseTeachingYears is the lenient reader (bad data -> []);
+// validateTeachingYears is the strict writer (bad value -> 400).
+export function parseTeachingYears(raw) {
+  if (!raw) return [];
+  let arr;
+  try { arr = JSON.parse(raw); } catch { return []; }
+  if (!Array.isArray(arr)) return [];
+  return [...new Set(arr.map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 5))].sort((a, b) => a - b);
+}
+export function validateTeachingYears(d) {
+  if (!Array.isArray(d)) return { ok: false, error: 'বর্ষের তালিকা ঠিকমতো দিন।' };
+  for (const v of d) {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1 || n > 5) return { ok: false, error: 'বর্ষ ১ম–৫ম-এর মধ্যে দিন।' };
+  }
+  const years = [...new Set(d.map(Number))].sort((a, b) => a - b);
+  return { ok: true, value: years };
+}
+// A live-class link must be a real https URL. Any https host is accepted
+// (the admin UI labels it a Google Meet link, but the server does not
+// hard-require meet.google.com — a Meet link pasted in another form still
+// works). javascript:/data:/http: are rejected — a stored link is rendered
+// as an <a href> the student clicks, so it must never be a script URL.
+export function validateMeetLink(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return { ok: false, error: 'Google Meet-এর লিংক দিন।' };
+  if (s.length > 2000) return { ok: false, error: 'লিংক অনেক বড়।' };
+  let u;
+  try { u = new URL(s); } catch { return { ok: false, error: 'লিংকটি ঠিক নয় — https:// দিয়ে শুরু হওয়া পুরো লিংক দিন।' }; }
+  if (u.protocol !== 'https:') return { ok: false, error: 'লিংকটি https:// দিয়ে শুরু হতে হবে।' };
+  return { ok: true, value: s };
+}
+
 // ---------- exam helpers ----------
 // Pass mark for a subject cell, by that exam's max marks.
 // Confirmed (Nazrin, 2026-12-05): 100-mark exam (সাময়িক/ফাইনাল) → 33;

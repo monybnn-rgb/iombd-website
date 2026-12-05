@@ -44,8 +44,8 @@
       <h1>${esc(d.exam.title)}</h1>
       <p class="lede">${esc(d.exam.type)} · ${esc(d.exam.subject)} · জমা: ${fmtDT(d.submitted_at)}</p>
       <div class="card" style="text-align:center">
-        <div style="font-size:.95rem;color:var(--ink-2)">${t('result.totalLabel')}</div>
-        <div style="font-size:2.2rem;font-weight:800;color:var(--emerald)">${bn(d.total_marks)}</div>
+        <div style="font-size:.95rem;color:#44544c">${t('result.totalLabel')}</div>
+        <div style="font-size:2.2rem;font-weight:800;color:#0b3d2e">${bn(d.total_marks)}</div>
         <div class="muted">${d.status === 'marked' ? t('result.allMarked') : t('result.partial')}</div>
       </div>
       ${sec(t('result.mcqSection'), byType.mcq)}

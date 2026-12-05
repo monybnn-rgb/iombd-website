@@ -5,7 +5,12 @@
    contrast — nothing here may rely on the site theme's --ink / --sand /
    --emerald variables, because in a dark OS theme those flip (dark page
    bg, near-black green text) and the page becomes unreadable. This file
-   is the same in light and dark mode by design. */
+   is the same in light and dark mode by design.
+   CACHE: the 7 exam pages link this file as exam.css?v=2. If you change
+   a colour here, bump the ?v= number in all 7 pages too — otherwise
+   phones that cached the old file keep showing the old colours (that is
+   how the dark-on-dark screenshot of 2026-12-05 happened: the phone
+   still had the pre-Bug-4 file, which used the theme vars). */
 body{background:#0b2e1f;color:#f5efe0;color-scheme:light}
 .exam-head{background:#0b3d2e;color:#eef3ec;position:sticky;top:0;z-index:60;border-bottom:1px solid #14624a}
 .exam-head .wrap{display:flex;align-items:center;gap:14px;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}

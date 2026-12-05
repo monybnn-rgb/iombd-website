@@ -30,7 +30,7 @@
   function showTab(name) {
     currentTab = name;
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-    ['exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'recordings'].forEach((t) => {
+    ['exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'recordings', 'live'].forEach((t) => {
       document.getElementById('tab-' + t).hidden = t !== name;
     });
     if (name === 'bank') loadBank();
@@ -40,6 +40,7 @@
     if (name === 'sheet') loadSheetTab();
     if (name === 'books') loadBooksTab();
     if (name === 'recordings') loadRecordingsTab();
+    if (name === 'live') loadLiveTab();
   }
   document.getElementById('tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-tab]');
@@ -151,7 +152,7 @@
       <p class="muted">নম্বর: টিক ${bn(e.marks_mcq)} · টাইপ ${bn(e.marks_typed)} · খাতা ${bn(e.marks_khata)} · উত্তর দিতে হবে: টিক ${bn(e.req_mcq)} · টাইপ ${bn(e.req_typed)} · খাতা ${bn(e.req_khata)}</p>
       <div class="row">
         <button class="btn btn-em btn-sm" id="pubNow">ফলাফল এখনই প্রকাশ করুন</button>
-        <input type="datetime-local" id="pubAt" style="padding:8px;border:1.5px solid var(--line);border-radius:8px;font:inherit">
+        <input type="datetime-local" id="pubAt" style="padding:8px;border:1.5px solid #ddd2b8;border-radius:8px;font:inherit">
         <button class="btn btn-ghost btn-sm" id="pubSched">এই সময়ে প্রকাশ করুন</button>
         <button class="btn btn-ghost btn-sm" id="pubHide">প্রকাশ বন্ধ করুন</button>
         <button class="btn btn-ghost btn-sm" id="delExam" style="color:#8c1d1d">পরীক্ষা মুছুন</button>
@@ -393,10 +394,13 @@
         </div>
         <button class="btn btn-em" type="submit">ব্যবহারকারী বানান</button>
       </form></div>
-      <table class="tbl card"><thead><tr><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>বর্ষ / বিষয়</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
+      <table class="tbl card"><thead><tr><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
       ${d.users.map((u) => `<tr><td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td>
         <td>${u.role === 'admin' ? 'অ্যাডমিন' : u.role === 'teacher' ? 'শিক্ষক' : 'শিক্ষার্থী'}</td>
         <td>${esc(u.year || u.subject || '—')}</td>
+        <td>${u.role === 'teacher'
+          ? `<span class="tyBox" data-ty-user="${esc(u.id)}">${[1, 2, 3, 4, 5].map((y) => `<label style="white-space:nowrap"><input type="checkbox" data-ty-year="${y}" ${((u.teaching_years || []).includes(y)) ? 'checked' : ''}> ${window.yearName(y)}</label>`).join(' ')}</span> <span class="muted" data-ty-saved></span>`
+          : '—'}</td>
         <td>${u.has_password ? '<span class="badge badge-done">আছে ✓</span>' : '<span class="badge badge-closed">তৈরি হয়নি</span>'}</td>
         <td><button class="btn btn-ghost btn-sm" data-clear="${u.id}">পাসওয়ার্ড মুছুন</button>
         <button class="btn btn-ghost btn-sm" data-reset="${u.id}">অস্থায়ী পাসওয়ার্ড</button>
@@ -418,6 +422,23 @@
         window.toast('ব্যবহারকারী বানানো হয়েছে।'); loadUsers();
       } catch (ex) { window.toast(ex.message, true); }
     });
+    // Teaching years (teachers only): checkboxes ১ম–৫ম save on change.
+    // A ticked year means the teacher teaches that year, so they see that
+    // year's live-class link; unticking removes it. The tiny "সেভ হয়েছে"
+    // note confirms each save — no page reload, no toast spam.
+    host.querySelectorAll('.tyBox input[type="checkbox"]').forEach((cb) => cb.addEventListener('change', async () => {
+      const box = cb.closest('.tyBox');
+      const uid = box.dataset.tyUser;
+      const years = [...box.querySelectorAll('input[type="checkbox"]:checked')].map((x) => Number(x.dataset.tyYear));
+      const saved = cb.closest('tr').querySelector('[data-ty-saved]');
+      try {
+        await window.api(`/api/admin/users/${encodeURIComponent(uid)}/teaching-years`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ teaching_years: years }) });
+        if (saved) {
+          saved.textContent = window.t('admin.teachYearsSaved');
+          setTimeout(() => { if (saved.isConnected) saved.textContent = ''; }, 2500);
+        }
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
     // Two-step inline confirm (no native confirm()): a native dialog is
     // auto-dismissed in automated/embedded browsers, so the button looked
     // dead and the user was never deleted. First click arms the button
@@ -492,6 +513,21 @@
       <div class="row"><input type="file" id="stuFile" accept=".xlsx">
       <button class="btn btn-em btn-sm" id="stuUpload">${window.t('admin.upload')}</button></div>
       <div id="stuResult"></div>
+    </div>
+    <div class="card"><h3 data-i18n="admin.importSingleTitle">একজন শিক্ষার্থী হাতে তৈরি করুন</h3>
+      <p class="muted">${window.t('admin.importSingleNote')}</p>
+      <form id="singleStuForm">
+        <div class="grid2">
+          <div class="field"><label data-i18n="admin.importId">Edufy আইডি</label><input name="id" id="singleStuId" required data-i18n-ph="admin.importIdPh" placeholder="যেমন: S101"></div>
+          <div class="field"><label data-i18n="admin.importName">নাম</label><input name="name" required></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label data-i18n="admin.importYear">বর্ষ</label><select name="year">${bookYearOptions(1)}</select></div>
+          <div class="field"><label data-i18n="admin.importPw">পাসওয়ার্ড</label><input name="password" id="singleStuPw" autocomplete="off"><p class="muted">${window.t('admin.importPwNote')}</p></div>
+        </div>
+        <button class="btn btn-em" type="submit" data-i18n="admin.importCreateBtn">শিক্ষার্থী তৈরি করুন</button>
+      </form>
+      <div id="singleStuResult"></div>
     </div>`;
     document.getElementById('stuUpload').addEventListener('click', async () => {
       const file = document.getElementById('stuFile').files[0];
@@ -510,6 +546,49 @@
         window.toast(`আমদানি শেষ — নতুন ${bn(d.added || 0)} জন, আপডেট ${bn(d.updated || 0)} জন।`);
       } catch (ex) {
         out.innerHTML = '';
+        window.toast(ex.message, true);
+      }
+    });
+    // Single-student creation (mid-year enrolment): the password starts
+    // as the Edufy ID and follows it while the admin types — the admin
+    // may edit it to any simple password. Only autofill while the password
+    // still equals the old ID or is empty, so a password the admin typed
+    // is never overwritten. On submit, an empty password means the ID
+    // itself is the initial password; the student changes it after first
+    // login (student panel's "পাসওয়ার্ড বদলান" card).
+    const singleId = document.getElementById('singleStuId');
+    const singlePw = document.getElementById('singleStuPw');
+    let lastSingleId = '';
+    singleId.addEventListener('input', () => {
+      const cur = singleId.value.trim();
+      if (!singlePw.value || singlePw.value === lastSingleId) singlePw.value = cur;
+      lastSingleId = cur;
+    });
+    document.getElementById('singleStuForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const id = String(f.get('id') || '').trim();
+      const name = String(f.get('name') || '').trim();
+      const year = Number(f.get('year'));
+      const password = String(f.get('password') || '').trim() || id;
+      const out = document.getElementById('singleStuResult');
+      if (!id) { window.toast(window.t('admin.importNeedId'), true); return; }
+      if (!name) { window.toast(window.t('admin.importNeedName'), true); return; }
+      try {
+        await window.api('/api/admin/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, name, role: 'student', year: window.yearName(year), password }) });
+        out.innerHTML = `<div class="card" style="margin-top:12px">
+          <h3>${window.t('admin.importCreated')}</h3>
+          <p><b>${esc(id)}</b> — ${esc(name)} (${esc(window.yearName(year))})</p>
+          <p>${window.t('admin.importInitialPw')}: <b>${esc(password)}</b></p>
+          <p class="muted">${window.t('admin.importCreatedNote')}</p>
+        </div>`;
+        window.toast(window.t('admin.importCreated'));
+        ev.target.reset();
+        lastSingleId = '';
+      } catch (ex) {
+        // Duplicate ID: the API refuses it ("এই আইডি ইতিমধ্যে আছে।") and
+        // the existing account — including its password — is untouched.
+        out.innerHTML = `<p style="color:#8c1d1d">${esc(ex.message)}</p>`;
         window.toast(ex.message, true);
       }
     });
@@ -948,6 +1027,53 @@
     if (window.applyExamLang) window.applyExamLang();
   }
 
+  // ---------- live class links tab (Google Meet, one link per year) ----------
+  // The office sets one Meet link per year. Students see only their own
+  // year's link (a join button in their panel); teachers see only the
+  // years they teach. A year with no link shows "not set". Save = PUT
+  // (upsert by year); Clear = DELETE. The current link (if any) is shown
+  // as a clickable link so the office can check it opens the right Meet.
+  async function loadLiveTab() {
+    const host = document.getElementById('tab-live');
+    const d = await window.api('/api/live-class');
+    const byYear = new Map((d.links || []).map((l) => [l.year, l]));
+    host.innerHTML = `<div class="card"><h3 data-i18n="admin.liveTitle">লাইভ ক্লাসের লিংক (Google Meet)</h3>
+      <p class="muted">${window.t('admin.liveNote')}</p></div>
+      ${[1, 2, 3, 4, 5].map((y) => {
+        const l = byYear.get(y);
+        return `<div class="card"><h3>${esc(window.yearName(y))}</h3>
+          <p class="muted">${l && l.meet_link
+            ? `<a href="${esc(l.meet_link)}" target="_blank" rel="noopener">${esc(l.meet_link)}</a>`
+            : window.t('admin.liveNotSet')}</p>
+          <form class="liveForm" data-year="${y}">
+            <div class="field"><label data-i18n="admin.liveLinkLabel">Google Meet লিংক</label>
+              <input name="meet_link" type="text" inputmode="url" placeholder="${esc(window.t('admin.liveLinkPh'))}" value="${esc(l && l.meet_link ? l.meet_link : '')}"></div>
+            <div class="row">
+              <button class="btn btn-em btn-sm" type="submit" data-i18n="admin.liveSave">সেভ করুন</button>
+              ${l && l.meet_link ? `<button class="btn btn-ghost btn-sm" type="button" data-clear-live="${y}" data-i18n="admin.liveClear">মুছুন</button>` : ''}
+            </div>
+          </form></div>`;
+      }).join('')}`;
+    host.querySelectorAll('.liveForm').forEach((form) => form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const year = Number(form.dataset.year);
+      const meet_link = new FormData(form).get('meet_link');
+      try {
+        await window.api('/api/admin/live-class', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ year, meet_link }) });
+        window.toast(window.t('admin.liveSaved'));
+        loadLiveTab();
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
+    host.querySelectorAll('[data-clear-live]').forEach((b) => b.addEventListener('click', async () => {
+      try {
+        await window.api(`/api/admin/live-class?year=${b.dataset.clearLive}`, { method: 'DELETE' });
+        window.toast(window.t('admin.liveCleared'));
+        loadLiveTab();
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
+    if (window.applyExamLang) window.applyExamLang();
+  }
+
   // Language toggle: re-render the current tab in the new language.
   // The exams-tab form is never re-rendered (its labels swap in place via
   // data-i18n); only the exams list reloads. Tabs with a create/edit form
@@ -965,12 +1091,22 @@
   if (window.onExamLangChange) window.onExamLangChange(() => {
     if (currentTab === 'exams') { loadExams(); return; }
     if (currentTab === 'bank') { loadBank(); return; }
-    if (currentTab === 'import') { loadImport(); return; }
+    if (currentTab === 'import') {
+      // Don't wipe a half-filled single-student form, or a just-shown
+      // result (the Excel summary, or a new student's initial password —
+      // the office needs to read it to tell the student). Static labels
+      // still swap in place via data-i18n.
+      const formBusy = adminFormHasInput(document.getElementById('singleStuForm'));
+      const resultShown = ['singleStuResult', 'stuResult'].some((id) => (document.getElementById(id)?.textContent || '').trim());
+      if (!formBusy && !resultShown) loadImport();
+      return;
+    }
     if (currentTab === 'results') { loadResultsTab(); return; }
     if (currentTab === 'sheet') { loadSheetTab(); return; }
     if (currentTab === 'users' && !adminFormHasInput(document.getElementById('userForm'))) { loadUsers(); return; }
     if (currentTab === 'books' && !adminFormHasInput(document.getElementById('bookForm'))) { loadBooksTab(); return; }
     if (currentTab === 'recordings' && !adminFormHasInput(document.getElementById('recForm'))) { loadRecordingsTab(); return; }
+    if (currentTab === 'live' && ![...document.querySelectorAll('#tab-live .liveForm')].some((f) => adminFormHasInput(f))) { loadLiveTab(); return; }
   });
 
   // ---------- boot ----------
