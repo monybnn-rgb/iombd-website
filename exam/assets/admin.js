@@ -95,6 +95,7 @@
           <span class="muted">মাসিক: ৩/৬/১৪ (=৫০) · সাময়িক: ৪/৫/১০ (=১০০)</span>
         </div></div>
       <button class="btn btn-em" type="submit" data-i18n="admin.createExam">পরীক্ষা তৈরি করুন</button>
+      <p class="muted">পরীক্ষা তৈরি করার পর প্রশ্ন বসানোর ফর্ম আপনা-আপনি খুলে যাবে — হাতে লিখে বা Excel দিয়ে প্রশ্ন বসান।</p>
     </form></div>
     <div id="examList"></div>
     <div id="examDetail"></div>
@@ -135,12 +136,13 @@
       <td>${parseSyllabus(e.syllabus) ? '<span class="badge badge-done">আছে ✓</span>' : '<span class="badge badge-closed">নেই</span>'}</td>
       <td>${bn(e.n_submitted)} / ${bn(e.n_attempts)}</td>
       <td>${e.published ? '<span class="badge badge-open">' + window.t('teacher.published') + '</span>' : (e.publish_at ? '<span class="badge badge-soon">প্রকাশ হবে: ' + fmtDT(e.publish_at) + '</span>' : '<span class="badge badge-closed">' + window.t('teacher.unpublished') + '</span>')}</td>
-      <td><button class="btn btn-ghost btn-sm" data-detail="${e.id}">${window.t('admin.view')}</button></td>
+      <td><button class="btn btn-em btn-sm" data-questions="${e.id}">প্রশ্ন যোগ করুন</button> <button class="btn btn-ghost btn-sm" data-detail="${e.id}">${window.t('admin.view')}</button></td>
     </tr>`).join('') + '</tbody></table>' : '<p class="empty">এখনো কোনো পরীক্ষা তৈরি হয়নি।</p>';
     el.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', () => openExamDetail(b.dataset.detail)));
+    el.querySelectorAll('[data-questions]').forEach((b) => b.addEventListener('click', () => openExamDetail(b.dataset.questions, true)));
   }
 
-  async function openExamDetail(id) {
+  async function openExamDetail(id, toQuestions) {
     detailExamId = id;
     importPreview = null;
     const host = document.getElementById('examDetail');
@@ -213,7 +215,7 @@
       <div class="row"><input type="file" id="xlsxFile" accept=".xlsx">
       <button class="btn btn-em btn-sm" id="xlsxUpload">আপলোড ও যাচাই করুন</button></div>
       <div id="xlsxPreview"></div>
-      <h2>হাতে প্রশ্ন লিখুন</h2>
+      <h2 id="manualQHead">হাতে প্রশ্ন লিখুন</h2>
       <form id="manualQ">
         <div class="field"><label>ধরণ</label><select id="mqType" name="type">
           <option value="mcq">টিক-মার্ক</option><option value="typed">টাইপ</option><option value="khata">খাতা (ছবি)</option>
@@ -322,7 +324,7 @@
       }
       try {
         await window.api(`/api/admin/exams/${id}/questions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
-        window.toast('প্রশ্ন যোগ হয়েছে।'); openExamDetail(id); loadExams();
+        window.toast('প্রশ্ন যোগ হয়েছে।'); openExamDetail(id, true); loadExams();
       } catch (ex) { window.toast(ex.message, true); }
     });
     document.getElementById('xlsxUpload').addEventListener('click', async () => {
@@ -350,7 +352,13 @@
       } catch (ex) { window.toast(ex.message, true); }
     });
     if (window.applyExamLang) window.applyExamLang();
-    host.scrollIntoView({ behavior: 'smooth' });
+    if (toQuestions) {
+      const qf = document.getElementById('manualQHead');
+      if (qf) qf.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      else host.scrollIntoView({ behavior: 'smooth' });
+    } else {
+      host.scrollIntoView({ behavior: 'smooth' });
+    }
   }
 
   // ---------- bank tab ----------
@@ -1514,12 +1522,13 @@
         req_mcq: Number(f.get('req_mcq')), req_typed: Number(f.get('req_typed')), req_khata: Number(f.get('req_khata')),
       };
       try {
-        await window.api('/api/admin/exams', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+        const d = await window.api('/api/admin/exams', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
         window.toast('পরীক্ষা তৈরি হয়েছে। এবার প্রশ্ন বসান।');
         e.target.reset();
         applyDefaults();
         applyYearSubjects();
         loadExams();
+        if (d && d.exam && d.exam.id) openExamDetail(d.exam.id, true);
       } catch (ex) { window.toast(ex.message, true); }
     });
     document.getElementById('purgeBtn').addEventListener('click', async () => {
