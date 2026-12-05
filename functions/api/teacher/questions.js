@@ -1,0 +1,59 @@
+// GET /api/teacher/questions — my subject's bank questions.
+// POST /api/teacher/questions — create a bank question for MY subject only.
+// Subject is taken from the teacher's own account; a subject in the body
+// that differs is rejected with 403 (server-side enforcement). Questions go
+// to the question bank (exam_id NULL, bank = 1) so the office can copy them
+// into an exam. Marks are reference only (scoring uses the exam's marks —
+// see exam/README.md decision 1).
+import { json, error, auth, body, uid, checkOrigin } from '../_lib/util.js';
+
+const REF_MARKS = { mcq: 4, typed: 5, khata: 10 };
+
+export async function onRequestGet(context) {
+  const { env, request } = context;
+  const a = await auth(env, request, ['teacher']);
+  if (a.response) return a.response;
+  const subject = a.user.subject;
+  if (!subject) return json({ questions: [], subject: null, note: 'আপনার বিষয় ঠিক করা হয়নি — অফিসকে জানান।' });
+  const type = new URL(request.url).searchParams.get('type') || '';
+  let sql = `SELECT * FROM questions WHERE bank = 1 AND subject = ?`;
+  const binds = [subject];
+  if (type) { sql += ' AND type = ?'; binds.push(type); }
+  sql += ' ORDER BY type, id';
+  const rows = await env.EXAM_DB.prepare(sql).bind(...binds).all();
+  return json({ questions: rows.results || [], subject });
+}
+
+export async function onRequestPost(context) {
+  const { env, request } = context;
+  if (!checkOrigin(request)) return error('অনুমতি নেই।', 403);
+  const a = await auth(env, request, ['teacher']);
+  if (a.response) return a.response;
+  const subject = a.user.subject;
+  if (!subject) return error('আপনার বিষয় ঠিক করা হয়নি — অফিসকে জানান।', 400);
+  const d = await body(request);
+  // Server-side subject enforcement: a teacher may only create questions
+  // for their own subject — never for another subject.
+  if (d && d.subject && d.subject !== subject) {
+    return error('আপনি শুধু নিজের বিষয়ের (' + subject + ') প্রশ্ন তৈরি করতে পারবেন।', 403);
+  }
+  if (!d || !['mcq', 'typed', 'khata'].includes(d.type) || !String(d.question || '').trim()) {
+    return error('ধরণ ও প্রশ্ন — দুটোই দিন।', 400);
+  }
+  let options = null, correct = 'শিক্ষক দেখবেন';
+  if (d.type === 'mcq') {
+    const o = d.options || {};
+    if (!String(o['ক'] || '').trim() || !String(o['খ'] || '').trim() || !String(o['গ'] || '').trim() || !String(o['ঘ'] || '').trim()) {
+      return error('টিক-মার্ক প্রশ্নে চারটা অপশনই দিন।', 400);
+    }
+    if (!['ক', 'খ', 'গ', 'ঘ'].includes(d.correct_answer)) return error('সঠিক উত্তরে ক / খ / গ / ঘ দিন।', 400);
+    options = JSON.stringify({ 'ক': String(o['ক']).trim(), 'খ': String(o['খ']).trim(), 'গ': String(o['গ']).trim(), 'ঘ': String(o['ঘ']).trim() });
+    correct = d.correct_answer;
+  }
+  const id = uid();
+  await env.EXAM_DB.prepare(
+    `INSERT INTO questions (id, exam_id, subject, type, question, options_json, correct_answer, marks, bank)
+     VALUES (?, NULL, ?, ?, ?, ?, ?, ?, 1)`
+  ).bind(id, subject, d.type, String(d.question).trim(), options, correct, REF_MARKS[d.type]).run();
+  return json({ ok: true, id, subject }, 201);
+}

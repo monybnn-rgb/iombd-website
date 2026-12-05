@@ -1,0 +1,661 @@
+// Admin dashboard: exams, Excel import, question bank, users, results.
+(function () {
+  'use strict';
+
+  const SUBJECTS = ['এসো আরবী শিখি', 'ছফওয়াতুল মাছাদির', 'মীযান ও মুনশাইব', 'এসো উর্দূ শিখি', 'এসো ফিক্বহ শিখি', 'আল ফিকহুল মুয়াস্সার', 'শরহে মিয়াতে আমেল', 'এসো নাহব শিখি', 'আত তামরীন আল কিতাবী', 'তালীমুল ইসলাম ১ম খণ্ড', 'আদাবুল মুতাল্লিমিন'];
+  const DEFAULTS = {
+    'মাসিক': { marks_mcq: 3, marks_typed: 6, marks_khata: 14, req_mcq: 8, req_typed: 2, req_khata: 1, duration_min: 60 },
+    'প্রথম সাময়িক': { marks_mcq: 4, marks_typed: 5, marks_khata: 10, req_mcq: 10, req_typed: 4, req_khata: 4, duration_min: 120 },
+    'দ্বিতীয় সাময়িক': { marks_mcq: 4, marks_typed: 5, marks_khata: 10, req_mcq: 10, req_typed: 4, req_khata: 4, duration_min: 120 },
+    'তৃতীয় সাময়িক': { marks_mcq: 4, marks_typed: 5, marks_khata: 10, req_mcq: 10, req_typed: 4, req_khata: 4, duration_min: 120 },
+  };
+  const TYPE_BN = { mcq: 'টিক-মার্ক', typed: 'টাইপ', khata: 'খাতা (ছবি)' };
+
+  let detailExamId = null;
+  let importPreview = null;
+
+  function dtLocal(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  function toISO(local) {
+    const t = Date.parse(local);
+    return Number.isFinite(t) ? new Date(t).toISOString() : '';
+  }
+
+  // ---------- tabs ----------
+  function showTab(name) {
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+    ['exams', 'bank', 'users', 'results', 'sheet'].forEach((t) => {
+      document.getElementById('tab-' + t).hidden = t !== name;
+    });
+    if (name === 'bank') loadBank();
+    if (name === 'users') loadUsers();
+    if (name === 'results') loadResultsTab();
+    if (name === 'sheet') loadSheetTab();
+  }
+  document.getElementById('tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-tab]');
+    if (b) showTab(b.dataset.tab);
+  });
+
+  // ---------- exams tab ----------
+  function examFormHtml() {
+    return `<div class="card"><h3>নতুন পরীক্ষা তৈরি করুন</h3>
+    <form id="examForm">
+      <div class="field"><label>পরীক্ষার নাম</label>
+        <input name="title" placeholder="যেমন: মাসিক পরীক্ষা — এসো আরবী শিখি (জানুয়ারি ২০২৭)" required></div>
+      <div class="grid2">
+        <div class="field"><label>পরীক্ষার ধরণ</label>
+          <select name="type" id="examType">
+            <option>মাসিক</option><option>প্রথম সাময়িক</option><option>দ্বিতীয় সাময়িক</option><option>তৃতীয় সাময়িক</option>
+          </select></div>
+        <div class="field"><label>বিষয় (বই)</label>
+          <select name="subject">${SUBJECTS.map((s) => `<option>${s}</option>`).join('')}</select></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>শুরু (তারিখ ও সময়)</label><input type="datetime-local" name="start_at" required></div>
+        <div class="field"><label>শেষ (তারিখ ও সময়)</label><input type="datetime-local" name="end_at" required></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>সময় (মিনিট)</label><input type="number" name="duration_min" id="f_duration" value="60" min="10" max="240"></div>
+        <div class="field"><label>উত্তর দিতে হবে — টিক / টাইপ / খাতা</label>
+          <div class="row">
+            <input type="number" name="req_mcq" id="f_req_mcq" value="8" min="0" style="width:70px">
+            <input type="number" name="req_typed" id="f_req_typed" value="2" min="0" style="width:70px">
+            <input type="number" name="req_khata" id="f_req_khata" value="1" min="0" style="width:70px">
+          </div></div>
+      </div>
+      <div class="field"><label>প্রতি প্রশ্নের নম্বর — টিক / টাইপ / খাতা</label>
+        <div class="row">
+          <input type="number" name="marks_mcq" id="f_mcq" value="3" min="0" style="width:70px">
+          <input type="number" name="marks_typed" id="f_typed" value="6" min="0" style="width:70px">
+          <input type="number" name="marks_khata" id="f_khata" value="14" min="0" style="width:70px">
+          <span class="muted">মাসিক: ৩/৬/১৪ (=৫০) · সাময়িক: ৪/৫/১০ (=১০০)</span>
+        </div></div>
+      <button class="btn btn-em" type="submit">পরীক্ষা তৈরি করুন</button>
+    </form></div>
+    <div id="examList"></div>
+    <div id="examDetail"></div>
+    <div class="card"><h3>খাতার ছবি — পুরোনো ছবি মোছা</h3>
+      <p class="muted">খাতার ছবি ১ মাস পর আপনা-আপনি মুছে যায়। ১ মাসের বেশি পুরোনো ছবি এখনই মুছতে নিচের বোতাম চাপুন — নম্বর, মন্তব্য আর ফলাফল মোছা হবে না, শুধু ছবি মুছবে।</p>
+      <button class="btn btn-ghost" id="purgeBtn">পুরোনো খাতার ছবি মুছুন (১ মাসের বেশি পুরোনো)</button>
+      <span class="muted" id="purgeMsg"></span>
+    </div>
+    <div class="card"><h3>পরীক্ষার তথ্য — ১ বছরের পুরোনো তথ্য মোছা</h3>
+      <p class="muted">পরীক্ষার তথ্য ১ বছর পর আপনা-আপনি মুছে যায় — রেজাল্ট Edufy-তে থাকে। ১ বছরের বেশি পুরোনো পরীক্ষা, তার প্রশ্ন, জমা দেওয়া উত্তর আর খাতার ছবি এখনই মুছতে নিচের বোতাম চাপুন — ছাত্র-শিক্ষকের অ্যাকাউন্ট মোছা হবে না।</p>
+      <button class="btn btn-ghost" id="purgeDataBtn">১ বছরের পুরোনো পরীক্ষার তথ্য মুছুন</button>
+      <span class="muted" id="purgeDataMsg"></span>
+    </div>`;
+  }
+
+  function applyDefaults() {
+    const t = document.getElementById('examType').value;
+    const d = DEFAULTS[t];
+    if (!d) return;
+    document.getElementById('f_duration').value = d.duration_min;
+    document.getElementById('f_req_mcq').value = d.req_mcq;
+    document.getElementById('f_req_typed').value = d.req_typed;
+    document.getElementById('f_req_khata').value = d.req_khata;
+    document.getElementById('f_mcq').value = d.marks_mcq;
+    document.getElementById('f_typed').value = d.marks_typed;
+    document.getElementById('f_khata').value = d.marks_khata;
+  }
+
+  async function loadExams() {
+    const el = document.getElementById('examList');
+    const d = await window.api('/api/admin/exams');
+    el.innerHTML = d.exams.length ? `<table class="tbl card"><thead><tr>
+      <th>পরীক্ষা</th><th>ধরণ</th><th>বিষয়</th><th>সময়</th><th>প্রশ্ন</th><th>সিলেবাস</th><th>জমা</th><th>ফলাফল</th><th></th>
+    </tr></thead><tbody>` + d.exams.map((e) => `<tr>
+      <td><b>${esc(e.title)}</b></td><td>${esc(e.type)}</td><td>${esc(e.subject)}</td>
+      <td>${fmtDT(e.start_at)}<br><span class="muted">— ${fmtDT(e.end_at)}</span></td>
+      <td>টিক ${bn(e.n_mcq)} · টাইপ ${bn(e.n_typed)} · খাতা ${bn(e.n_khata)}</td>
+      <td>${parseSyllabus(e.syllabus) ? '<span class="badge badge-done">আছে ✓</span>' : '<span class="badge badge-closed">নেই</span>'}</td>
+      <td>${bn(e.n_submitted)} / ${bn(e.n_attempts)}</td>
+      <td>${e.published ? '<span class="badge badge-open">প্রকাশিত</span>' : (e.publish_at ? '<span class="badge badge-soon">প্রকাশ হবে: ' + fmtDT(e.publish_at) + '</span>' : '<span class="badge badge-closed">অপ্রকাশিত</span>')}</td>
+      <td><button class="btn btn-ghost btn-sm" data-detail="${e.id}">বিস্তারিত</button></td>
+    </tr>`).join('') + '</tbody></table>' : '<p class="empty">এখনো কোনো পরীক্ষা তৈরি হয়নি।</p>';
+    el.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', () => openExamDetail(b.dataset.detail)));
+  }
+
+  async function openExamDetail(id) {
+    detailExamId = id;
+    importPreview = null;
+    const host = document.getElementById('examDetail');
+    const d = await window.api(`/api/admin/exams/${id}`);
+    const e = d.exam;
+    const qs = d.questions || [];
+    const byType = { mcq: [], typed: [], khata: [] };
+    qs.forEach((q) => byType[q.type].push(q));
+    const qRow = (q) => {
+      let extra = '';
+      if (q.type === 'mcq') {
+        const o = JSON.parse(q.options_json || '{}');
+        extra = `<br><span class="muted">ক) ${esc(o['ক'] || '')} · খ) ${esc(o['খ'] || '')} · গ) ${esc(o['গ'] || '')} · ঘ) ${esc(o['ঘ'] || '')} · সঠিক: ${esc(q.correct_answer)}</span>`;
+      }
+      return `<tr><td>${esc(q.question)}${extra}</td><td>${TYPE_BN[q.type]}</td><td>${bn(q.marks)}</td>
+        <td><button class="btn btn-ghost btn-sm" data-del-q="${q.id}">মুছুন</button></td></tr>`;
+    };
+    host.innerHTML = `<div class="card">
+      <div class="row between"><h3>${esc(e.title)}</h3>
+      <button class="btn btn-ghost btn-sm" id="closeDetail">বন্ধ করুন</button></div>
+      <p class="muted">${esc(e.type)} · ${esc(e.subject)} · ${fmtDT(e.start_at)} — ${fmtDT(e.end_at)} · ${bn(e.duration_min)} মিনিট</p>
+      <p class="muted">নম্বর: টিক ${bn(e.marks_mcq)} · টাইপ ${bn(e.marks_typed)} · খাতা ${bn(e.marks_khata)} · উত্তর দিতে হবে: টিক ${bn(e.req_mcq)} · টাইপ ${bn(e.req_typed)} · খাতা ${bn(e.req_khata)}</p>
+      <div class="row">
+        <button class="btn btn-em btn-sm" id="pubNow">ফলাফল এখনই প্রকাশ করুন</button>
+        <input type="datetime-local" id="pubAt" style="padding:8px;border:1.5px solid var(--line);border-radius:8px;font:inherit">
+        <button class="btn btn-ghost btn-sm" id="pubSched">এই সময়ে প্রকাশ করুন</button>
+        <button class="btn btn-ghost btn-sm" id="pubHide">প্রকাশ বন্ধ করুন</button>
+        <button class="btn btn-ghost btn-sm" id="delExam" style="color:#8c1d1d">পরীক্ষা মুছুন</button>
+      </div>
+      <p class="muted" id="pubMsg">${e.published ? 'ফলাফল প্রকাশিত।' : (e.publish_at ? 'প্রকাশের সময় ঠিক করা আছে: ' + fmtDT(e.publish_at) : 'ফলাফল এখনো প্রকাশ হয়নি।')}</p>
+      <h2>পরীক্ষার তথ্য বদলান (রুটিন)</h2>
+      <p class="muted">তারিখ, সময়, বিষয়, ধরণ বদলানো যাবে। পরীক্ষা শুরু হয়ে গেলে বিষয়/ধরণ আর বদলানো যাবে না — শুধু সময় বদলানো যাবে।</p>
+      <form id="editForm">
+        <div class="field"><label>পরীক্ষার নাম</label><input name="title" value="${esc(e.title)}" required></div>
+        <div class="grid2">
+          <div class="field"><label>পরীক্ষার ধরণ</label><select name="type">${['মাসিক', 'প্রথম সাময়িক', 'দ্বিতীয় সাময়িক', 'তৃতীয় সাময়িক'].map((t) => `<option ${t === e.type ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+          <div class="field"><label>বিষয় (বই)</label><select name="subject">${SUBJECTS.map((s) => `<option ${s === e.subject ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>শুরু (তারিখ ও সময়)</label><input type="datetime-local" name="start_at" value="${dtLocal(e.start_at)}" required></div>
+          <div class="field"><label>শেষ (তারিখ ও সময়)</label><input type="datetime-local" name="end_at" value="${dtLocal(e.end_at)}" required></div>
+        </div>
+        <div class="field"><label>সময় (মিনিট)</label><input type="number" name="duration_min" value="${e.duration_min}" min="10" max="240" style="width:110px"></div>
+        <button class="btn btn-em btn-sm" type="submit">তথ্য জমা দিন</button>
+      </form>
+      <h2>সিলেবাস</h2>
+      ${parseSyllabus(e.syllabus) ? syllabusHtml(parseSyllabus(e.syllabus)) : '<p class="muted">সিলেবাস দেওয়া হয়নি — শিক্ষক তাঁর প্যানেল থেকে দিতে পারেন, বা অফিস এখানে দিতে পারে।</p>'}
+      <form id="sylForm">
+        <div class="grid2">
+          <div class="field"><label>অধ্যায় (থেকে)</label><input name="from_chapter" required value="${esc((parseSyllabus(e.syllabus) || {}).from_chapter || '')}" placeholder="যেমন: ১ম অধ্যায়"></div>
+          <div class="field"><label>অধ্যায় (পর্যন্ত)</label><input name="to_chapter" required value="${esc((parseSyllabus(e.syllabus) || {}).to_chapter || '')}" placeholder="যেমন: ৩য় অধ্যায়"></div>
+        </div>
+        <div class="field"><label>অধ্যায়ের নাম (ঐচ্ছিক)</label><input name="chapter_names" value="${esc((parseSyllabus(e.syllabus) || {}).chapter_names || '')}" placeholder="যেমন: আলিফ-বা ও হারাকাত, তানবীন, জযম"></div>
+        <div class="grid2">
+          <div class="field"><label>পৃষ্ঠা (থেকে, ঐচ্ছিক)</label><input name="pages_from" type="number" min="1" value="${(parseSyllabus(e.syllabus) || {}).pages_from || ''}" placeholder="১"></div>
+          <div class="field"><label>পৃষ্ঠা (পর্যন্ত, ঐচ্ছিক)</label><input name="pages_to" type="number" min="1" value="${(parseSyllabus(e.syllabus) || {}).pages_to || ''}" placeholder="১০"></div>
+        </div>
+        <div class="field"><label>শিক্ষকের মতামত — কীভাবে পড়তে হবে (ঐচ্ছিক)</label><textarea name="advice" placeholder="যেমন: প্রতিদিন ১০ মিনিট করে পড়ুন।">${esc((parseSyllabus(e.syllabus) || {}).advice || '')}</textarea></div>
+        <div class="row">
+          <button class="btn btn-em btn-sm" type="submit">সিলেবাস জমা দিন</button>
+          ${parseSyllabus(e.syllabus) ? '<button class="btn btn-ghost btn-sm" type="button" id="sylClear">সিলেবাস মুছুন</button>' : ''}
+        </div>
+      </form>
+      <h2>প্রশ্ন (${bn(qs.length)}টি)</h2>
+      ${qs.length ? `<table class="tbl"><thead><tr><th>প্রশ্ন</th><th>ধরণ</th><th>নম্বর</th><th></th></tr></thead><tbody>
+        ${byType.mcq.map(qRow).join('')}${byType.typed.map(qRow).join('')}${byType.khata.map(qRow).join('')}</tbody></table>` : '<p class="empty">এখনো কোনো প্রশ্ন বসানো হয়নি — নিচে Excel দিয়ে বসান, বা হাতে লিখুন।</p>'}
+      <h2>Excel দিয়ে প্রশ্ন বসান</h2>
+      <p class="muted">নমুনা ফাইল: <a href="/exam/assets/IOMBD_Exam_Question_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — ওই ফাইলে প্রশ্ন লিখে এখানে আপলোড করুন।</p>
+      <div class="row"><input type="file" id="xlsxFile" accept=".xlsx">
+      <button class="btn btn-em btn-sm" id="xlsxUpload">আপলোড ও যাচাই করুন</button></div>
+      <div id="xlsxPreview"></div>
+      <h2>হাতে প্রশ্ন লিখুন</h2>
+      <form id="manualQ">
+        <div class="field"><label>ধরণ</label><select id="mqType" name="type">
+          <option value="mcq">টিক-মার্ক</option><option value="typed">টাইপ</option><option value="khata">খাতা (ছবি)</option>
+        </select></div>
+        <div class="field"><label>প্রশ্ন</label><textarea name="question" required placeholder="প্রশ্ন লিখুন…"></textarea></div>
+        <div id="mqOpts">
+          <div class="grid2">
+            <div class="field"><label>অপশন ক</label><input name="ok"></div>
+            <div class="field"><label>অপশন খ</label><input name="okh"></div>
+            <div class="field"><label>অপশন গ</label><input name="og"></div>
+            <div class="field"><label>অপশন ঘ</label><input name="ogh"></div>
+          </div>
+          <div class="field"><label>সঠিক উত্তর</label><select name="correct_answer">
+            <option value="ক">ক</option><option value="খ">খ</option><option value="গ">গ</option><option value="ঘ">ঘ</option>
+          </select></div>
+        </div>
+        <div class="field"><label>নম্বর</label><input type="number" name="marks" value="4" min="0" step="0.5" style="width:110px"></div>
+        <button class="btn btn-em" type="submit">প্রশ্ন যোগ করুন</button>
+      </form>
+    </div>`;
+    document.getElementById('closeDetail').addEventListener('click', () => { host.innerHTML = ''; detailExamId = null; });
+    document.getElementById('pubNow').addEventListener('click', async () => {
+      await window.api(`/api/admin/exams/${id}/publish`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: true }) });
+      window.toast('ফলাফল প্রকাশ হয়েছে।'); openExamDetail(id); loadExams();
+    });
+    document.getElementById('pubHide').addEventListener('click', async () => {
+      await window.api(`/api/admin/exams/${id}/publish`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: false }) });
+      window.toast('ফলাফল প্রকাশ বন্ধ হয়েছে।'); openExamDetail(id); loadExams();
+    });
+    document.getElementById('pubSched').addEventListener('click', async () => {
+      const v = document.getElementById('pubAt').value;
+      if (!v) { window.toast('প্রকাশের সময় দিন।', true); return; }
+      await window.api(`/api/admin/exams/${id}/publish`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ publish_at: toISO(v) }) });
+      window.toast('প্রকাশের সময় ঠিক হয়েছে।'); openExamDetail(id); loadExams();
+    });
+    document.getElementById('delExam').addEventListener('click', async () => {
+      if (!confirm('এই পরীক্ষা, এর প্রশ্ন ও জমা দেওয়া খাতা — সব মুছে যাবে। নিশ্চিত তো?')) return;
+      try {
+        await window.api(`/api/admin/exams/${id}`, { method: 'DELETE' });
+        window.toast('পরীক্ষা মোছা হয়েছে।'); host.innerHTML = ''; loadExams();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    document.getElementById('editForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const payload = {
+        title: f.get('title'), type: f.get('type'), subject: f.get('subject'),
+        start_at: toISO(f.get('start_at')), end_at: toISO(f.get('end_at')),
+        duration_min: Number(f.get('duration_min')),
+      };
+      try {
+        const d = await window.api(`/api/admin/exams/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+        window.toast(d.note || 'পরীক্ষার তথ্য বদলানো হয়েছে।'); openExamDetail(id); loadExams();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    document.getElementById('sylForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const syllabus = {
+        from_chapter: f.get('from_chapter'),
+        to_chapter: f.get('to_chapter'),
+        chapter_names: f.get('chapter_names'),
+        pages_from: f.get('pages_from') ? Number(f.get('pages_from')) : undefined,
+        pages_to: f.get('pages_to') ? Number(f.get('pages_to')) : undefined,
+        advice: f.get('advice'),
+      };
+      try {
+        await window.api(`/api/admin/exams/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ syllabus }) });
+        window.toast('সিলেবাস জমা হয়েছে।'); openExamDetail(id); loadExams();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    const sylClear = document.getElementById('sylClear');
+    if (sylClear) sylClear.addEventListener('click', async () => {
+      if (!confirm('এই পরীক্ষার সিলেবাস মুছবেন তো?')) return;
+      try {
+        await window.api(`/api/admin/exams/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ syllabus: null }) });
+        window.toast('সিলেবাস মোছা হয়েছে।'); openExamDetail(id); loadExams();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    host.querySelectorAll('[data-del-q]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('এই প্রশ্ন মুছবেন তো?')) return;
+      await window.api(`/api/admin/questions/${b.dataset.delQ}`, { method: 'DELETE' });
+      window.toast('প্রশ্ন মোছা হয়েছে।'); openExamDetail(id); loadExams();
+    }));
+    document.getElementById('mqType').addEventListener('change', (e) => {
+      document.getElementById('mqOpts').style.display = e.target.value === 'mcq' ? '' : 'none';
+    });
+    document.getElementById('manualQ').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const type = f.get('type');
+      const payload = { type, question: f.get('question'), marks: Number(f.get('marks')) };
+      if (type === 'mcq') {
+        payload.options = { 'ক': f.get('ok'), 'খ': f.get('okh'), 'গ': f.get('og'), 'ঘ': f.get('ogh') };
+        payload.correct_answer = f.get('correct_answer');
+      }
+      try {
+        await window.api(`/api/admin/exams/${id}/questions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+        window.toast('প্রশ্ন যোগ হয়েছে।'); openExamDetail(id); loadExams();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    document.getElementById('xlsxUpload').addEventListener('click', async () => {
+      const file = document.getElementById('xlsxFile').files[0];
+      if (!file) { window.toast('প্রথমে Excel ফাইল বেছে নিন।', true); return; }
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const d = await window.apiRaw(`/api/admin/exams/${id}/import`, { method: 'POST', body: fd }).then((r) => r.json());
+        importPreview = d.questions || [];
+        const prev = document.getElementById('xlsxPreview');
+        prev.innerHTML = `<div class="card" style="margin-top:12px">
+          <h3>যাচাই শেষ — ${bn(importPreview.length)}টি প্রশ্ন পাওয়া গেছে</h3>
+          ${d.errors && d.errors.length ? `<p style="color:#8c1d1d">${d.errors.map(esc).join('<br>')}</p>` : '<p class="muted">কোনো ভুল নেই।</p>'}
+          ${importPreview.length ? `<table class="tbl"><thead><tr><th>প্রশ্ন</th><th>ধরণ</th><th>নম্বর</th></tr></thead><tbody>
+            ${importPreview.map((q) => `<tr><td>${esc(q.question)}</td><td>${TYPE_BN[q.type]}</td><td>${bn(q.marks)}</td></tr>`).join('')}</tbody></table>
+          <button class="btn btn-em" id="xlsxConfirm" style="margin-top:12px">নিশ্চিত করুন — ${bn(importPreview.length)}টি প্রশ্ন বসান</button>` : ''}
+        </div>`;
+        const c = document.getElementById('xlsxConfirm');
+        if (c) c.addEventListener('click', async () => {
+          const r = await window.api(`/api/admin/exams/${id}/import-confirm`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ questions: importPreview }) });
+          window.toast(`${bn(r.inserted)}টি প্রশ্ন বসানো হয়েছে${r.skipped ? `, ${bn(r.skipped)}টি বাদ গেছে (আগে থেকেই ছিল)` : ''}।`);
+          openExamDetail(id); loadExams();
+        });
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    host.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  // ---------- bank tab ----------
+  async function loadBank() {
+    const host = document.getElementById('tab-bank');
+    const subj = document.getElementById('bankSubject') ? document.getElementById('bankSubject').value : '';
+    const type = document.getElementById('bankType') ? document.getElementById('bankType').value : '';
+    const q = new URLSearchParams();
+    if (subj) q.set('subject', subj);
+    if (type) q.set('type', type);
+    const d = await window.api('/api/admin/bank?' + q.toString());
+    const exams = await window.api('/api/admin/exams');
+    const examOpts = exams.exams.map((e) => `<option value="${e.id}">${esc(e.title)}</option>`).join('');
+    host.innerHTML = `<div class="card"><h3>প্রশ্ন ব্যাংক (${bn(d.questions.length)}টি প্রশ্ন)</h3>
+      <p class="muted">একবার আপলোড করা প্রশ্ন এখানে জমা থাকে — পরের পরীক্ষায় আবার ব্যবহার করতে পারবেন।</p>
+      <div class="row">
+        <select id="bankSubject"><option value="">সব বিষয়</option>${SUBJECTS.map((s) => `<option ${s === subj ? 'selected' : ''}>${s}</option>`).join('')}</select>
+        <select id="bankType"><option value="">সব ধরণ</option>
+          <option value="mcq" ${type === 'mcq' ? 'selected' : ''}>টিক-মার্ক</option>
+          <option value="typed" ${type === 'typed' ? 'selected' : ''}>টাইপ</option>
+          <option value="khata" ${type === 'khata' ? 'selected' : ''}>খাতা (ছবি)</option></select>
+        <button class="btn btn-ghost btn-sm" id="bankFilter">দেখুন</button>
+      </div></div>
+      ${d.questions.length ? `<table class="tbl card"><thead><tr><th>প্রশ্ন</th><th>বিষয়</th><th>ধরণ</th><th>নম্বর</th><th>পরীক্ষায় বসান</th><th></th></tr></thead><tbody>
+        ${d.questions.map((x) => `<tr><td>${esc(x.question)}</td><td>${esc(x.subject)}</td><td>${TYPE_BN[x.type]}</td><td>${bn(x.marks)}</td>
+        <td><div class="row"><select data-copy-exam="${x.id}">${examOpts}</select>
+        <button class="btn btn-em btn-sm" data-copy="${x.id}">বসান</button></div></td>
+        <td><button class="btn btn-ghost btn-sm" data-unbank="${x.id}">সরান</button></td></tr>`).join('')}
+      </tbody></table>` : '<p class="empty">ব্যাংকে এখনো কোনো প্রশ্ন নেই।</p>'}`;
+    document.getElementById('bankFilter').addEventListener('click', loadBank);
+    host.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+      const sel = host.querySelector(`select[data-copy-exam="${b.dataset.copy}"]`);
+      try {
+        await window.api(`/api/admin/bank/${b.dataset.copy}/copy`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ examId: sel.value }) });
+        window.toast('প্রশ্ন পরীক্ষায় বসানো হয়েছে।');
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
+    host.querySelectorAll('[data-unbank]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('ব্যাংক থেকে এই প্রশ্ন সরাবেন তো?')) return;
+      await window.api(`/api/admin/bank?qid=${b.dataset.unbank}`, { method: 'DELETE' });
+      window.toast('সরানো হয়েছে।'); loadBank();
+    }));
+  }
+
+  // ---------- users tab ----------
+  async function loadUsers() {
+    const host = document.getElementById('tab-users');
+    const d = await window.api('/api/admin/users');
+    host.innerHTML = `<div class="card"><h3>নতুন ব্যবহারকারী বানান</h3>
+      <form id="userForm">
+        <div class="grid2">
+          <div class="field"><label>আইডি (লগইনের জন্য)</label><input name="id" required placeholder="ছাত্র: S101 · শিক্ষক: T101"></div>
+          <div class="field"><label>নাম</label><input name="name" required></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>ভূমিকা</label><select name="role" id="uRole">
+            <option value="student">শিক্ষার্থী</option><option value="teacher">শিক্ষক</option><option value="admin">অ্যাডমিন (অফিস)</option>
+          </select></div>
+          <div class="field"><label>পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label><input name="password" required minlength="6"></div>
+        </div>
+        <div class="grid2">
+          <div class="field" id="uYearWrap"><label>বর্ষ</label><select name="year"><option>১ম বর্ষ</option></select></div>
+          <div class="field" id="uSubjectWrap" hidden><label>বিষয় (শিক্ষক যে বিষয় পড়ান)</label>
+            <select name="subject">${SUBJECTS.map((s) => `<option>${s}</option>`).join('')}</select></div>
+        </div>
+        <button class="btn btn-em" type="submit">ব্যবহারকারী বানান</button>
+      </form></div>
+      <table class="tbl card"><thead><tr><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>বর্ষ / বিষয়</th><th></th></tr></thead><tbody>
+      ${d.users.map((u) => `<tr><td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td>
+        <td>${u.role === 'admin' ? 'অ্যাডমিন' : u.role === 'teacher' ? 'শিক্ষক' : 'শিক্ষার্থী'}</td>
+        <td>${esc(u.year || u.subject || '—')}</td>
+        <td><button class="btn btn-ghost btn-sm" data-reset="${u.id}">পাসওয়ার্ড বদলান</button>
+        <button class="btn btn-ghost btn-sm" data-del-user="${u.id}" style="color:#8c1d1d">মুছুন</button></td></tr>`).join('')}
+      </tbody></table>`;
+    document.getElementById('uRole').addEventListener('change', (e) => {
+      const r = e.target.value;
+      document.getElementById('uYearWrap').hidden = r !== 'student';
+      document.getElementById('uSubjectWrap').hidden = r !== 'teacher';
+    });
+    document.getElementById('userForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const payload = { id: f.get('id'), name: f.get('name'), role: f.get('role'), password: f.get('password') };
+      if (payload.role === 'student') payload.year = f.get('year');
+      if (payload.role === 'teacher') payload.subject = f.get('subject');
+      try {
+        await window.api('/api/admin/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+        window.toast('ব্যবহারকারী বানানো হয়েছে।'); loadUsers();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    host.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
+      const pw = prompt('নতুন পাসওয়ার্ড লিখুন (কমপক্ষে ৬ অক্ষর):');
+      if (!pw) return;
+      try {
+        await window.api(`/api/admin/users/${b.dataset.reset}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pw }) });
+        window.toast('পাসওয়ার্ড বদলানো হয়েছে।');
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
+    host.querySelectorAll('[data-del-user]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('এই ব্যবহারকারী মুছবেন তো? তার পুরনো ফলাফল থেকে যাবে।')) return;
+      try {
+        await window.api(`/api/admin/users/${b.dataset.delUser}`, { method: 'DELETE' });
+        window.toast('মোছা হয়েছে।'); loadUsers();
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
+  }
+
+  // ---------- results tab ----------
+  async function loadResultsTab() {
+    const host = document.getElementById('tab-results');
+    const exams = await window.api('/api/admin/exams');
+    host.innerHTML = `<div class="card"><h3>ফলাফল দেখুন</h3>
+      <div class="row"><select id="resExam">${exams.exams.map((e) => `<option value="${e.id}">${esc(e.title)}</option>`).join('')}</select>
+      <button class="btn btn-em btn-sm" id="resLoad">ফলাফল দেখুন</button>
+      <a class="btn btn-ghost btn-sm" id="resCsv" href="#">CSV ডাউনলোড</a></div></div>
+      <div id="resSheet"></div>`;
+    const load = async () => {
+      const id = document.getElementById('resExam').value;
+      if (!id) return;
+      document.getElementById('resCsv').href = `/api/admin/results?examId=${encodeURIComponent(id)}&format=csv`;
+      const d = await window.api(`/api/admin/results?examId=${encodeURIComponent(id)}`);
+      const sheet = d.sheet;
+      document.getElementById('resSheet').innerHTML = sheet.length
+        ? `<p class="muted">${esc(d.exam.title)} · সর্বোচ্চ ${bn(d.exam.max_marks)} নম্বর · ${d.exam.published ? 'ফলাফল প্রকাশিত' : 'ফলাফল এখনো প্রকাশ হয়নি'}</p>
+        <table class="tbl card"><thead><tr><th>শিক্ষার্থী</th><th>অবস্থা</th><th>টিক</th><th>টাইপ</th><th>খাতা</th><th>মোট</th><th>জমা</th></tr></thead><tbody>
+        ${sheet.map((r) => `<tr><td><b>${esc(r.student_name)}</b><br><span class="muted">${esc(r.student_id)}</span></td>
+          <td>${r.status === 'marked' ? 'চিহ্নিত ✓' : r.status === 'submitted' ? 'জমা ✓' : 'পরীক্ষা দিচ্ছে'}</td>
+          <td>${bn(r.mcq_got)}</td><td>${bn(r.typed_got)}</td><td>${bn(r.khata_got)}</td>
+          <td><b>${bn(r.total_marks)} / ${bn(r.max_marks)}</b></td><td>${fmtDT(r.submitted_at)}</td></tr>`).join('')}
+        </tbody></table>`
+        : '<p class="empty">এই পরীক্ষায় এখনো কেউ জমা দেয়নি।</p>';
+    };
+    document.getElementById('resLoad').addEventListener('click', load);
+    if (exams.exams.length) load();
+  }
+
+  // ---------- class results sheet tab ----------
+  const SHEET_TYPES = ['মাসিক', 'প্রথম সাময়িক', 'দ্বিতীয় সাময়িক', 'তৃতীয় সাময়িক'];
+  const MONTH_BN = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
+  let sheetExams = [];
+  let sheetData = null;
+
+  function monthLabel(ym) {
+    if (!ym) return '';
+    const [y, m] = ym.split('-');
+    return `${MONTH_BN[Number(m) - 1] || ''} ${bn(y)}`;
+  }
+  function sheetTitle(d) {
+    return `শ্রেণির ফলাফল — ${d.year} · ${d.type}${d.period ? ' · ' + monthLabel(d.period) : ''}`;
+  }
+  // Download filenames must be ASCII: Chromium saves a blob download whose
+  // `download` name has non-ASCII characters as just "download" (verified in
+  // headless Chrome — a Bengali name like ফলাফল-১ম-বর্ষ-মাসিক-২০২৭-০১.csv
+  // comes out as "download"). So the filename is transliterated but still
+  // carries year + type + period, e.g. folafol-1st-year-masik-2027-01.csv.
+  const YEAR_EN = { '১ম বর্ষ': '1st-year', '২য় বর্ষ': '2nd-year', '৩য় বর্ষ': '3rd-year', '৪র্থ বর্ষ': '4th-year', '৫ম বর্ষ': '5th-year' };
+  const TYPE_EN = { 'মাসিক': 'masik', 'প্রথম সাময়িক': '1st-term', 'দ্বিতীয় সাময়িক': '2nd-term', 'তৃতীয় সাময়িক': '3rd-term' };
+  function sheetFileBase(d) {
+    const y = YEAR_EN[d.year] || String(d.year).replace(/[^\w-]+/g, '-');
+    const ty = TYPE_EN[d.type] || 'exam';
+    return `folafol-${y}-${ty}${d.period ? '-' + d.period : ''}`;
+  }
+  // One table builder for the on-page view, the print view and the Word file.
+  // A failing subject cell carries class "fail" AND an inline red style, so
+  // the colour survives printing and Word (which ignore page CSS). The TOTAL
+  // column is never coloured — there is no total pass mark. No pass/fail
+  // column anywhere: the colour alone conveys below-pass-mark.
+  function sheetTableHtml(d) {
+    const head = `<tr><th>ক্রমিক</th><th>শিক্ষার্থী</th>${d.exams.map((e) => `<th>${esc(e.subject)}<br><span class="muted">(${bn(e.max_marks)})</span></th>`).join('')}<th>মোট</th></tr>`;
+    const body = d.rows.map((r, i) => `<tr><td>${bn(i + 1)}</td><td><b>${esc(r.student_name)}</b><br><span class="muted">${esc(r.student_id)}</span></td>${r.marks.map((m, j) => {
+      const ex = d.exams[j];
+      const fail = m !== null && m < ex.pass_marks;
+      return `<td${fail ? ' class="fail" style="color:#b3261e;font-weight:700"' : ''}>${m === null ? '—' : bn(m)}</td>`;
+    }).join('')}<td><b>${r.total === null ? '—' : bn(r.total)}</b></td></tr>`).join('');
+    return `<table class="tbl"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+  }
+  function sheetLegendHtml(d) {
+    const pairs = [...new Map(d.exams.map((e) => [e.max_marks, e.pass_marks])).entries()]
+      .map(([mx, pm]) => `${bn(mx)} নম্বরে ${bn(pm)}-এর নিচে`).join(' · ');
+    return pairs ? `<p class="muted">লাল নম্বর মানে পাস নম্বরের নিচে (${pairs}) — নম্বর দেখানো আছে, শুধু রঙ দিয়ে বোঝানো হয়েছে।</p>` : '';
+  }
+  function downloadBlob(name, blob) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  // CSV: numbers only, no colour (CSV has no colour). UTF-8 BOM so Bengali
+  // renders in Excel; digits are ASCII, like the per-exam CSV export.
+  function sheetCsv(d) {
+    const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [['ক্রমিক', 'শিক্ষার্থী আইডি', 'নাম', ...d.exams.map((e) => `${e.subject} (${e.max_marks})`), 'মোট'].map(escCsv).join(',')];
+    d.rows.forEach((r, i) => {
+      lines.push([i + 1, r.student_id, r.student_name, ...r.marks.map((m) => (m === null ? '—' : m)), r.total === null ? '—' : r.total].map(escCsv).join(','));
+    });
+    return '\ufeff' + lines.join('\r\n');
+  }
+  function downloadSheetCsv() {
+    if (!sheetData) return;
+    downloadBlob(sheetFileBase(sheetData) + '.csv', new Blob([sheetCsv(sheetData)], { type: 'text/csv; charset=utf-8' }));
+  }
+  function downloadSheetDoc() {
+    if (!sheetData) return;
+    const d = sheetData;
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" lang="bn"><head><meta charset="utf-8"><title>${esc(sheetTitle(d))}</title><style>body{font-family:sans-serif;color:#1d2b25}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px 8px;text-align:left}th{background:#eee}.fail{color:#b3261e;font-weight:700}</style></head><body><h1>${esc(sheetTitle(d))}</h1>${sheetLegendHtml(d)}${sheetTableHtml(d)}</body></html>`;
+    downloadBlob(sheetFileBase(d) + '.doc', new Blob(['\ufeff' + html], { type: 'application/msword' }));
+  }
+  // PDF: a print-friendly view in a hidden iframe; the admin saves it as PDF
+  // from the print dialog. Inline red styles + print-color-adjust keep the
+  // failing cells red on paper.
+  function printSheet() {
+    if (!sheetData) return;
+    const d = sheetData;
+    const doc = `<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>${esc(sheetTitle(d))}</title><style>*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:sans-serif;color:#1d2b25;padding:16px}h1{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;color:#555;font-size:13px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{border:1px solid #999;padding:6px 8px;text-align:left}th{background:#eee}.fail{color:#b3261e;font-weight:700}</style></head><body><h1>${esc(sheetTitle(d))}</h1><p>আইওএমবিডি পরীক্ষা · ${new Date().toLocaleDateString('bn-BD', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'long', year: 'numeric' })}</p>${sheetLegendHtml(d)}${sheetTableHtml(d)}</body></html>`;
+    let fr = document.getElementById('sheetPrintFrame');
+    if (!fr) {
+      fr = document.createElement('iframe');
+      fr.id = 'sheetPrintFrame';
+      fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+      document.body.appendChild(fr);
+    }
+    fr.srcdoc = doc;
+    fr.onload = () => { fr.contentWindow.focus(); fr.contentWindow.print(); };
+  }
+
+  async function loadSheetTab() {
+    const host = document.getElementById('tab-sheet');
+    const exams = await window.api('/api/admin/exams');
+    sheetExams = exams.exams || [];
+    const years = [...new Set(sheetExams.map((e) => e.year))].sort();
+    if (!years.length) years.push('১ম বর্ষ');
+    host.innerHTML = `<div class="card"><h3>শ্রেণির ফলাফল — একসাথে সব বিষয়</h3>
+      <p class="muted">বর্ষ, পরীক্ষার ধরণ আর পর্ব বেছে নিলে ওই শ্রেণির সব শিক্ষার্থীর সব বিষয়ের নম্বর একসাথে এক টেবিলে দেখা যাবে। পরীক্ষা না দিলে “—” দেখাবে (শূন্য নয়)। পাস/ফেলের আলাদা কলাম নেই — পাস নম্বরের নিচের নম্বর লাল রঙে দেখানো হয়।</p>
+      <div class="row">
+        <select id="sheetYear">${years.map((y) => `<option>${esc(y)}</option>`).join('')}</select>
+        <select id="sheetType">${SHEET_TYPES.map((t) => `<option>${t}</option>`).join('')}</select>
+        <select id="sheetPeriod"></select>
+        <button class="btn btn-em btn-sm" id="sheetLoad">ফলাফল দেখুন</button>
+      </div></div>
+      <div id="sheetOut"></div>`;
+    const rebuildPeriods = () => {
+      const year = document.getElementById('sheetYear').value;
+      const type = document.getElementById('sheetType').value;
+      const sel = document.getElementById('sheetPeriod');
+      if (type === 'মাসিক') {
+        const months = [...new Set(sheetExams.filter((e) => e.year === year && e.type === type).map((e) => String(e.start_at).slice(0, 7)))].sort();
+        sel.innerHTML = months.length
+          ? months.map((m) => `<option value="${m}">${monthLabel(m)}</option>`).join('')
+          : '<option value="">(এই বর্ষে কোনো মাসিক পরীক্ষা নেই)</option>';
+      } else {
+        sel.innerHTML = '<option value="">সব পরীক্ষা (এক পর্ব)</option>';
+      }
+    };
+    document.getElementById('sheetYear').addEventListener('change', rebuildPeriods);
+    document.getElementById('sheetType').addEventListener('change', rebuildPeriods);
+    rebuildPeriods();
+    document.getElementById('sheetLoad').addEventListener('click', async () => {
+      const year = document.getElementById('sheetYear').value;
+      const type = document.getElementById('sheetType').value;
+      const period = document.getElementById('sheetPeriod').value;
+      const out = document.getElementById('sheetOut');
+      try {
+        const q = new URLSearchParams({ year, type });
+        if (period) q.set('period', period);
+        const d = await window.api('/api/admin/results/sheet?' + q.toString());
+        sheetData = d;
+        if (!d.exams.length) {
+          out.innerHTML = '<p class="empty">এই পর্বে কোনো পরীক্ষা নেই — অফিস থেকে পরীক্ষা তৈরি করুন।</p>';
+          return;
+        }
+        out.innerHTML = `<div class="card">
+          <div class="row between"><h3>${esc(sheetTitle(d))}</h3>
+          <span class="muted">${bn(d.students.length)} জন শিক্ষার্থী · ${bn(d.exams.length)}টি বিষয়</span></div>
+          ${sheetLegendHtml(d)}
+          <div class="sheet-wrap">${sheetTableHtml(d)}</div>
+          <div class="row">
+            <button class="btn btn-em btn-sm" id="sheetCsvBtn">Excel ডাউনলোড (CSV)</button>
+            <button class="btn btn-ghost btn-sm" id="sheetPdfBtn">PDF ডাউনলোড (প্রিন্ট)</button>
+            <button class="btn btn-ghost btn-sm" id="sheetDocBtn">Word ডাউনলোড (.doc)</button>
+          </div>
+          <p class="muted">CSV-তে রঙ থাকে না (শুধু নম্বর); PDF আর Word-এ লাল নম্বর লালই থাকবে।</p>
+        </div>`;
+        document.getElementById('sheetCsvBtn').addEventListener('click', downloadSheetCsv);
+        document.getElementById('sheetPdfBtn').addEventListener('click', printSheet);
+        document.getElementById('sheetDocBtn').addEventListener('click', downloadSheetDoc);
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+  }
+
+  // ---------- boot ----------
+  async function boot() {
+    const user = await window.guard(['admin']);
+    const host = document.getElementById('tab-exams');
+    host.innerHTML = examFormHtml();
+    document.getElementById('examType').addEventListener('change', applyDefaults);
+    document.getElementById('examForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const payload = {
+        title: f.get('title'), type: f.get('type'), subject: f.get('subject'),
+        start_at: toISO(f.get('start_at')), end_at: toISO(f.get('end_at')),
+        duration_min: Number(f.get('duration_min')),
+        marks_mcq: Number(f.get('marks_mcq')), marks_typed: Number(f.get('marks_typed')), marks_khata: Number(f.get('marks_khata')),
+        req_mcq: Number(f.get('req_mcq')), req_typed: Number(f.get('req_typed')), req_khata: Number(f.get('req_khata')),
+      };
+      try {
+        await window.api('/api/admin/exams', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+        window.toast('পরীক্ষা তৈরি হয়েছে। এবার প্রশ্ন বসান।');
+        e.target.reset();
+        applyDefaults();
+        loadExams();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    document.getElementById('purgeBtn').addEventListener('click', async () => {
+      if (!confirm('১ মাসের বেশি পুরোনো খাতার ছবি মুছে যাবে। নম্বর, মন্তব্য আর ফলাফল থেকে যাবে। নিশ্চিত তো?')) return;
+      try {
+        const d = await window.api('/api/admin/photos/purge', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) });
+        const msg = d.deleted ? `${bn(d.deleted)}টি পুরোনো ছবি মোছা হয়েছে।` : 'মোছার মতো পুরোনো ছবি নেই।';
+        document.getElementById('purgeMsg').textContent = msg;
+        window.toast(msg);
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    document.getElementById('purgeDataBtn').addEventListener('click', async () => {
+      if (!confirm('১ বছরের বেশি পুরোনো পরীক্ষা, তার প্রশ্ন, জমা দেওয়া উত্তর আর খাতার ছবি মুছে যাবে। রেজাল্ট Edufy-তে থাকে, এখান থেকে যাবে। ছাত্র-শিক্ষকের অ্যাকাউন্ট মোছা হবে না। নিশ্চিত তো?')) return;
+      try {
+        const d = await window.api('/api/admin/data/purge', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) });
+        const msg = (d.exams || d.attempts) ? `${bn(d.exams)}টি পরীক্ষা, ${bn(d.attempts)}টি জমা, ${bn(d.questions)}টি প্রশ্ন মোছা হয়েছে।` : 'মোছার মতো ১ বছরের পুরোনো তথ্য নেই।';
+        document.getElementById('purgeDataMsg').textContent = msg;
+        window.toast(msg);
+        loadExams();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    loadExams();
+  }
+  boot().catch(() => { /* redirect handled in guard */ });
+})();

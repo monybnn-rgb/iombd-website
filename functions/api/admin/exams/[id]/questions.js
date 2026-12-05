@@ -1,0 +1,42 @@
+// /api/admin/exams/:id/questions — GET list, POST add one question manually.
+// Manual questions also go to the question bank.
+import { json, error, auth, body, uid, checkOrigin } from '../../../_lib/util.js';
+
+export async function onRequestGet(context) {
+  const { env, request, params } = context;
+  const a = await auth(env, request, ['admin']);
+  if (a.response) return a.response;
+  const qs = await env.EXAM_DB.prepare(
+    `SELECT * FROM questions WHERE exam_id = ? ORDER BY type, id`
+  ).bind(params.id).all();
+  return json({ questions: qs.results || [] });
+}
+
+export async function onRequestPost(context) {
+  const { env, request, params } = context;
+  if (!checkOrigin(request)) return error('অনুমতি নেই।', 403);
+  const a = await auth(env, request, ['admin']);
+  if (a.response) return a.response;
+  const exam = await env.EXAM_DB.prepare('SELECT * FROM exams WHERE id = ?').bind(params.id).first();
+  if (!exam) return error('পরীক্ষা পাওয়া যায়নি।', 404);
+  const d = await body(request);
+  if (!d || !['mcq', 'typed', 'khata'].includes(d.type) || !String(d.question || '').trim()) {
+    return error('ধরণ ও প্রশ্ন — দুটোই দিন।', 400);
+  }
+  let options = null, correct = 'শিক্ষক দেখবেন';
+  if (d.type === 'mcq') {
+    const o = d.options || {};
+    if (!o['ক'] || !o['খ'] || !o['গ'] || !o['ঘ']) return error('টিক-মার্ক প্রশ্নে চারটা অপশনই দিন।', 400);
+    if (!['ক', 'খ', 'গ', 'ঘ'].includes(d.correct_answer)) return error('সঠিক উত্তরে ক / খ / গ / ঘ দিন।', 400);
+    options = JSON.stringify({ 'ক': o['ক'], 'খ': o['খ'], 'গ': o['গ'], 'ঘ': o['ঘ'] });
+    correct = d.correct_answer;
+  }
+  const marks = Number(d.marks);
+  const id = uid();
+  await env.EXAM_DB.prepare(
+    `INSERT INTO questions (id, exam_id, subject, type, question, options_json, correct_answer, marks, bank)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`
+  ).bind(id, exam.id, exam.subject, d.type, String(d.question).trim(), options, correct,
+    Number.isFinite(marks) && marks > 0 ? marks : 0).run();
+  return json({ ok: true, id }, 201);
+}

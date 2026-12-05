@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>অ্যাডমিন | IOMBD পরীক্ষা</title>
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/exam/assets/exam.css">
+</head>
+<body>
+<div id="examHeader"></div>
+<main class="exam-main" style="max-width:1020px">
+  <h1>অ্যাডমিন — পরীক্ষা পরিচালনা</h1>
+  <p class="lede">পরীক্ষা তৈরি, Excel দিয়ে প্রশ্ন বসানো, ছাত্র-শিক্ষকের অ্যাকাউন্ট, ফলাফল প্রকাশ — সব এখানে।</p>
+  <div class="tabs" id="tabs">
+    <button data-tab="exams" class="on">পরীক্ষা</button>
+    <button data-tab="bank">প্রশ্ন ব্যাংক</button>
+    <button data-tab="users">ব্যবহারকারী</button>
+    <button data-tab="results">ফলাফল</button>
+    <button data-tab="sheet">শ্রেণির ফলাফল</button>
+  </div>
+  <div id="tab-exams"></div>
+  <div id="tab-bank" hidden></div>
+  <div id="tab-users" hidden></div>
+  <div id="tab-results" hidden></div>
+  <div id="tab-sheet" hidden></div>
+</main>
+<div id="examFooter"></div>
+<script src="/exam/assets/exam.js"></script>
+<script src="/exam/assets/translate.js"></script>
+<script src="/exam/assets/admin.js"></script>
+</body>
+</html>

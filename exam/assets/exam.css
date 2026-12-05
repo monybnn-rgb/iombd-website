@@ -1,0 +1,83 @@
+/* IOMBD Exam App — exam-specific styles.
+   The site-wide palette lives in /assets/style.css (linked first on every page).
+   These rules only add exam layouts on top of those variables. */
+.exam-head{background:var(--emerald);color:#eef3ec;position:sticky;top:0;z-index:60}
+.exam-head .wrap{display:flex;align-items:center;gap:14px;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+.exam-head a.brand2{color:#f5efdd;text-decoration:none;font-weight:800;font-size:1.15rem}
+.exam-head a.brand2 small{display:block;font-size:.78rem;font-weight:500;color:#c9a86a}
+.exam-nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.exam-nav a{color:#eef3ec;text-decoration:none;font-weight:600;padding:8px 12px;border-radius:8px;font-size:.95rem}
+.exam-nav a:hover{background:rgba(255,255,255,.12)}
+.exam-nav a[hidden]{display:none}
+.exam-user{font-size:.9rem;color:#f0d9a0}
+.exam-main{max-width:880px;margin:0 auto;padding:28px 20px 64px}
+.exam-main h1{color:var(--emerald);font-size:1.6rem;margin-bottom:6px}
+.exam-main h2{color:var(--emerald);font-size:1.25rem;margin:26px 0 10px}
+.exam-main .lede{color:var(--ink-2);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-bottom:14px;box-shadow:var(--shadow)}
+.card h3{margin:0 0 6px;color:var(--emerald);font-size:1.12rem}
+.card p{margin:4px 0}
+.muted{color:var(--ink-2);font-size:.93rem}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.85rem;font-weight:700}
+.badge-open{background:#dcf5e5;color:#0b5c33}
+.badge-soon{background:#fdf0d3;color:#7a5b12}
+.badge-closed{background:#eee;color:#666}
+.badge-done{background:var(--emerald-soft);color:var(--emerald)}
+.badge-gold{background:var(--gold-soft);color:#7a5b12}
+.badge-red{background:#fbe3e3;color:#8c1d1d}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row.between{justify-content:space-between}
+.field{margin-bottom:14px}
+.field label{display:block;font-weight:700;margin-bottom:6px}
+.field input,.field select,.field textarea{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:var(--card);color:var(--ink)}
+.field textarea{min-height:110px;resize:vertical}
+.field .hint{font-size:.88rem;color:var(--ink-2);margin-top:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+table.tbl{width:100%;border-collapse:collapse;font-size:.95rem}
+table.tbl th,table.tbl td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:left;vertical-align:top}
+table.tbl th{color:var(--emerald);font-size:.9rem}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.sheet-wrap{overflow-x:auto;margin-bottom:14px}
+.sheet-wrap table{min-width:680px}
+.tbl td.fail{color:#b3261e;font-weight:700}
+.tabs button{border:1.5px solid var(--emerald);background:transparent;color:var(--emerald);border-radius:999px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer}
+.tabs button.on{background:var(--emerald);color:#f5efdd}
+.qcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-bottom:14px}
+.qcard .qhead{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.qcard .qno{font-weight:800;color:var(--emerald)}
+.qcard .qmarks{white-space:nowrap;font-weight:700;color:var(--gold);font-size:.92rem}
+.qcard .qtext{font-size:1.08rem;margin:8px 0 12px;line-height:1.8}
+.qcard .qtext .ar{font-size:1.25rem}
+.opt{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:8px;cursor:pointer;background:var(--card)}
+.opt:hover{border-color:var(--gold-2)}
+.opt input{margin-top:4px;transform:scale(1.3);accent-color:var(--emerald)}
+.opt.sel{border-color:var(--emerald);background:var(--emerald-soft)}
+.opt .okey{font-weight:800;color:var(--emerald);min-width:22px}
+.timerbar{position:sticky;top:57px;z-index:55;background:var(--emerald);color:#f5efdd;border-radius:12px;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;font-weight:700}
+.timerbar.low{background:#8c1d1d}
+.timerbar .t{font-size:1.3rem;letter-spacing:.03em}
+.photo-prev{max-width:100%;border-radius:10px;border:1px solid var(--line);margin-top:10px}
+.photo-prev-lg{width:100%;max-width:640px;height:auto;display:block}
+.photo-block{margin-top:12px}
+.photo-cap{font-weight:700;color:var(--ink);margin:0 0 6px}
+.marks-in{width:90px;padding:10px;border:1.5px solid var(--line);border-radius:8px;font:inherit;text-align:center}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--emerald);color:#f5efdd;padding:12px 20px;border-radius:10px;font-weight:700;z-index:300;box-shadow:var(--shadow);max-width:90vw;text-align:center}
+.toast.err{background:#8c1d1d}
+.exam-foot{border-top:1px solid var(--line);padding:22px 0 34px;color:var(--ink-2);font-size:.9rem;text-align:center}
+.exam-foot a{color:var(--emerald-3)}
+.empty{padding:26px;text-align:center;color:var(--ink-2)}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;font-size:.97rem}
+.kv b{color:var(--emerald)}
+@media(max-width:640px){.kv{grid-template-columns:1fr}}
+.syllabus{background:var(--gold-soft);border:1.5px solid var(--gold-2);border-radius:var(--radius);padding:14px 16px;margin:12px 0}
+.syllabus h4{margin:0 0 8px;color:var(--emerald);font-size:1.05rem}
+.syllabus p{margin:4px 0}
+.syllabus p b{color:var(--emerald)}
+.locked{background:#fdf0d3;border:1.5px dashed var(--gold-2);border-radius:var(--radius);padding:10px 14px;font-weight:700;color:#7a5b12}
+/* Language switch in the exam header (same Google Translate widget as the
+   main website — .lang-switch/.lang-btn/.lang-menu come from
+   /assets/style.css; these rules only fit it into the sticky exam header). */
+.exam-nav .lang-switch{margin-left:0}
+.exam-nav .lang-menu{z-index:310}
+@media(max-width:640px){.exam-head .lang-btn{padding:4px 9px;font-size:.82rem}.exam-head .lang-menu{min-width:200px}}

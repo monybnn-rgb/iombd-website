@@ -1,0 +1,23 @@
+// POST /api/auth/login — { id, password } -> sets HttpOnly session cookie.
+import { json, error, body, hashPassword, randomToken, setSessionCookie, nowIso, checkOrigin } from '../_lib/util.js';
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  if (!checkOrigin(request)) return error('অনুমতি নেই।', 403);
+  const data = await body(request);
+  if (!data || !data.id || !data.password) return error('আইডি ও পাসওয়ার্ড দিন।', 400);
+  const user = await env.EXAM_DB.prepare('SELECT * FROM users WHERE id = ?').bind(String(data.id).trim()).first();
+  if (!user) return error('আইডি বা পাসওয়ার্ড ভুল।', 401);
+  const hash = await hashPassword(user.salt, String(data.password));
+  if (hash !== user.password_hash) return error('আইডি বা পাসওয়ার্ড ভুল।', 401);
+  const token = randomToken();
+  const expires = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
+  await env.EXAM_DB.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)')
+    .bind(token, user.id, expires).run();
+  const { password_hash, salt, ...safe } = user;
+  return json(
+    { user: safe },
+    200,
+    { 'set-cookie': setSessionCookie(token, request) }
+  );
+}

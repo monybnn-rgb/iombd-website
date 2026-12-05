@@ -1,0 +1,251 @@
+// IOMBD Exam App — shared server helpers (Cloudflare Pages Functions)
+// All handlers import from here. No npm dependencies.
+
+export const SESSION_COOKIE = 'exam_session';
+export const SESSION_DAYS = 7;
+
+// ---------- HTTP helpers ----------
+export function json(data, status = 200, extra = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', ...extra },
+  });
+}
+export function error(message, status = 400) {
+  return json({ error: message }, status);
+}
+
+// ---------- time ----------
+export const nowIso = () => new Date().toISOString();
+
+// ---------- ids / randomness ----------
+export function uid() {
+  return crypto.randomUUID();
+}
+export function randomToken() {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+export function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ---------- passwords ----------
+// hash = sha256_hex(salt + password). The seed data was generated the same way
+// (see the Python generator in the build notes / exam/README.md).
+export async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+export async function hashPassword(salt, password) {
+  return sha256Hex(salt + password);
+}
+
+// ---------- sessions / auth ----------
+function cookieHeader(token, request, maxAge) {
+  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
+  return `${SESSION_COOKIE}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
+export function setSessionCookie(token, request) {
+  return cookieHeader(token, request, SESSION_DAYS * 24 * 3600);
+}
+export function clearSessionCookie(request) {
+  return cookieHeader('', request, 0);
+}
+function readSessionToken(request) {
+  const raw = request.headers.get('cookie') || '';
+  for (const part of raw.split(';')) {
+    const [k, ...rest] = part.trim().split('=');
+    if (k === SESSION_COOKIE) return rest.join('=');
+  }
+  return null;
+}
+
+// Returns the logged-in user row, or null.
+export async function getUser(env, request) {
+  const token = readSessionToken(request);
+  if (!token || !env.EXAM_DB) return null;
+  const row = await env.EXAM_DB.prepare(
+    `SELECT s.expires_at, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`
+  ).bind(token).first();
+  if (!row) return null;
+  if (row.expires_at < nowIso()) {
+    await env.EXAM_DB.prepare('DELETE FROM sessions WHERE token = ?').bind(token).run();
+    return null;
+  }
+  const { expires_at, ...user } = row;
+  delete user.password_hash;
+  delete user.salt;
+  return user;
+}
+
+// Returns { user } or { response } — handlers: `const a = await auth(env, request, ['admin']); if (a.response) return a.response;`
+export async function auth(env, request, roles = []) {
+  const user = await getUser(env, request);
+  if (!user) return { response: error('লগইন করুন।', 401) };
+  if (roles.length && !roles.includes(user.role)) return { response: error('এই পাতার অনুমতি আপনার নেই।', 403) };
+  return { user };
+}
+
+// Basic CSRF guard for state-changing requests: if an Origin header is present
+// it must match this site's own origin. (Same-origin fetch sends it; curl sends none.)
+export function checkOrigin(request) {
+  const origin = request.headers.get('origin');
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
+// ---------- request body ----------
+export async function body(request) {
+  try {
+    const data = await request.json();
+    return data && typeof data === 'object' ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------- syllabus ----------
+// Syllabus JSON stored in exams.syllabus (TEXT), e.g.
+// {"from_chapter":"১ম অধ্যায়","to_chapter":"৩য় অধ্যায়","chapter_names":"আলিফ-বা, হারাকাত",
+//  "pages_from":1,"pages_to":10,"advice":"প্রতিদিন ১০ মিনিট করে পড়ুন।"}
+// The syllabus is visible to students BEFORE the exam (so they know what to
+// study); the questions stay gated by the exam window (start_at/end_at) —
+// published/publish_at are about RESULTS only, not questions.
+// bad stored JSON — treat it as no syllabus.
+export function parseSyllabus(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'object') return normalizeSyllabus(raw);
+  try {
+    const d = JSON.parse(raw);
+    return d && typeof d === 'object' ? normalizeSyllabus(d) : null;
+  } catch { return null; }
+}
+function normalizeSyllabus(d) {
+  const s = {};
+  for (const k of ['from_chapter', 'to_chapter', 'chapter_names', 'advice']) {
+    if (typeof d[k] === 'string' && d[k].trim()) s[k] = d[k].trim().slice(0, k === 'advice' ? 1000 : 200);
+  }
+  for (const k of ['pages_from', 'pages_to']) {
+    const n = Number(d[k]);
+    if (Number.isFinite(n) && n > 0) s[k] = Math.floor(n);
+  }
+  return Object.keys(s).length ? s : null;
+}
+// Returns a normalized syllabus object, or an error string.
+// Chapter range (from→to) is required — it is the core of the syllabus.
+// Pages are optional (both or neither); chapter names and advice are optional.
+export function validateSyllabus(d) {
+  if (d === null || d === undefined || d === '') return { ok: true, value: null }; // clear
+  if (typeof d !== 'object' || Array.isArray(d)) return { ok: false, error: 'সিলেবাস ঠিকমতো দেওয়া হয়নি।' };
+  const s = normalizeSyllabus(d);
+  if (!s || !s.from_chapter || !s.to_chapter) {
+    return { ok: false, error: 'অধ্যায় (থেকে–পর্যন্ত) দুটোই দিন।' };
+  }
+  if ((s.pages_from && !s.pages_to) || (!s.pages_from && s.pages_to)) {
+    return { ok: false, error: 'পৃষ্ঠা (থেকে–পর্যন্ত) দুটোই দিন, বা দুটোই খালি রাখুন।' };
+  }
+  if (s.pages_from && s.pages_to && s.pages_to < s.pages_from) {
+    return { ok: false, error: 'শেষ পৃষ্ঠা শুরুর পৃষ্ঠার চেয়ে কম হতে পারে না।' };
+  }
+  return { ok: true, value: s };
+}
+
+// ---------- exam helpers ----------
+// Pass mark for a subject cell, by that exam's max marks.
+// Confirmed (Nazrin, 2026-12-05): 100-mark exam (সাময়িক/ফাইনাল) → 33;
+// 50-mark exam (মাসিক) → 15. Other sizes (e.g. the demo exam, max 29):
+// 33% of max, rounded up — same spirit, never invented per exam.
+// The TOTAL column has no pass mark — never apply this to totals.
+export function passMark(maxMarks) {
+  if (maxMarks === 100) return 33;
+  if (maxMarks === 50) return 15;
+  return Math.ceil(maxMarks * 0.33);
+}
+export function isExamOpen(exam, now = new Date()) {
+  const t = now.getTime();
+  return t >= Date.parse(exam.start_at) && t <= Date.parse(exam.end_at);
+}
+export function isPublished(exam, now = new Date()) {
+  if (exam.published === 1) return true;
+  if (exam.publish_at) return now.getTime() >= Date.parse(exam.publish_at);
+  return false;
+}
+// Total marks for an exam given how many questions of each type exist.
+// Required counts are capped to the available questions (a demo exam may have
+// fewer questions than the spec — it still works, with a smaller total).
+export function examTotal(exam, avail) {
+  const nMcq = Math.min(exam.req_mcq, avail.mcq);
+  const nTyped = Math.min(exam.req_typed, avail.typed);
+  const nKhata = Math.min(exam.req_khata, avail.khata);
+  return {
+    counts: { mcq: nMcq, typed: nTyped, khata: nKhata },
+    total: nMcq * exam.marks_mcq + nTyped * exam.marks_typed + nKhata * exam.marks_khata,
+  };
+}
+export function attemptDeadline(attempt, exam) {
+  const start = Date.parse(attempt.started_at) + exam.duration_min * 60000;
+  return Math.min(start, Date.parse(exam.end_at));
+}
+
+// Auto-mark the MCQ answers of an attempt and refresh its total.
+// Returns the new total.
+export async function autoMarkAttempt(env, attempt, exam) {
+  const rows = await env.EXAM_DB.prepare(
+    `SELECT a.id AS aid, a.answer_text, q.correct_answer
+     FROM answers a JOIN questions q ON q.id = a.question_id
+     WHERE a.attempt_id = ? AND q.type = 'mcq'`
+  ).bind(attempt.id).all();
+  for (const r of rows.results || []) {
+    const m = r.answer_text && r.correct_answer && r.answer_text === r.correct_answer ? exam.marks_mcq : 0;
+    await env.EXAM_DB.prepare('UPDATE answers SET auto_marks = ? WHERE id = ?').bind(m, r.aid).run();
+  }
+  const tot = await env.EXAM_DB.prepare(
+    `SELECT COALESCE(SUM(COALESCE(auto_marks,0) + COALESCE(marks,0)),0) AS t
+     FROM answers WHERE attempt_id = ?`
+  ).bind(attempt.id).first();
+  const total = tot ? tot.t : 0;
+  await env.EXAM_DB.prepare('UPDATE attempts SET total_marks = ? WHERE id = ?').bind(total, attempt.id).run();
+  return total;
+}
+
+// Lazily settle attempts whose deadline passed without a submit:
+// mark them submitted and auto-mark their MCQ. Called from teacher/admin lists.
+export async function settleExpiredAttempts(env, examId) {
+  const exam = await env.EXAM_DB.prepare('SELECT * FROM exams WHERE id = ?').bind(examId).first();
+  if (!exam) return;
+  const rows = await env.EXAM_DB.prepare(
+    `SELECT * FROM attempts WHERE exam_id = ? AND status = 'in_progress'`
+  ).bind(examId).all();
+  for (const a of rows.results || []) {
+    if (Date.now() > attemptDeadline(a, exam)) {
+      await env.EXAM_DB.prepare(
+        `UPDATE attempts SET status = 'submitted', submitted_at = ? WHERE id = ?`
+      ).bind(new Date(attemptDeadline(a, exam)).toISOString(), a.id).run();
+      await autoMarkAttempt(env, a, exam);
+    }
+  }
+}
+
+// Public shape of a question for the exam-taking page (never includes the answer).
+export function publicQuestion(q, orderEntry) {
+  if (q.type === 'mcq') {
+    const opts = JSON.parse(q.options_json || '{}');
+    const order = orderEntry && orderEntry.options ? orderEntry.options : ['ক', 'খ', 'গ', 'ঘ'];
+    return {
+      id: q.id, type: 'mcq', question: q.question, marks: q.marks,
+      options: order.filter((k) => opts[k] !== undefined).map((k) => ({ key: k, text: opts[k] })),
+    };
+  }
+  return { id: q.id, type: q.type, question: q.question, marks: q.marks };
+}

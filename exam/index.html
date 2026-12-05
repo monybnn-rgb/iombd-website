@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>পরীক্ষা — লগইন | IOMBD</title>
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="stylesheet" href="/assets/style.css">
+<link rel="stylesheet" href="/exam/assets/exam.css">
+</head>
+<body>
+<div id="examHeader"></div>
+<main class="exam-main">
+  <h1>পরীক্ষায় লগইন করুন</h1>
+  <p class="lede">শিক্ষার্থীরা Edufy-র ছাত্র আইডি দিয়ে লগইন করবেন। পাসওয়ার্ড অফিস থেকে দেওয়া হবে। শিক্ষক ও অফিসের আলাদা লগইন আছে।</p>
+  <div class="card">
+    <form id="loginForm">
+      <div class="field">
+        <label for="uid">আইডি</label>
+        <input id="uid" name="uid" autocomplete="username" placeholder="যেমন: S001" required>
+      </div>
+      <div class="field">
+        <label for="pw">পাসওয়ার্ড</label>
+        <input id="pw" name="pw" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড লিখুন" required>
+      </div>
+      <p id="loginErr" class="muted" style="color:#8c1d1d" hidden></p>
+      <button class="btn btn-em" type="submit" style="width:100%">লগইন করুন</button>
+    </form>
+  </div>
+  <div class="card">
+    <h3>ডেমো লগইন (শুধু পরীক্ষার জন্য)</h3>
+    <p class="muted">আসল ছাত্র-শিক্ষকের তালিকা অফিস দিলে এই ডেমো অ্যাকাউন্টগুলো মুছে দেওয়া হবে।</p>
+    <div class="kv">
+      <b>অ্যাডমিন (অফিস)</b><span>admin / admin123</span>
+      <b>শিক্ষক</b><span>T001 / teacher123 (এসো আরবী শিখি)</span>
+      <b>শিক্ষার্থী</b><span>S001 / student123 &nbsp;·&nbsp; S002 / student123</span>
+    </div>
+  </div>
+  <p class="muted">পাসওয়ার্ড ভুলে গেলে অফিসে জানান (০১৬৪৭-৩৯৯৩০৩)।</p>
+</main>
+<div id="examFooter"></div>
+<script src="/exam/assets/exam.js"></script>
+<script src="/exam/assets/translate.js"></script>
+<script>
+(function () {
+  'use strict';
+  window.renderHeader(null);
+  window.renderFooter();
+  // Already logged in? Go to the right dashboard.
+  window.me().then((u) => {
+    location.href = u.role === 'admin' ? '/exam/admin.html' : u.role === 'teacher' ? '/exam/teacher.html' : '/exam/student.html';
+  }).catch(() => { /* not logged in — stay */ });
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = document.getElementById('loginErr');
+    err.hidden = true;
+    const id = document.getElementById('uid').value.trim();
+    const password = document.getElementById('pw').value;
+    try {
+      const d = await window.api('/api/auth/login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id, password }),
+      });
+      const u = d.user;
+      location.href = u.role === 'admin' ? '/exam/admin.html' : u.role === 'teacher' ? '/exam/teacher.html' : '/exam/student.html';
+    } catch (ex) {
+      err.textContent = ex.message || 'লগইন হয়নি।';
+      err.hidden = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+name = "iombd-exam-purge-khata"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+# D1 database_id: Cloudflare ড্যাশবোর্ড → D1 → exam-db থেকে নিন।
+[[d1_databases]]
+binding = "EXAM_DB"
+database_name = "exam-db"
+database_id = "PUT-EXAM-DB-ID-HERE"
+
+[[r2_buckets]]
+binding = "EXAM_PHOTOS"
+bucket_name = "exam-photos"
+
+[triggers]
+crons = ["0 2 * * *"]  # প্রতিদিন ভোর ২টা UTC (= সকাল ৮টা ঢাকা সময়)
