@@ -220,8 +220,15 @@
     }
     const multiYear = new Set((d.recordings || []).map((r) => r.year)).size > 1;
     const opts = books.map((b) => {
-      const yr = (d.recordings || []).find((r) => r.book === b);
-      const label = multiYear && yr ? `${b} (${yr.year_name || window.yearName(yr.year)})` : b;
+      // The newest recording of this book (list is date-DESC) carries the
+      // book's current teacher — show it beside the book name so students
+      // can see who teaches each book.
+      const rec = (d.recordings || []).find((r) => r.book === b);
+      let label = b;
+      if (rec) {
+        if (multiYear) label += ` (${rec.year_name || window.yearName(rec.year)})`;
+        if (rec.teacher_name) label += ` — ${rec.teacher_name}`;
+      }
       return `<option value="${esc(b)}">${esc(label)}</option>`;
     }).join('');
     host.innerHTML = head + `<div class="card"><div class="field"><label>${window.t('student.recPickBook')}</label>
