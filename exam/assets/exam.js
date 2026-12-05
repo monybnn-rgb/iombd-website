@@ -227,7 +227,7 @@
     const langLabel = (typeof window.examLang === 'function' && window.examLang() === 'en') ? 'বাংলা' : 'EN';
     host.innerHTML = `
       <div class="exam-head"><div class="wrap">
-        <a class="brand2" href="/exam/">${T('common.brand', 'পরীক্ষা — IOMBD')}<small>${T('common.brandSub', 'ইসলামিক অনলাইন মাদ্রাসা বাংলাদেশ')}</small></a>
+        <a class="brand2" href="/exam/">${T('common.brand', 'তলাবা ক্যাম্পাস — IOMBD')}<small>${T('common.brandSub', 'ইসলামিক অনলাইন মাদ্রাসা বাংলাদেশ')}</small></a>
         <nav class="exam-nav">${nav}
           ${user ? `<span class="exam-user">${esc(user.name)} (${esc(user.id)})</span>
           <a href="#" id="logoutLink">${T('common.navLogout', 'লগআউট')}</a>` : `<a href="/exam/">${T('common.navLogin', 'লগইন')}</a>`}

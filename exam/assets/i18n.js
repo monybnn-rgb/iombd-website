@@ -30,7 +30,7 @@
 
   var DICT = {
     // ---------- header / footer (exam.js) ----------
-    'common.brand': { bn: 'পরীক্ষা — IOMBD', en: 'Exams — IOMBD' },
+    'common.brand': { bn: 'তলাবা ক্যাম্পাস — IOMBD', en: 'Talaba Campus — IOMBD' },
     'common.brandSub': { bn: 'ইসলামিক অনলাইন মাদ্রাসা বাংলাদেশ', en: 'Islamic Online Madrasa Bangladesh' },
     'common.navStudent': { bn: 'আমার পরীক্ষা', en: 'My Exams' },
     'common.navTeacher': { bn: 'খাতা দেখুন', en: 'Mark Scripts' },
@@ -48,7 +48,7 @@
     'common.loading': { bn: 'লোড হচ্ছে…', en: 'Loading…' },
 
     // ---------- login page (index.html) ----------
-    'login.title': { bn: 'পরীক্ষায় লগইন করুন', en: 'Log in to Exams' },
+    'login.title': { bn: 'তলাবা ক্যাম্পাসে লগইন করুন', en: 'Log in to Talaba Campus' },
     'login.lede': { bn: 'শিক্ষার্থীরা Edufy-র ছাত্র আইডি দিয়ে লগইন করবেন। প্রথমবার লগইনে নিজের পাসওয়ার্ড তৈরি করতে হবে — তারপর থেকে সেই পাসওয়ার্ডেই লগইন। শিক্ষক ও অফিসের আলাদা লগইন আছে।', en: 'Students log in with their Edufy student ID. On first login, create your own password — then log in with that password. Teachers and the office have separate logins.' },
     'login.idLabel': { bn: 'আইডি', en: 'ID' },
     'login.idPh': { bn: 'যেমন: S001', en: 'e.g. S001' },
