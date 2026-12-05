@@ -7,7 +7,9 @@
 -- never duplicates. YouTube links are stored as-is (watch URLs).
 -- Known data quirks, preserved exactly as on the page (do NOT 'fix'):
 --   * 2025-11-25 (মীযান ও মুনশাইব ও ছফওয়াতুল মাছাদির) — out of sequence
---   * 2016-02-15 (এসো নাহ্ব শিখি ও শরহে মিয়াতে আমেল) — likely a typo
+--   * the page wrote 2016-02-15 for a Nahw class; corrected to 2026-02-15
+--     (15 Feb 2026 is a Sunday, the weekly Nahw class day, between the
+--     8 Feb and 1 Mar 2026 classes — the 2016 year was a page typo).
 --   * 23 dates on the page had NO link and are NOT here (correctly excluded).
 -- 2nd/3rd/4th-year recordings are added later by the office (admin/import).
 
@@ -184,7 +186,7 @@ INSERT OR REPLACE INTO recordings (id, book, year, class_date, youtube_link, sor
 INSERT OR REPLACE INTO recordings (id, book, year, class_date, youtube_link, sort_order, created_by) VALUES ('rec-1st-171', 'এসো নাহ্ব শিখি ও শরহে মিয়াতে আমেল', 1, '2026-01-25', 'https://www.youtube.com/watch?v=JsfTfJoWfxU', 5, 'seed');
 INSERT OR REPLACE INTO recordings (id, book, year, class_date, youtube_link, sort_order, created_by) VALUES ('rec-1st-172', 'এসো নাহ্ব শিখি ও শরহে মিয়াতে আমেল', 1, '2026-01-01', 'https://www.youtube.com/watch?v=H35y-Qmx-K4', 2, 'seed');
 INSERT OR REPLACE INTO recordings (id, book, year, class_date, youtube_link, sort_order, created_by) VALUES ('rec-1st-173', 'এসো নাহ্ব শিখি ও শরহে মিয়াতে আমেল', 1, '2026-02-08', 'https://www.youtube.com/watch?v=Mxwy4THfR0A', 6, 'seed');
-INSERT OR REPLACE INTO recordings (id, book, year, class_date, youtube_link, sort_order, created_by) VALUES ('rec-1st-174', 'এসো নাহ্ব শিখি ও শরহে মিয়াতে আমেল', 1, '2016-02-15', 'https://www.youtube.com/watch?v=mIbXr2HmT8o', 1, 'seed');
+INSERT OR REPLACE INTO recordings (id, book, year, class_date, youtube_link, sort_order, created_by) VALUES ('rec-1st-174', 'এসো নাহ্ব শিখি ও শরহে মিয়াতে আমেল', 1, '2026-02-15', 'https://www.youtube.com/watch?v=mIbXr2HmT8o', 1, 'seed');
 INSERT OR REPLACE INTO recordings (id, book, year, class_date, youtube_link, sort_order, created_by) VALUES ('rec-1st-175', 'এসো নাহ্ব শিখি ও শরহে মিয়াতে আমেল', 1, '2026-03-01', 'https://www.youtube.com/watch?v=xwYFO0DnyA8', 7, 'seed');
 INSERT OR REPLACE INTO recordings (id, book, year, class_date, youtube_link, sort_order, created_by) VALUES ('rec-1st-176', 'এসো নাহ্ব শিখি ও শরহে মিয়াতে আমেল', 1, '2026-03-29', 'https://www.youtube.com/watch?v=VXd6YPlTlN8', 8, 'seed');
 INSERT OR REPLACE INTO recordings (id, book, year, class_date, youtube_link, sort_order, created_by) VALUES ('rec-1st-177', 'এসো নাহ্ব শিখি ও শরহে মিয়াতে আমেল', 1, '2026-04-05', 'https://www.youtube.com/watch?v=NnaTFeNnVSo', 9, 'seed');

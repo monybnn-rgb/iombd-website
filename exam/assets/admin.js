@@ -418,8 +418,25 @@
         window.toast('ব্যবহারকারী বানানো হয়েছে।'); loadUsers();
       } catch (ex) { window.toast(ex.message, true); }
     });
+    // Two-step inline confirm (no native confirm()): a native dialog is
+    // auto-dismissed in automated/embedded browsers, so the button looked
+    // dead and the user was never deleted. First click arms the button
+    // (label + red fill); second click within 5 s clears the password.
     host.querySelectorAll('[data-clear]').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('এই ব্যবহারকারীর পাসওয়ার্ড মুছে যাবে — পরের লগইনে সে নতুন পাসওয়ার্ড তৈরি করবে। নিশ্চিত তো?')) return;
+      if (b.dataset.armed !== '1') {
+        b.dataset.armed = '1';
+        b.dataset.label = b.textContent;
+        b.textContent = window.t('admin.clearPwConfirm');
+        b.style.background = '#8c1d1d'; b.style.color = '#fff';
+        setTimeout(() => {
+          if (b.isConnected && b.dataset.armed === '1') {
+            b.dataset.armed = '';
+            b.textContent = b.dataset.label || 'পাসওয়ার্ড মুছুন';
+            b.style.background = ''; b.style.color = '';
+          }
+        }, 5000);
+        return;
+      }
       try {
         await window.api(`/api/admin/users/${b.dataset.clear}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clear_password: true }) });
         window.toast('পাসওয়ার্ড মোছা হয়েছে — ব্যবহারকারী পরের লগইনে নতুন পাসওয়ার্ড তৈরি করবে।');
@@ -434,8 +451,26 @@
         window.toast('অস্থায়ী পাসওয়ার্ড দেওয়া হয়েছে।');
       } catch (ex) { window.toast(ex.message, true); }
     }));
+    // Two-step inline confirm (no native confirm()): a native dialog is
+    // auto-dismissed in automated/embedded browsers, so the button looked
+    // dead — the live test clicked "মুছুন" four times and nothing happened.
+    // First click arms the button (label + red fill); second click within
+    // 5 s deletes the user (and their sessions, server-side).
     host.querySelectorAll('[data-del-user]').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('এই ব্যবহারকারী মুছবেন তো? তার পুরনো ফলাফল থেকে যাবে।')) return;
+      if (b.dataset.armed !== '1') {
+        b.dataset.armed = '1';
+        b.dataset.label = b.textContent;
+        b.textContent = window.t('admin.deleteConfirm');
+        b.style.background = '#8c1d1d'; b.style.color = '#fff';
+        setTimeout(() => {
+          if (b.isConnected && b.dataset.armed === '1') {
+            b.dataset.armed = '';
+            b.textContent = b.dataset.label || window.t('admin.delete');
+            b.style.background = ''; b.style.color = '#8c1d1d';
+          }
+        }, 5000);
+        return;
+      }
       try {
         await window.api(`/api/admin/users/${b.dataset.delUser}`, { method: 'DELETE' });
         window.toast('মোছা হয়েছে।'); loadUsers();

@@ -229,6 +229,8 @@
     'admin.chooseFile': { bn: 'প্রথমে Excel ফাইল বেছে নিন।', en: 'Choose an Excel file first.' },
     'admin.uploading': { bn: 'আপলোড হচ্ছে…', en: 'Uploading…' },
     'admin.delete': { bn: 'মুছুন', en: 'Delete' },
+    'admin.deleteConfirm': { bn: 'নিশ্চিত মুছুন?', en: 'Delete for sure?' },
+    'admin.clearPwConfirm': { bn: 'নিশ্চিত পাসওয়ার্ড মুছুন?', en: 'Clear password for sure?' },
     'admin.edit': { bn: 'বদলান', en: 'Edit' },
     'admin.view': { bn: 'বিস্তারিত', en: 'Details' },
     'admin.close': { bn: 'বন্ধ করুন', en: 'Close' },

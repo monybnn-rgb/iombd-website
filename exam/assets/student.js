@@ -154,65 +154,105 @@
   // Book downloads: only MY year's books (the server enforces it — a
   // student can never see another year's books). If the office has not set
   // my year yet, the server sends all years grouped by year. Exposed on
-  // window so the mock harness can drive it.
+  // window so the mock harness can drive it. The fetched data is cached
+  // (booksData) and the render is split out (renderBooks) so a language
+  // toggle re-renders INSTANTLY from the cache — the old code re-fetched
+  // first, so the section sat in the previous language until the network
+  // round-trip finished (on live D1 that looked like it never switched).
+  let booksData = null;
+  function renderBooks(d) {
+    const host = document.getElementById('bookList');
+    if (!host) return;
+    const books = d.books || [];
+    const head = d.year
+      ? `<h2>${window.t('student.booksTitle')} (${esc(window.yearName(d.year))})</h2>`
+      : `<h2>${window.t('student.booksTitleAll')}</h2><p class="muted">${window.t('student.booksNoYear')}</p>`;
+    host.innerHTML = head + window.booksHtml(books);
+  }
   window.loadBooks = async function () {
     const host = document.getElementById('bookList');
     if (!host) return;
+    if (booksData) { renderBooks(booksData); return; }
     try {
       const d = await window.api('/api/books');
-      const books = d.books || [];
-      const head = d.year
-        ? `<h2>${window.t('student.booksTitle')} (${esc(window.yearName(d.year))})</h2>`
-        : `<h2>${window.t('student.booksTitleAll')}</h2><p class="muted">${window.t('student.booksNoYear')}</p>`;
-      host.innerHTML = head + window.booksHtml(books);
+      booksData = d;
+      renderBooks(d);
       booksLoaded = true;
     } catch (ex) {
       host.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
     }
   };
+  // Re-render from the cache now, then refresh the data in the background
+  // (so the list stays fresh without ever showing the old language).
+  function refreshBooks() {
+    if (!booksData) { window.loadBooks(); return; }
+    renderBooks(booksData);
+    window.api('/api/books').then((d) => { booksData = d; renderBooks(d); }).catch(() => { /* keep cache */ });
+  }
 
   // Class recordings: only MY year's recordings (the server enforces it —
   // a student can never see another year's recordings; teachers get 403
   // and have no recordings option at all). Pick a book, then its class
   // dates appear newest first, each with a "রেকর্ড দেখুন" button that
   // opens the YouTube link. Exposed on window so the mock harness can
-  // drive it.
+  // drive it. The fetched data is cached (recData) and the render is
+  // split out (renderRecordings) so a language toggle re-renders
+  // INSTANTLY from the cache — the old code re-fetched first, so the
+  // section sat in the previous language until the network round-trip
+  // finished (on live D1 that looked like it never switched back).
+  function renderRecordings(d) {
+    const host = document.getElementById('recList');
+    if (!host) return;
+    // Keep the book the student already picked (a language toggle or a
+    // background refresh must not reset the picker to the first book).
+    const prevBook = document.getElementById('recBook')?.value || null;
+    const books = d.books || [];
+    const head = d.year
+      ? `<h2>${window.t('student.recTitle')} (${esc(window.yearName(d.year))})</h2>`
+      : `<h2>${window.t('student.recTitleAll')}</h2><p class="muted">${window.t('student.recNoYear')}</p>`;
+    if (!books.length) {
+      host.innerHTML = head + '<p class="empty">' + window.t('student.recNone') + '</p>';
+      return;
+    }
+    const multiYear = new Set((d.recordings || []).map((r) => r.year)).size > 1;
+    const opts = books.map((b) => {
+      const yr = (d.recordings || []).find((r) => r.book === b);
+      const label = multiYear && yr ? `${b} (${yr.year_name || window.yearName(yr.year)})` : b;
+      return `<option value="${esc(b)}">${esc(label)}</option>`;
+    }).join('');
+    host.innerHTML = head + `<div class="card"><div class="field"><label>${window.t('student.recPickBook')}</label>
+      <select id="recBook">${opts}</select></div></div>
+      <div id="recDates"></div>`;
+    const sel = document.getElementById('recBook');
+    if (prevBook && books.includes(prevBook)) sel.value = prevBook;
+    const renderRecBook = () => {
+      const sel = document.getElementById('recBook');
+      const list = (d.recordings || []).filter((r) => r.book === (sel ? sel.value : books[0]));
+      document.getElementById('recDates').innerHTML = window.recordingsHtml(list);
+    };
+    document.getElementById('recBook').addEventListener('change', renderRecBook);
+    renderRecBook();
+  }
   window.loadRecordings = async function () {
     const host = document.getElementById('recList');
     if (!host) return;
+    if (recData) { renderRecordings(recData); return; }
     try {
       const d = await window.api('/api/recordings');
       recData = d;
-      const books = d.books || [];
-      const head = d.year
-        ? `<h2>${window.t('student.recTitle')} (${esc(window.yearName(d.year))})</h2>`
-        : `<h2>${window.t('student.recTitleAll')}</h2><p class="muted">${window.t('student.recNoYear')}</p>`;
-      if (!books.length) {
-        host.innerHTML = head + '<p class="empty">' + window.t('student.recNone') + '</p>';
-        recLoaded = true;
-        return;
-      }
-      const multiYear = new Set((d.recordings || []).map((r) => r.year)).size > 1;
-      const opts = books.map((b) => {
-        const yr = (d.recordings || []).find((r) => r.book === b);
-        const label = multiYear && yr ? `${b} (${yr.year_name || window.yearName(yr.year)})` : b;
-        return `<option value="${esc(b)}">${esc(label)}</option>`;
-      }).join('');
-      host.innerHTML = head + `<div class="card"><div class="field"><label>${window.t('student.recPickBook')}</label>
-        <select id="recBook">${opts}</select></div></div>
-        <div id="recDates"></div>`;
-      const renderRecBook = () => {
-        const sel = document.getElementById('recBook');
-        const list = (d.recordings || []).filter((r) => r.book === (sel ? sel.value : books[0]));
-        document.getElementById('recDates').innerHTML = window.recordingsHtml(list);
-      };
-      document.getElementById('recBook').addEventListener('change', renderRecBook);
-      renderRecBook();
+      renderRecordings(d);
       recLoaded = true;
     } catch (ex) {
       host.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
     }
   };
+  // Re-render from the cache now, then refresh the data in the background
+  // (so the list stays fresh without ever showing the old language).
+  function refreshRecordings() {
+    if (!recData) { window.loadRecordings(); return; }
+    renderRecordings(recData);
+    window.api('/api/recordings').then((d) => { recData = d; renderRecordings(d); }).catch(() => { /* keep cache */ });
+  }
 
   // Switch between the four views. Exposed on window so the mock harness
   // can drive it.
@@ -320,12 +360,13 @@
 
   // Language toggle: re-render the lists in the new language. The
   // password card is re-rendered only if nothing has been typed in it yet
-  // — never wipe a half-typed password change.
+  // — never wipe a half-typed password change. Books/recordings re-render
+  // from their cache FIRST (instant), then refresh in the background.
   if (window.onExamLangChange) window.onExamLangChange(() => {
     renderExams();
     loadResults();
-    if (booksLoaded) window.loadBooks();
-    if (recLoaded) window.loadRecordings();
+    if (booksLoaded) refreshBooks();
+    if (recLoaded) refreshRecordings();
     const f = document.getElementById('pwForm');
     if (!f || ![...f.querySelectorAll('input')].some((i) => i.value)) window.renderPwCard();
   });
