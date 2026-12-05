@@ -177,7 +177,8 @@
         <div class="field"><label data-i18n="admin.examName">পরীক্ষার নাম</label><input name="title" value="${esc(e.title)}" required></div>
         <div class="grid2">
           <div class="field"><label data-i18n="admin.examType">পরীক্ষার ধরণ</label><select name="type">${['মাসিক', 'প্রথম সাময়িক', 'দ্বিতীয় সাময়িক', 'তৃতীয় সাময়িক'].map((t) => `<option ${t === e.type ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-          <div class="field"><label data-i18n="admin.examSubject">বিষয় (বই)</label><select name="subject">${SUBJECTS.map((s) => `<option ${s === e.subject ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+          <div class="field"><label data-i18n="admin.examSubject">বিষয় (বই)</label><select name="subject" id="editSubject">${subjectsForYear(e.year || '১ম বর্ষ').map((s) => `<option ${s === e.subject ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+          <div class="field"><label>বর্ষ</label><select name="year" id="editYear">${window.YEAR_NAMES.map((n) => `<option ${n === (e.year || '১ম বর্ষ') ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
         </div>
         <div class="grid2">
           <div class="field"><label data-i18n="admin.start">শুরু (তারিখ ও সময়)</label><input type="datetime-local" name="start_at" value="${dtLocal(e.start_at)}" required></div>
@@ -268,6 +269,16 @@
         window.toast(d.note || 'পরীক্ষার তথ্য বদলানো হয়েছে।'); openExamDetail(id); loadExams();
       } catch (ex) { window.toast(ex.message, true); }
     });
+    // Subject dropdown follows the year in the edit form too.
+    document.getElementById('editYear').addEventListener('change', () => {
+      const y = document.getElementById('editYear');
+      const s = document.getElementById('editSubject');
+      if (!y || !s) return;
+      const prev = s.value;
+      const list = subjectsForYear(y.value);
+      s.innerHTML = list.map((v) => `<option>${v}</option>`).join('');
+      if (list.includes(prev)) s.value = prev;
+    });
     document.getElementById('sylForm').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
@@ -347,29 +358,43 @@
     const host = document.getElementById('tab-bank');
     const subj = document.getElementById('bankSubject') ? document.getElementById('bankSubject').value : '';
     const type = document.getElementById('bankType') ? document.getElementById('bankType').value : '';
+    const year = document.getElementById('bankYear') ? document.getElementById('bankYear').value : '';
+    // A subject chosen for another year means "all subjects of this year".
+    const effSubj = (!year || !subj || subjectsForYear(year).includes(subj)) ? subj : '';
     const q = new URLSearchParams();
-    if (subj) q.set('subject', subj);
+    if (effSubj) q.set('subject', effSubj);
     if (type) q.set('type', type);
     const d = await window.api('/api/admin/bank?' + q.toString());
     const exams = await window.api('/api/admin/exams');
-    const examOpts = exams.exams.map((e) => `<option value="${e.id}">${esc(e.title)}</option>`).join('');
-    host.innerHTML = `<div class="card"><h3>${window.t('admin.bankTitle')} (${bn(d.questions.length)}টি প্রশ্ন)</h3>
+    // Bank questions carry no year; a question belongs to a year when its
+    // subject is taught in that year.
+    let questions = d.questions;
+    if (year) {
+      const ys = subjectsForYear(year);
+      questions = questions.filter((x) => ys.includes(x.subject));
+    }
+    const yearExams = year ? exams.exams.filter((e) => e.year === year) : exams.exams;
+    const examOpts = yearExams.map((e) => `<option value="${e.id}">${esc(e.title)}</option>`).join('');
+    const subjOpts = (year ? subjectsForYear(year) : SUBJECTS).map((s) => `<option ${s === effSubj ? 'selected' : ''}>${s}</option>`).join('');
+    host.innerHTML = `<div class="card"><h3>${window.t('admin.bankTitle')} (${bn(questions.length)}টি প্রশ্ন)</h3>
       <p class="muted">একবার আপলোড করা প্রশ্ন এখানে জমা থাকে — পরের পরীক্ষায় আবার ব্যবহার করতে পারবেন।</p>
       <div class="row">
-        <select id="bankSubject"><option value="">সব বিষয়</option>${SUBJECTS.map((s) => `<option ${s === subj ? 'selected' : ''}>${s}</option>`).join('')}</select>
+        <select id="bankYear"><option value="">সব শ্রেণী</option>${window.YEAR_NAMES.map((n) => `<option ${n === year ? 'selected' : ''}>${n}</option>`).join('')}</select>
+        <select id="bankSubject"><option value="">সব বিষয়</option>${subjOpts}</select>
         <select id="bankType"><option value="">সব ধরণ</option>
           <option value="mcq" ${type === 'mcq' ? 'selected' : ''}>টিক-মার্ক</option>
           <option value="typed" ${type === 'typed' ? 'selected' : ''}>টাইপ</option>
           <option value="khata" ${type === 'khata' ? 'selected' : ''}>খাতা (ছবি)</option></select>
         <button class="btn btn-ghost btn-sm" id="bankFilter">দেখুন</button>
       </div></div>
-      ${d.questions.length ? `<table class="tbl card"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>বিষয়</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th><th>পরীক্ষায় বসান</th><th></th></tr></thead><tbody>
-        ${d.questions.map((x) => `<tr><td>${esc(x.question)}</td><td>${esc(x.subject)}</td><td>${typeBn(x.type)}</td><td>${bn(x.marks)}</td>
+      ${questions.length ? `<table class="tbl card"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>বিষয়</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th><th>পরীক্ষায় বসান</th><th></th></tr></thead><tbody>
+        ${questions.map((x) => `<tr><td>${esc(x.question)}</td><td>${esc(x.subject)}</td><td>${typeBn(x.type)}</td><td>${bn(x.marks)}</td>
         <td><div class="row"><select data-copy-exam="${x.id}">${examOpts}</select>
         <button class="btn btn-em btn-sm" data-copy="${x.id}">বসান</button></div></td>
         <td><button class="btn btn-ghost btn-sm" data-unbank="${x.id}">সরান</button></td></tr>`).join('')}
       </tbody></table>` : '<p class="empty">ব্যাংকে এখনো কোনো প্রশ্ন নেই।</p>'}`;
     document.getElementById('bankFilter').addEventListener('click', loadBank);
+    document.getElementById('bankYear').addEventListener('change', loadBank);
     host.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
       const sel = host.querySelector(`select[data-copy-exam="${b.dataset.copy}"]`);
       try {
@@ -935,12 +960,31 @@
         <button class="btn btn-em btn-sm" id="bookUpload">${window.t('admin.upload')}</button></div>
         <div id="bookImportResult"></div>
       </div>
-      ${books.length ? `<table class="tbl card"><thead><tr><th>বই</th><th>বর্ষ</th><th>ডাউনলোড লিংক</th><th></th></tr></thead><tbody>
-        ${books.map((b) => `<tr><td><b>${esc(b.title)}</b></td><td>${esc(b.year_name)}</td>
+      ${books.length ? `<div class="card"><div class="row"><label>শ্রেণী</label>
+        <select id="bookYearFilter"><option value="">সব বর্ষ</option>${window.YEAR_NAMES.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('')}</select>
+        <span class="muted" id="bookCount">${bn(books.length)}টি বই</span></div></div>
+      <table class="tbl card"><thead><tr><th>বই</th><th>বর্ষ</th><th>ডাউনলোড লিংক</th><th></th></tr></thead><tbody>
+        ${books.map((b) => `<tr data-year="${b.year}"><td><b>${esc(b.title)}</b></td><td>${esc(b.year_name)}</td>
         <td><a href="${esc(b.drive_link)}" target="_blank" rel="noopener">ডাউনলোড লিংক</a></td>
         <td><button class="btn btn-ghost btn-sm" data-edit-book="${b.id}">${window.t('admin.edit')}</button>
         <button class="btn btn-ghost btn-sm" data-del-book="${b.id}" style="color:#8c1d1d">${window.t('admin.delete')}</button></td></tr>`).join('')}
       </tbody></table>` : '<p class="empty">' + window.t('admin.noBooks') + '</p>'}`;
+
+    // Year filter for the books list (client-side; the add form above is untouched).
+    const bookYearFilter = document.getElementById('bookYearFilter');
+    if (bookYearFilter) {
+      bookYearFilter.addEventListener('change', () => {
+        const y = bookYearFilter.value;
+        let shown = 0;
+        host.querySelectorAll('tr[data-year]').forEach((tr) => {
+          const ok = !y || tr.dataset.year === y;
+          tr.style.display = ok ? '' : 'none';
+          if (ok) shown += 1;
+        });
+        const c = document.getElementById('bookCount');
+        if (c) c.textContent = `${bn(shown)}টি বই`;
+      });
+    }
 
     const form = document.getElementById('bookForm');
     form.addEventListener('submit', async (ev) => {
@@ -1060,14 +1104,33 @@
         <button class="btn btn-em btn-sm" id="recUpload">${window.t('admin.upload')}</button></div>
         <div id="recImportResult"></div>
       </div>
-      ${recs.length ? `<table class="tbl card"><thead><tr><th>কিতাব</th><th>বর্ষ</th><th>তারিখ</th><th>শিক্ষক</th><th>লিংক</th><th></th></tr></thead><tbody>
-        ${recs.map((r) => `<tr><td><b>${esc(r.book)}</b></td><td>${esc(r.year_name)}</td>
+      ${recs.length ? `<div class="card"><div class="row"><label>শ্রেণী</label>
+        <select id="recYearFilter"><option value="">সব বর্ষ</option>${window.YEAR_NAMES.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('')}</select>
+        <span class="muted" id="recCount">${bn(recs.length)}টি রেকর্ড</span></div></div>
+      <table class="tbl card"><thead><tr><th>কিতাব</th><th>বর্ষ</th><th>তারিখ</th><th>শিক্ষক</th><th>লিংক</th><th></th></tr></thead><tbody>
+        ${recs.map((r) => `<tr data-year="${r.year}"><td><b>${esc(r.book)}</b></td><td>${esc(r.year_name)}</td>
         <td>${esc(window.fmtDay(r.class_date + 'T00:00:00Z'))}</td>
         <td>${r.teacher_name ? esc(r.teacher_name) : '<span class="muted">—</span>'}</td>
         <td><a href="${esc(r.youtube_link)}" target="_blank" rel="noopener">রেকর্ড দেখুন</a></td>
         <td><button class="btn btn-ghost btn-sm" data-edit-rec="${r.id}">${window.t('admin.edit')}</button>
         <button class="btn btn-ghost btn-sm" data-del-rec="${r.id}" style="color:#8c1d1d">${window.t('admin.delete')}</button></td></tr>`).join('')}
       </tbody></table>` : '<p class="empty">' + window.t('admin.noRecs') + '</p>'}`;
+
+    // Year filter for the recordings list (client-side; the add form above is untouched).
+    const recYearFilter = document.getElementById('recYearFilter');
+    if (recYearFilter) {
+      recYearFilter.addEventListener('change', () => {
+        const y = recYearFilter.value;
+        let shown = 0;
+        host.querySelectorAll('tr[data-year]').forEach((tr) => {
+          const ok = !y || tr.dataset.year === y;
+          tr.style.display = ok ? '' : 'none';
+          if (ok) shown += 1;
+        });
+        const c = document.getElementById('recCount');
+        if (c) c.textContent = `${bn(shown)}টি রেকর্ড`;
+      });
+    }
 
     const form = document.getElementById('recForm');
     form.addEventListener('submit', async (ev) => {

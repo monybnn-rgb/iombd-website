@@ -39,11 +39,12 @@ export async function onRequestPut(context) {
     if (!v.ok) return error(v.error, 400);
     next.syllabus = v.value ? JSON.stringify(v.value) : null;
   }
-  // Marks / counts / duration / subject / type can change only before anyone
-  // starts — after that only the time (and syllabus / result publish) can change.
+  // Marks / counts / duration / subject / type / year can change only before
+  // anyone starts — after that only the time (and syllabus / result publish) can change.
   if (!started) {
     if (typeof d.subject === 'string' && d.subject.trim()) next.subject = d.subject.slice(0, 100);
     if (typeof d.type === 'string' && ['মাসিক', 'প্রথম সাময়িক', 'দ্বিতীয় সাময়িক', 'তৃতীয় সাময়িক'].includes(d.type)) next.type = d.type;
+    if (typeof d.year === 'string' && ['১ম বর্ষ', '২য় বর্ষ', '৩য় বর্ষ', '৪র্থ বর্ষ', '৫ম বর্ষ'].includes(d.year)) next.year = d.year;
     for (const k of ['duration_min', 'marks_mcq', 'marks_typed', 'marks_khata', 'req_mcq', 'req_typed', 'req_khata']) {
       if (d[k] !== undefined) {
         const n = Number(d[k]);
@@ -52,9 +53,9 @@ export async function onRequestPut(context) {
     }
   }
   await env.EXAM_DB.prepare(
-    `UPDATE exams SET title=?, subject=?, type=?, start_at=?, end_at=?, duration_min=?, marks_mcq=?, marks_typed=?, marks_khata=?,
+    `UPDATE exams SET title=?, subject=?, type=?, year=?, start_at=?, end_at=?, duration_min=?, marks_mcq=?, marks_typed=?, marks_khata=?,
        req_mcq=?, req_typed=?, req_khata=?, published=?, publish_at=?, syllabus=? WHERE id=?`
-  ).bind(next.title, next.subject, next.type, next.start_at, next.end_at, next.duration_min, next.marks_mcq, next.marks_typed,
+  ).bind(next.title, next.subject, next.type, next.year, next.start_at, next.end_at, next.duration_min, next.marks_mcq, next.marks_typed,
     next.marks_khata, next.req_mcq, next.req_typed, next.req_khata, next.published, next.publish_at, next.syllabus ?? null, exam.id).run();
   return json({ exam: next, note: started ? 'পরীক্ষা শুরু হয়ে গেছে বলে বিষয়/ধরণ/নম্বর/সংখ্যা আর বদলানো যায়নি — শুধু সময় বদলানো হয়েছে।' : '' });
 }
