@@ -3,6 +3,15 @@
   'use strict';
 
   const SUBJECTS = ['এসো আরবী শিখি', 'ছফওয়াতুল মাছাদির', 'মীযান ও মুনশাইব', 'এসো উর্দূ শিখি', 'এসো ফিক্বহ শিখি', 'আল ফিকহুল মুয়াস্সার', 'শরহে মিয়াতে আমেল', 'এসো নাহব শিখি', 'আত তামরীন আল কিতাবী', 'তালীমুল ইসলাম ১ম খণ্ড', 'আদাবুল মুতাল্লিমিন', 'সহজ নাহ্-বেমীর', 'শরহে বেকায়া', 'কুদুরী', 'হেদায়াতুন নাহু', 'এসো ছরফ শিখি', 'এসো আরবী শিখি ৩য় খণ্ড', 'কাসাসুন নাবিয়্যিন', 'তারিখুল ইসলাম', 'কাফিয়া', 'হেদায়া', 'কুরআন তরজমা', 'উসূলুশ শাশী', 'মাবাদীউল উসুল', 'এসো বালাগাত শিখি', 'যাদুত তালেবীন', 'এসো নাহব শিখি ও শরহে মিয়াতে আমেল', 'আত-তামরীনুল কিতাবী', 'তারিখুল ইসলাম ও আল ফিকহুল মুয়াস্সার', 'এসো বালাগাত শিখি ও যাদুত তালিবিন'];
+  // Year → subjects (from the class routine). A subject taught in more than one
+  // year appears in each of those years. Years with no mapping (৪র্থ/৫ম বর্ষ)
+  // fall back to the full list so exams can still be created for them.
+  const SUBJECTS_BY_YEAR = {
+    '১ম বর্ষ': ['এসো আরবী শিখি', 'ছফওয়াতুল মাছাদির', 'মীযান ও মুনশাইব', 'এসো উর্দূ শিখি', 'এসো ফিক্বহ শিখি', 'আল ফিকহুল মুয়াস্সার', 'শরহে মিয়াতে আমেল', 'এসো নাহব শিখি', 'আত তামরীন আল কিতাবী', 'তালীমুল ইসলাম ১ম খণ্ড', 'আদাবুল মুতাল্লিমিন', 'এসো নাহব শিখি ও শরহে মিয়াতে আমেল', 'আত-তামরীনুল কিতাবী'],
+    '২য় বর্ষ': ['সহজ নাহ্-বেমীর', 'কুদুরী', 'হেদায়াতুন নাহু', 'এসো ছরফ শিখি', 'এসো আরবী শিখি ৩য় খণ্ড', 'কাসাসুন নাবিয়্যিন', 'তারিখুল ইসলাম', 'আল ফিকহুল মুয়াস্সার', 'তারিখুল ইসলাম ও আল ফিকহুল মুয়াস্সার'],
+    '৩য় বর্ষ': ['শরহে বেকায়া', 'কাফিয়া', 'হেদায়া', 'কুরআন তরজমা', 'উসূলুশ শাশী', 'মাবাদীউল উসুল', 'এসো বালাগাত শিখি', 'যাদুত তালেবীন', 'এসো বালাগাত শিখি ও যাদুত তালিবিন', 'এসো ছরফ শিখি'],
+  };
+  function subjectsForYear(year) { return SUBJECTS_BY_YEAR[year] || SUBJECTS; }
   const DEFAULTS = {
     'মাসিক': { marks_mcq: 3, marks_typed: 6, marks_khata: 14, req_mcq: 8, req_typed: 2, req_khata: 1, duration_min: 60 },
     'প্রথম সাময়িক': { marks_mcq: 4, marks_typed: 5, marks_khata: 10, req_mcq: 10, req_typed: 4, req_khata: 4, duration_min: 120 },
@@ -61,9 +70,9 @@
             <option>মাসিক</option><option>প্রথম সাময়িক</option><option>দ্বিতীয় সাময়িক</option><option>তৃতীয় সাময়িক</option>
           </select></div>
         <div class="field"><label data-i18n="admin.examSubject">বিষয় (বই)</label>
-          <select name="subject">${SUBJECTS.map((s) => `<option>${s}</option>`).join('')}</select></div>
+          <select name="subject" id="examSubject">${subjectsForYear('১ম বর্ষ').map((s) => `<option>${s}</option>`).join('')}</select></div>
         <div class="field"><label>বর্ষ</label>
-          <select name="year"><option>১ম বর্ষ</option><option>২য় বর্ষ</option><option>৩য় বর্ষ</option><option>৪র্থ বর্ষ</option><option>৫ম বর্ষ</option></select></div>
+          <select name="year" id="examYear"><option>১ম বর্ষ</option><option>২য় বর্ষ</option><option>৩য় বর্ষ</option><option>৪র্থ বর্ষ</option><option>৫ম বর্ষ</option></select></div>
       </div>
       <div class="grid2">
         <div class="field"><label data-i18n="admin.start">শুরু (তারিখ ও সময়)</label><input type="datetime-local" name="start_at" required></div>
@@ -1420,6 +1429,17 @@
     host.innerHTML = examFormHtml();
     if (window.applyExamLang) window.applyExamLang();
     document.getElementById('examType').addEventListener('change', applyDefaults);
+    // Subject dropdown follows the selected year: only that year's books show.
+    function applyYearSubjects() {
+      const y = document.getElementById('examYear');
+      const s = document.getElementById('examSubject');
+      if (!y || !s) return;
+      const prev = s.value;
+      const list = subjectsForYear(y.value);
+      s.innerHTML = list.map((v) => `<option>${v}</option>`).join('');
+      if (list.includes(prev)) s.value = prev;
+    }
+    document.getElementById('examYear').addEventListener('change', applyYearSubjects);
     document.getElementById('examForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = new FormData(e.target);
@@ -1435,6 +1455,7 @@
         window.toast('পরীক্ষা তৈরি হয়েছে। এবার প্রশ্ন বসান।');
         e.target.reset();
         applyDefaults();
+        applyYearSubjects();
         loadExams();
       } catch (ex) { window.toast(ex.message, true); }
     });
