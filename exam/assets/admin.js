@@ -372,9 +372,15 @@
   }
 
   // ---------- users tab ----------
+  // The subjects editor offers the DISTINCT subjects of all exams (so the
+  // office ticks the ones a teacher teaches) plus a custom-subject input
+  // for a subject with no exam yet. A teacher's own saved subjects are
+  // always offered too, even when no exam has that subject any more.
   async function loadUsers() {
     const host = document.getElementById('tab-users');
-    const d = await window.api('/api/admin/users');
+    const [d, ex] = await Promise.all([window.api('/api/admin/users'), window.api('/api/admin/exams')]);
+    const examSubjects = [...new Set((ex.exams || []).map((e) => e.subject).filter(Boolean))];
+    const subjCheckboxes = (subjects, checked) => subjects.map((s) => `<label style="white-space:nowrap"><input type="checkbox" name="subjects" value="${esc(s)}" ${checked.includes(s) ? 'checked' : ''}> ${esc(s)}</label>`).join(' ');
     host.innerHTML = `<div class="card"><h3 data-i18n="admin.usersTitle">নতুন ব্যবহারকারী বানান</h3>
       <form id="userForm">
         <div class="grid2">
@@ -389,15 +395,22 @@
         </div>
         <div class="grid2">
           <div class="field" id="uYearWrap"><label>বর্ষ</label><select name="year"><option>১ম বর্ষ</option></select></div>
-          <div class="field" id="uSubjectWrap" hidden><label>বিষয় (শিক্ষক যে বিষয় পড়ান)</label>
-            <select name="subject">${SUBJECTS.map((s) => `<option>${s}</option>`).join('')}</select></div>
+          <div class="field" id="uSubjectWrap" hidden><label data-i18n="admin.teacherSubjects">বিষয়সমূহ</label>
+            <span id="uSubjBox">${subjCheckboxes(examSubjects, [])}</span>
+            ${examSubjects.length ? '' : `<p class="muted" data-i18n="admin.noExamSubjects">এখনো কোনো পরীক্ষা তৈরি হয়নি — নিচে নতুন বিষয় লিখে যোগ করুন।</p>`}
+            <span class="row"><input id="uSubjCustom" data-i18n-ph="admin.subjectAddPh" placeholder="নতুন বিষয় লিখুন…"> <button type="button" class="btn btn-ghost btn-sm" id="uSubjAdd" data-i18n="admin.subjectAdd">যোগ করুন</button></span></div>
         </div>
         <button class="btn btn-em" type="submit">ব্যবহারকারী বানান</button>
       </form></div>
-      <table class="tbl card"><thead><tr><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
+      <table class="tbl card"><thead><tr><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
       ${d.users.map((u) => `<tr><td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td>
         <td>${u.role === 'admin' ? 'অ্যাডমিন' : u.role === 'teacher' ? 'শিক্ষক' : 'শিক্ষার্থী'}</td>
         <td>${esc(u.year || u.subject || '—')}</td>
+        <td>${u.role === 'teacher'
+          ? `<span class="subjBox" data-subj-user="${esc(u.id)}">${[...new Set([...examSubjects, ...(u.subjects || [])])].map((s) => `<label style="white-space:nowrap"><input type="checkbox" data-subj="${esc(s)}" ${((u.subjects || []).includes(s)) ? 'checked' : ''}> ${esc(s)}</label>`).join(' ')}</span>
+             <span class="row"><input data-subj-custom data-i18n-ph="admin.subjectAddPh" placeholder="নতুন বিষয় লিখুন…"> <button type="button" class="btn btn-ghost btn-sm" data-subj-add data-i18n="admin.subjectAdd">যোগ করুন</button></span>
+             <span class="muted" data-subj-saved></span>`
+          : '—'}</td>
         <td>${u.role === 'teacher'
           ? `<span class="tyBox" data-ty-user="${esc(u.id)}">${[1, 2, 3, 4, 5].map((y) => `<label style="white-space:nowrap"><input type="checkbox" data-ty-year="${y}" ${((u.teaching_years || []).includes(y)) ? 'checked' : ''}> ${window.yearName(y)}</label>`).join(' ')}</span> <span class="muted" data-ty-saved></span>`
           : '—'}</td>
@@ -411,12 +424,31 @@
       document.getElementById('uYearWrap').hidden = r !== 'student';
       document.getElementById('uSubjectWrap').hidden = r !== 'teacher';
     });
+    // Custom subject for the create form: adds a ticked checkbox to the
+    // picker (so it is sent with the form); duplicates just tick the box.
+    document.getElementById('uSubjAdd').addEventListener('click', () => {
+      const input = document.getElementById('uSubjCustom');
+      const val = (input.value || '').trim();
+      if (!val) return;
+      const box = document.getElementById('uSubjBox');
+      const existing = [...box.querySelectorAll('input[type="checkbox"]')].find((x) => x.value === val);
+      if (existing) { existing.checked = true; }
+      else {
+        const label = document.createElement('label');
+        label.style.whiteSpace = 'nowrap';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox'; cb.name = 'subjects'; cb.value = val; cb.checked = true;
+        label.append(cb, document.createTextNode(' ' + val));
+        box.append(' ', label);
+      }
+      input.value = '';
+    });
     document.getElementById('userForm').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
       const payload = { id: f.get('id'), name: f.get('name'), role: f.get('role'), password: f.get('password') };
       if (payload.role === 'student') payload.year = f.get('year');
-      if (payload.role === 'teacher') payload.subject = f.get('subject');
+      if (payload.role === 'teacher') payload.subjects = f.getAll('subjects');
       try {
         await window.api('/api/admin/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
         window.toast('ব্যবহারকারী বানানো হয়েছে।'); loadUsers();
@@ -438,6 +470,47 @@
           setTimeout(() => { if (saved.isConnected) saved.textContent = ''; }, 2500);
         }
       } catch (ex) { window.toast(ex.message, true); }
+    }));
+    // Subjects (teachers only): the same save-on-change pattern. A ticked
+    // subject means the teacher teaches it, so that subject's scripts,
+    // bank questions and syllabus all appear in their panel; unticking
+    // removes it. The "যোগ করুন" button adds a custom subject (one with
+    // no exam yet) as a ticked box and saves it at once.
+    async function saveSubjects(box) {
+      const uid = box.dataset.subjUser;
+      const subjects = [...box.querySelectorAll('input[type="checkbox"]:checked')].map((x) => x.dataset.subj);
+      const saved = box.closest('td').querySelector('[data-subj-saved]');
+      try {
+        await window.api(`/api/admin/users/${encodeURIComponent(uid)}/subjects`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ subjects }) });
+        if (saved) {
+          saved.textContent = window.t('admin.subjectsSaved');
+          setTimeout(() => { if (saved.isConnected) saved.textContent = ''; }, 2500);
+        }
+      } catch (ex) { window.toast(ex.message, true); }
+    }
+    host.querySelectorAll('.subjBox input[type="checkbox"]').forEach((cb) => cb.addEventListener('change', async () => {
+      await saveSubjects(cb.closest('.subjBox'));
+    }));
+    host.querySelectorAll('[data-subj-add]').forEach((b) => b.addEventListener('click', async () => {
+      const td = b.closest('td');
+      const input = td.querySelector('[data-subj-custom]');
+      const val = (input.value || '').trim();
+      if (!val) return;
+      const box = td.querySelector('.subjBox');
+      const existing = [...box.querySelectorAll('input[type="checkbox"]')].find((x) => x.dataset.subj === val);
+      if (existing) {
+        existing.checked = true;
+      } else {
+        const label = document.createElement('label');
+        label.style.whiteSpace = 'nowrap';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox'; cb.dataset.subj = val; cb.checked = true;
+        label.append(cb, document.createTextNode(' ' + val));
+        box.append(' ', label);
+        cb.addEventListener('change', async () => { await saveSubjects(box); });
+      }
+      input.value = '';
+      await saveSubjects(box);
     }));
     // Two-step inline confirm (no native confirm()): a native dialog is
     // auto-dismissed in automated/embedded browsers, so the button looked
@@ -1084,6 +1157,9 @@
     if (!form) return false;
     return [...form.querySelectorAll('input, textarea')].some((el) => {
       if (el.type === 'file' || el.type === 'hidden') return false;
+      // A checkbox's value is its preset label, not something the admin
+      // typed — a ticked subjects checkbox must not block re-rendering.
+      if (el.type === 'checkbox' || el.type === 'radio') return false;
       if (el.type === 'number') return el.value !== '' && el.value !== '0';
       return el.value.trim() !== '';
     });

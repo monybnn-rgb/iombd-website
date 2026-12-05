@@ -1,5 +1,5 @@
-// GET /api/teacher/scripts/:id — one script to mark (teacher's own subject only).
-import { json, error, auth } from '../../_lib/util.js';
+// GET /api/teacher/scripts/:id — one script to mark (one of the teacher's subjects only).
+import { json, error, auth, teacherSubjects } from '../../_lib/util.js';
 
 export async function onRequestGet(context) {
   const { env, request, params } = context;
@@ -8,7 +8,7 @@ export async function onRequestGet(context) {
   const attempt = await env.EXAM_DB.prepare('SELECT * FROM attempts WHERE id = ?').bind(params.id).first();
   if (!attempt) return error('খাতা পাওয়া যায়নি।', 404);
   const exam = await env.EXAM_DB.prepare('SELECT * FROM exams WHERE id = ?').bind(attempt.exam_id).first();
-  if (exam.subject !== a.user.subject) return error('এই খাতা আপনার বিষয়ের নয়।', 403);
+  if (!teacherSubjects(a.user).includes(exam.subject)) return error('এই খাতা আপনার বিষয়ের নয়।', 403);
   if (attempt.status === 'in_progress') return error('শিক্ষার্থী এখনো পরীক্ষা দিচ্ছে।', 403);
   const student = await env.EXAM_DB.prepare('SELECT id, name FROM users WHERE id = ?').bind(attempt.student_id).first();
   const rows = await env.EXAM_DB.prepare(

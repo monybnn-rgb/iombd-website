@@ -30,8 +30,9 @@
 
   <h2 data-i18n="teacher.qTitle">প্রশ্ন তৈরি করুন</h2>
   <div class="card">
-    <p class="muted">আপনার বিষয়: <b id="tqSubject">…</b> — শুধু এই বিষয়ের প্রশ্নই তৈরি হবে। প্রশ্ন ব্যাংকে জমা হবে, অফিস সেখান থেকে পরীক্ষায় বসাবে।</p>
+    <p class="muted"><span data-i18n="teacher.mySubjects">আমার বিষয়সমূহ</span>: <b id="tqSubject">…</b> — শুধু এই বিষয়গুলোর প্রশ্নই তৈরি হবে। প্রশ্ন ব্যাংকে জমা হবে, অফিস সেখান থেকে পরীক্ষায় বসাবে।</p>
     <form id="tqForm">
+      <div class="field"><label data-i18n="teacher.qSubject">বিষয়</label><select id="tqSubjectSel" name="subject"></select></div>
       <div class="field"><label data-i18n="teacher.qType">ধরণ</label><select id="tqType" name="type">
         <option value="mcq" data-i18n="teacher.qMcq">টিক-মার্ক</option><option value="typed" data-i18n="teacher.qTyped">টাইপ</option><option value="khata" data-i18n="teacher.qKhata">খাতা (ছবি)</option>
       </select></div>

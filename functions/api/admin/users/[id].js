@@ -1,6 +1,6 @@
 // /api/admin/users/:id — PUT update (name/year/subject/password reset), DELETE user.
 // Deleting a user removes their sessions; their past attempts stay (results are kept).
-import { json, error, auth, body, hashPassword, randomToken, checkOrigin } from '../../_lib/util.js';
+import { json, error, auth, body, hashPassword, randomToken, checkOrigin, parseSubjects } from '../../_lib/util.js';
 
 export async function onRequestPut(context) {
   const { env, request, params } = context;
@@ -26,6 +26,21 @@ export async function onRequestPut(context) {
   const name = typeof d.name === 'string' && d.name.trim() ? d.name.slice(0, 100) : user.name;
   const year = d.year !== undefined ? d.year : user.year;
   const subject = d.subject !== undefined ? d.subject : user.subject;
+  // Keep the subjects list in sync when the single subject is set
+  // directly: subject is always subjects[0], so a new subject replaces
+  // the first entry (the rest of the list is kept). When the teacher has
+  // no subjects list, the single subject is the whole list.
+  let subjects = user.subjects;
+  if (d.subject !== undefined && user.role === 'teacher') {
+    const list = parseSubjects(user.subjects);
+    const s = String(d.subject || '').trim();
+    if (s) {
+      if (list.length) { list[0] = s; subjects = JSON.stringify([...new Set(list)]); }
+      else subjects = JSON.stringify([s]);
+    } else {
+      subjects = JSON.stringify([]);
+    }
+  }
   let hash = user.password_hash, salt = user.salt;
   if (d.password) {
     if (String(d.password).length < 6) return error('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।', 400);
@@ -34,8 +49,8 @@ export async function onRequestPut(context) {
     await env.EXAM_DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id).run();
   }
   await env.EXAM_DB.prepare(
-    'UPDATE users SET name = ?, year = ?, subject = ?, password_hash = ?, salt = ? WHERE id = ?'
-  ).bind(name, year, subject, hash, salt, user.id).run();
+    'UPDATE users SET name = ?, year = ?, subject = ?, subjects = ?, password_hash = ?, salt = ? WHERE id = ?'
+  ).bind(name, year, subject, subjects, hash, salt, user.id).run();
   return json({ ok: true });
 }
 

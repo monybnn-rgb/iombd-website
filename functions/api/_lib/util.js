@@ -221,6 +221,47 @@ export function validateTeachingYears(d) {
   const years = [...new Set(d.map(Number))].sort((a, b) => a - b);
   return { ok: true, value: years };
 }
+
+// ---------- teacher subjects (multi-subject) ----------
+// A teacher's subjects live in users.subjects as a JSON array of subject
+// strings, e.g. '["এসো নাহব শিখি ও শরহে মিয়াতে আমেল","আত-তামরীনুল কিতাবী"]'.
+// users.subject stays as the FIRST subject (backward compat — old code
+// and old accounts keep working). NULL / empty / invalid JSON = no
+// subjects. The ADMIN sets it (PUT /api/admin/users/:id/subjects); a
+// teacher can never set their own. parseSubjects is the lenient reader
+// (bad data -> []); validateSubjects is the strict writer (bad value ->
+// 400). teacherSubjects is the effective list for a teacher row: the
+// parsed subjects, falling back to [user.subject] for accounts created
+// before subjects existed.
+export function parseSubjects(raw) {
+  if (!raw) return [];
+  let arr;
+  try { arr = JSON.parse(raw); } catch { return []; }
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  for (const v of arr) {
+    const s = String(v || '').trim().slice(0, 100);
+    if (s && !out.includes(s)) out.push(s);
+  }
+  return out;
+}
+export function validateSubjects(d) {
+  if (!Array.isArray(d)) return { ok: false, error: 'বিষয়ের তালিকা ঠিকমতো দিন।' };
+  const out = [];
+  for (const v of d) {
+    if (typeof v !== 'string' || !v.trim()) return { ok: false, error: 'প্রতিটি বিষয় খালি নয় এমন লেখা হতে হবে।' };
+    const s = v.trim().slice(0, 100);
+    if (!out.includes(s)) out.push(s);
+  }
+  return { ok: true, value: out };
+}
+export function teacherSubjects(user) {
+  if (!user) return [];
+  const subs = parseSubjects(user.subjects);
+  if (subs.length) return subs;
+  const s = String(user.subject || '').trim();
+  return s ? [s] : [];
+}
 // A live-class link must be a real https URL. Any https host is accepted
 // (the admin UI labels it a Google Meet link, but the server does not
 // hard-require meet.google.com — a Meet link pasted in another form still

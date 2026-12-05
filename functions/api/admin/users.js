@@ -5,7 +5,11 @@
 // teaching_years: for each teacher, the parsed array of year ints they teach
 // (from users.teaching_years JSON, e.g. '[2,3]'); [] for everyone else. The
 // admin panel uses it to render the teaching-year checkboxes per teacher row.
-import { json, error, auth, body, hashPassword, randomToken, checkOrigin, parseTeachingYears, yearTextToInt } from '../_lib/util.js';
+// subjects: for each teacher, the parsed array of subject strings they teach
+// (from users.subjects JSON); [] for everyone else. The admin panel uses it
+// to render the subjects editor per teacher row. subject is always
+// subjects[0] (kept in sync on create and on PUT .../subjects).
+import { json, error, auth, body, hashPassword, randomToken, checkOrigin, parseTeachingYears, parseSubjects, validateSubjects, yearTextToInt } from '../_lib/util.js';
 
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -13,10 +17,11 @@ export async function onRequestGet(context) {
   if (a.response) return a.response;
   const role = new URL(request.url).searchParams.get('role');
   const rows = role
-    ? await env.EXAM_DB.prepare(`SELECT id, name, role, year, subject, teaching_years, created_at, (password_hash != '') AS has_password FROM users WHERE role = ? ORDER BY id`).bind(role).all()
-    : await env.EXAM_DB.prepare(`SELECT id, name, role, year, subject, teaching_years, created_at, (password_hash != '') AS has_password FROM users ORDER BY role, id`).all();
+    ? await env.EXAM_DB.prepare(`SELECT id, name, role, year, subject, subjects, teaching_years, created_at, (password_hash != '') AS has_password FROM users WHERE role = ? ORDER BY id`).bind(role).all()
+    : await env.EXAM_DB.prepare(`SELECT id, name, role, year, subject, subjects, teaching_years, created_at, (password_hash != '') AS has_password FROM users ORDER BY role, id`).all();
   const users = (rows.results || []).map((u) => ({
     id: u.id, name: u.name, role: u.role, year: u.year, subject: u.subject,
+    subjects: u.role === 'teacher' ? parseSubjects(u.subjects) : [],
     teaching_years: u.role === 'teacher' ? parseTeachingYears(u.teaching_years) : [],
     created_at: u.created_at, has_password: u.has_password,
   }));
@@ -47,7 +52,19 @@ export async function onRequestPost(context) {
   // (POST /api/auth/setup-password) and self-change
   // (POST /api/student/password) still require 6+ characters.
   if (d.password && String(d.password).length < 6 && d.role !== 'student') return error('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।', 400);
-  if (d.role === 'teacher' && !d.subject) return error('শিক্ষকের বিষয় দিন।', 400);
+  // A teacher may be created with several subjects at once (subjects array).
+  // subject is then subjects[0]; a single subject in the body still works
+  // (it becomes the one-element list). A teacher needs at least one subject
+  // either way — the requirement is satisfied from subjects[0] if given.
+  let subjects = [];
+  if (d.role === 'teacher' && d.subjects !== undefined) {
+    const v = validateSubjects(d.subjects);
+    if (!v.ok) return error(v.error, 400);
+    subjects = v.value;
+  }
+  const firstSubject = subjects[0] || (typeof d.subject === 'string' ? d.subject.trim() : '');
+  if (d.role === 'teacher' && !firstSubject) return error('শিক্ষকের বিষয় দিন।', 400);
+  if (!subjects.length && firstSubject) subjects = [firstSubject];
   // Student year must be a real year (১ম–৫ম). yearTextToInt('৬ষ্ঠ বর্ষ')
   // parses as 6 — the range check is what rejects it, not the parse.
   const yearText = d.role === 'student' ? String(d.year || '').trim() : null;
@@ -62,10 +79,11 @@ export async function onRequestPost(context) {
   const salt = d.password ? randomToken().slice(0, 32) : '';
   const hash = d.password ? await hashPassword(salt, String(d.password)) : '';
   await env.EXAM_DB.prepare(
-    `INSERT INTO users (id, name, role, year, subject, password_hash, salt) VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO users (id, name, role, year, subject, subjects, password_hash, salt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(id, name.slice(0, 100), d.role,
     d.role === 'student' ? yearText : null,
-    d.role === 'teacher' ? String(d.subject) : null,
+    d.role === 'teacher' ? firstSubject : null,
+    d.role === 'teacher' ? JSON.stringify(subjects) : null,
     hash, salt).run();
   return json({ ok: true, id }, 201);
 }

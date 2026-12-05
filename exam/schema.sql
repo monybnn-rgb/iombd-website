@@ -8,6 +8,15 @@ PRAGMA foreign_keys = ON;
 -- Users: admin (office), teacher, student.
 -- id is the login ID (Edufy student ID for students, e.g. S001; teacher code, e.g. T001).
 -- subject: for teachers, the subject they teach (must match an exam subject exactly).
+-- subjects: for teachers, a JSON array of ALL the subject strings they
+-- teach, e.g. '["এসো নাহব শিখি ও শরহে মিয়াতে আমেল","আত-তামরীনুল কিতাবী"]'.
+-- subject is always kept as subjects[0] (or NULL when the list is empty),
+-- so old single-subject code keeps working. A teacher sees/marks/creates
+-- for every subject in this list (scripts, bank questions, syllabus).
+-- NULL / '' / invalid JSON = no subjects (falls back to [subject]).
+-- Set ONLY by the admin (PUT /api/admin/users/:id/subjects); a teacher
+-- can never set their own. Live migration:
+--   ALTER TABLE users ADD COLUMN subjects TEXT;
 -- year: for students, e.g. '১ম বর্ষ'. Pilot is 1st year only.
 -- teaching_years: for teachers, a JSON array of the year ints they teach,
 -- e.g. '[2,3]'. NULL / '' / invalid JSON = the teacher teaches no year =
@@ -25,6 +34,7 @@ CREATE TABLE IF NOT EXISTS users (
   role           TEXT NOT NULL CHECK (role IN ('admin','teacher','student')),
   year           TEXT,
   subject        TEXT,
+  subjects       TEXT,
   teaching_years TEXT,
   password_hash  TEXT NOT NULL,
   salt           TEXT NOT NULL,

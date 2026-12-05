@@ -1,7 +1,22 @@
-// Teacher dashboard: scripts for my subject only, with marking progress,
-// plus question creation (my subject only) and my bank questions.
+// Teacher dashboard: scripts for ALL my subjects (all together), with
+// marking progress, plus question creation (any of my subjects) and my
+// bank questions.
 (function () {
   'use strict';
+
+  // The teacher's subjects come from /api/auth/me (users.subjects JSON,
+  // falling back to the old single users.subject for old accounts).
+  function mySubjects(user) {
+    if (!user) return [];
+    try {
+      const arr = JSON.parse(user.subjects || 'null');
+      if (Array.isArray(arr)) {
+        const out = arr.map((s) => String(s || '').trim()).filter(Boolean);
+        if (out.length) return [...new Set(out)];
+      }
+    } catch { /* fall through to the single subject */ }
+    return user.subject ? [String(user.subject).trim()] : [];
+  }
 
   function typeBn(t) { return t === 'mcq' ? window.t('teacher.qMcq') : t === 'typed' ? window.t('teacher.qTyped') : window.t('teacher.qKhata'); }
   let me = null; // logged-in teacher (for the routine's teacher name)
@@ -27,7 +42,7 @@
       const done = s.written_marked >= s.written_total;
       return `<tr>
         <td><b>${esc(s.student_name)}</b><br><span class="muted">${esc(s.student_id)}</span></td>
-        <td>${esc(s.exam_title)}<br><span class="muted">${esc(s.exam_type)}</span></td>
+        <td>${esc(s.exam_title)}<br><span class="muted">${s.exam_subject ? esc(s.exam_subject) + ' · ' : ''}${esc(s.exam_type)}</span></td>
         <td>${fmtDT(s.submitted_at)}</td>
         <td>${bn(s.written_marked)} / ${bn(s.written_total)} ${done ? '<span class="badge badge-open">' + window.t('teacher.markingDone') + '</span>' : '<span class="badge badge-soon">' + window.t('teacher.markingLeft') + '</span>'}</td>
         <td><b>${bn(s.total_marks)}</b></td>
@@ -210,9 +225,16 @@
   }
 
   // ---------- question creation form (same design as the office manual form) ----------
+  // The teacher picks WHICH of their subjects the question is for (the
+  // select lists all their subjects); the server rejects any subject
+  // that is not theirs.
   function initQuestionForm(user) {
+    const subjects = mySubjects(user);
     const subjEl = document.getElementById('tqSubject');
-    subjEl.textContent = user.subject || window.t('teacher.qSubjectNone');
+    subjEl.textContent = subjects.length ? subjects.join(', ') : window.t('teacher.qSubjectNone');
+    const sel = document.getElementById('tqSubjectSel');
+    sel.innerHTML = subjects.map((s) => `<option>${esc(s)}</option>`).join('');
+    sel.disabled = !subjects.length;
     document.getElementById('tqType').addEventListener('change', (e) => {
       document.getElementById('tqOpts').style.display = e.target.value === 'mcq' ? '' : 'none';
     });
@@ -220,7 +242,7 @@
       ev.preventDefault();
       const f = new FormData(ev.target);
       const type = f.get('type');
-      const payload = { type, question: f.get('question') };
+      const payload = { type, question: f.get('question'), subject: f.get('subject') };
       if (type === 'mcq') {
         payload.options = { 'ক': f.get('ok'), 'খ': f.get('okh'), 'গ': f.get('og'), 'ঘ': f.get('ogh') };
         payload.correct_answer = f.get('correct_answer');
