@@ -428,6 +428,12 @@ const RECORDING_HEADERS = {
   'youtube লিংক': 'link', 'ইউটিউব লিংক': 'link', 'youtube link': 'link',
   'লিংক': 'link', 'link': 'link', 'ইউটিউব': 'link', 'youtube': 'link',
   'ভিডিও লিংক': 'link', 'video link': 'link', 'রেকর্ড লিংক': 'link',
+  // Optional: the teacher who taught the class (their Edufy ID, e.g.
+  // E0008). When given and valid, the recording is linked to that teacher
+  // (so the teacher sees its ratings); when absent or invalid, the
+  // recording simply belongs to no teacher.
+  'শিক্ষক': 'teacher', 'শিক্ষকের আইডি': 'teacher', 'teacher': 'teacher',
+  'teacher id': 'teacher', 'শিক্ষক আইডি': 'teacher',
 };
 
 // A class date as ISO YYYY-MM-DD. Accepts: an ISO string (Bengali digits
@@ -508,7 +514,8 @@ export async function parseRecordingXlsx(arrayBuffer) {
     const key = `${yearNum}|${book}|${classDate}`;
     if (seen.has(key)) { errors.push(`সারি ${line}: ‘${book}’ (${classDate}) ফাইলে দুবার আছে — প্রথম সারিটাই নেওয়া হয়েছে`); return; }
     seen.add(key);
-    recordings.push({ book, year: yearNum, class_date: classDate, youtube_link: linkRaw.slice(0, 2000) });
+    const teacher = norm(get('teacher'));
+    recordings.push({ book, year: yearNum, class_date: classDate, youtube_link: linkRaw.slice(0, 2000), teacher_id: teacher || null });
   });
   return { recordings, errors };
 }

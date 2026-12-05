@@ -24,6 +24,7 @@
   let booksLoaded = false;
   let recData = null; // { books, recordings } from GET /api/recordings
   let recLoaded = false;
+  let myRatings = {}; // { recording_id: { stars, comment } } — my own ratings, from GET /api/student/ratings
 
   function statusBadge(e) {
     if (e.status === 'open') return '<span class="badge badge-open">' + window.t('student.badgeOpen') + '</span>';
@@ -203,6 +204,9 @@
   function renderRecordings(d) {
     const host = document.getElementById('recList');
     if (!host) return;
+    // Never wipe a rating form the student is filling in (same rule as
+    // the password card) — the list refreshes again next time.
+    if (host.querySelector('[data-ratebox] [data-rate-stars]')) return;
     // Keep the book the student already picked (a language toggle or a
     // background refresh must not reset the picker to the first book).
     const prevBook = document.getElementById('recBook')?.value || null;
@@ -228,17 +232,99 @@
     const renderRecBook = () => {
       const sel = document.getElementById('recBook');
       const list = (d.recordings || []).filter((r) => r.book === (sel ? sel.value : books[0]));
-      document.getElementById('recDates').innerHTML = window.recordingsHtml(list);
+      document.getElementById('recDates').innerHTML = window.recordingsHtml(list, myRatings);
     };
     document.getElementById('recBook').addEventListener('change', renderRecBook);
+    // Rating clicks are delegated on the host (the list is re-rendered
+    // whenever the book filter changes, so per-row listeners would die).
+    if (!host.dataset.rateBound) {
+      host.dataset.rateBound = '1';
+      host.addEventListener('click', (e) => {
+        const open = e.target.closest('[data-rate-rec]');
+        if (open) { openRatingForm(open.dataset.rateRec); return; }
+        const star = e.target.closest('[data-rate-star]');
+        if (star) { pickStars(star.closest('[data-ratebox]'), Number(star.dataset.rateStar)); return; }
+        const submit = e.target.closest('[data-rate-submit]');
+        if (submit) submitRating(submit.dataset.rateSubmit);
+      });
+    }
     renderRecBook();
   }
+
+  // The student's own ratings — fetched once with the recordings, so each
+  // row can show either its "⭐ রেটিং দিন" button or the rating already
+  // given (one rating per class, never re-submitted).
+  async function loadMyRatings() {
+    try {
+      const d = await window.api('/api/student/ratings');
+      myRatings = {};
+      for (const r of (d.ratings || [])) myRatings[r.recording_id] = { stars: r.stars, comment: r.comment || '' };
+    } catch { myRatings = {}; }
+  }
+
+  // Open the rating form for one class (inside that row's [data-ratebox]):
+  // class info (book, date, teacher name), "ক্লাসটি কেমন লেগেছে?" with 5
+  // tappable stars, an optional comment box, and "রেটিং জমা দিন".
+  function openRatingForm(recId) {
+    const rec = (recData?.recordings || []).find((r) => r.id === recId);
+    const box = document.querySelector(`[data-ratebox="${CSS.escape(recId)}"]`);
+    if (!rec || !box) return;
+    if (myRatings[recId]) return; // already rated — the badge shows instead
+    box.innerHTML = `<div class="card">
+      <p><b>${esc(rec.book)}</b> · ${esc(window.fmtDay(rec.class_date + 'T00:00:00Z'))}${rec.teacher_name ? ` · 👨‍🏫 ${esc(rec.teacher_name)}` : ''}</p>
+      <div class="field"><label>${window.t('rating.howWas')}</label>
+        <div data-rate-stars="0">${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="star-pick" data-rate-star="${n}" aria-label="${n}">★</button>`).join('')}</div>
+        <p class="hint" data-rate-word></p>
+      </div>
+      <div class="field"><textarea data-rate-comment rows="2" maxlength="1000" placeholder="${esc(window.t('rating.commentPh'))}"></textarea></div>
+      <div class="row"><button class="btn btn-gold" type="button" data-rate-submit="${esc(recId)}">${window.t('rating.submit')}</button></div>
+      <p class="hint">${window.t('rating.onePerClass')}</p>
+    </div>`;
+    pickStars(box, 0);
+  }
+
+  // Highlight the first n stars in the open form + show the word for the
+  // selected value (4 = "খুব ভালো", 5 = "অসাধারণ", …). n = 0 clears.
+  function pickStars(box, n) {
+    if (!box) return;
+    box.querySelectorAll('.star-pick').forEach((b) => b.classList.toggle('on', Number(b.dataset.rateStar) <= n));
+    const wrap = box.querySelector('[data-rate-stars]');
+    if (wrap) wrap.dataset.rateStars = String(n);
+    const word = box.querySelector('[data-rate-word]');
+    if (word) word.textContent = n ? `${window.bn(n)} / ${window.bn(5)} — ${window.t('rating.w' + n)}` : '';
+  }
+
+  async function submitRating(recId) {
+    const box = document.querySelector(`[data-ratebox="${CSS.escape(recId)}"]`);
+    if (!box) return;
+    const stars = Number(box.querySelector('[data-rate-stars]')?.dataset.rateStars || 0);
+    if (!stars) { window.toast(window.t('rating.pickFirst'), true); return; }
+    const comment = box.querySelector('[data-rate-comment]')?.value.trim() || '';
+    const btn = box.querySelector('[data-rate-submit]');
+    if (btn) btn.disabled = true;
+    try {
+      const d = await window.api('/api/student/ratings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ recording_id: recId, stars, comment }) });
+      myRatings[recId] = { stars: d.rating.stars, comment: d.rating.comment || '' };
+      // Green confirmation box (per the design), and the row now shows
+      // the submitted rating instead of the button.
+      box.innerHTML = `<div class="rate-ok"><div class="big">✅ ${window.t('rating.thanks')}</div>${window.t('rating.saved')}</div>`;
+      const area = document.querySelector(`[data-rate-area="${CSS.escape(recId)}"]`);
+      if (area) area.innerHTML = window.ratedBadgeHtml(myRatings[recId]);
+    } catch (e) {
+      if (btn) btn.disabled = false;
+      window.toast(e.message, true);
+      // A 409 (already rated) means the rating exists — re-fetch so the
+      // row shows the rated badge instead of the form.
+      if (/আগেই দেওয়া/.test(e.message)) { await loadMyRatings(); renderRecordings(recData); }
+    }
+  }
+
   window.loadRecordings = async function () {
     const host = document.getElementById('recList');
     if (!host) return;
     if (recData) { renderRecordings(recData); return; }
     try {
-      const d = await window.api('/api/recordings');
+      const [d, _r] = await Promise.all([window.api('/api/recordings'), loadMyRatings()]);
       recData = d;
       renderRecordings(d);
       recLoaded = true;
@@ -252,6 +338,7 @@
     if (!recData) { window.loadRecordings(); return; }
     renderRecordings(recData);
     window.api('/api/recordings').then((d) => { recData = d; renderRecordings(d); }).catch(() => { /* keep cache */ });
+    loadMyRatings().then(() => renderRecordings(recData));
   }
 
   // Live class link: only MY year's Google Meet link (the server enforces

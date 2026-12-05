@@ -113,3 +113,20 @@ table.tbl th{color:#0b3d2e;font-size:.9rem}
 .exam-nav .lang-switch{margin-left:0}
 .exam-nav .lang-menu{z-index:310}
 @media(max-width:640px){.exam-head .lang-btn{padding:4px 9px;font-size:.82rem}.exam-head .lang-menu{min-width:200px}}
+
+/* ---------- class ratings ---------- */
+/* Star display (filled gold + dimmed remainder) — used by the student
+   recordings list, the teacher ratings tab and the admin ratings tab. */
+.stars{color:#c9a86a;letter-spacing:2px;font-size:1.05rem;line-height:1}
+.stars .star-off{color:#d8cfae}
+/* Gold button (the rating button on a recording row) */
+.btn-gold{background:#c9a86a;color:#0b2e1f;border:1.5px solid #c9a86a}
+.btn-gold:hover{background:#b9975b;border-color:#b9975b}
+.exam-main .btn-gold{background:#c9a86a;color:#0b2e1f;border:1.5px solid #c9a86a}
+/* Tappable star picker in the rating form */
+.star-pick{background:none;border:none;font-size:2.1rem;line-height:1;color:#d8cfae;cursor:pointer;padding:0 3px}
+.star-pick.on{color:#c9a86a}
+.star-pick:hover{color:#c9a86a}
+/* Green confirmation box after a successful rating submit */
+.rate-ok{background:#e6f2e9;border:1px solid #7fb98f;color:#0b3d2e;border-radius:10px;padding:12px;font-size:1rem;text-align:center;line-height:1.7}
+.rate-ok .big{font-size:1.15rem}

@@ -166,6 +166,13 @@ CREATE INDEX IF NOT EXISTS idx_books_year ON books(year, sort_order, title);
 -- Nazrin, 2026-12-05 — same rule as books). class_date is ISO
 -- YYYY-MM-DD (the date of the class, from the routine). A recording is
 -- identified by (book, year, class_date) for import upserts.
+-- teacher_id: the teacher who taught this class (users.id, e.g. 'E0008'),
+-- set by the office when adding/importing a recording (optional — a
+-- recording with no teacher simply belongs to no teacher). It is what
+-- lets a teacher see ONLY their own classes' ratings (GET
+-- /api/teacher/ratings filters recordings by teacher_id). Live migration:
+--   ALTER TABLE recordings ADD COLUMN teacher_id TEXT;
+--   (then backfill the 1st-year rows by book — see the migration notes).
 -- Recordings are NOT exam data: the 1-year data purge never touches
 -- them — a recording stays until the office deletes it.
 CREATE TABLE IF NOT EXISTS recordings (
@@ -174,11 +181,33 @@ CREATE TABLE IF NOT EXISTS recordings (
   year         INTEGER NOT NULL CHECK (year BETWEEN 1 AND 5),
   class_date   TEXT NOT NULL,
   youtube_link TEXT NOT NULL,
+  teacher_id   TEXT,
   sort_order   INTEGER NOT NULL DEFAULT 0,
   created_by   TEXT,
   created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
 CREATE INDEX IF NOT EXISTS idx_recordings_year ON recordings(year, book, class_date);
+CREATE INDEX IF NOT EXISTS idx_recordings_teacher ON recordings(teacher_id);
+
+-- Class ratings (students rate a class after attending it).
+-- One rating per student per class (UNIQUE(recording_id, student_id)) —
+-- a rating can never be edited or re-submitted. stars is 1–5; comment is
+-- optional. The teacher sees ONLY their own classes' ratings (via
+-- recordings.teacher_id); the admin sees all. Ratings are NOT exam data:
+-- the 1-year data purge never touches them — a rating stays until its
+-- recording is deleted (ON DELETE CASCADE). Live migration:
+--   CREATE TABLE IF NOT EXISTS class_ratings (...);
+CREATE TABLE IF NOT EXISTS class_ratings (
+  id           TEXT PRIMARY KEY,
+  recording_id TEXT NOT NULL REFERENCES recordings(id) ON DELETE CASCADE,
+  student_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  stars        INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  comment      TEXT,
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  UNIQUE (recording_id, student_id)
+);
+CREATE INDEX IF NOT EXISTS idx_ratings_recording ON class_ratings(recording_id);
+CREATE INDEX IF NOT EXISTS idx_ratings_student ON class_ratings(student_id);
 
 -- Live class links (Google Meet, one link per year, 1–5).
 -- The office sets one Meet link per year from the admin panel; students see

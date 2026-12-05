@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const SUBJECTS = ['এসো আরবী শিখি', 'ছফওয়াতুল মাছাদির', 'মীযান ও মুনশাইব', 'এসো উর্দূ শিখি', 'এসো ফিক্বহ শিখি', 'আল ফিকহুল মুয়াস্সার', 'শরহে মিয়াতে আমেল', 'এসো নাহব শিখি', 'আত তামরীন আল কিতাবী', 'তালীমুল ইসলাম ১ম খণ্ড', 'আদাবুল মুতাল্লিমিন'];
+  const SUBJECTS = ['এসো আরবী শিখি', 'ছফওয়াতুল মাছাদির', 'মীযান ও মুনশাইব', 'এসো উর্দূ শিখি', 'এসো ফিক্বহ শিখি', 'আল ফিকহুল মুয়াস্সার', 'শরহে মিয়াতে আমেল', 'এসো নাহব শিখি', 'আত তামরীন আল কিতাবী', 'তালীমুল ইসলাম ১ম খণ্ড', 'আদাবুল মুতাল্লিমিন', 'সহজ নাহ্-বেমীর', 'শরহে বেকায়া', 'কুদুরী', 'হেদায়াতুন নাহু', 'এসো ছরফ শিখি', 'এসো আরবী শিখি ৩য় খণ্ড', 'কাসাসুন নাবিয়্যিন', 'তারিখুল ইসলাম', 'কাফিয়া', 'হেদায়া', 'কুরআন তরজমা', 'উসূলুশ শাশী', 'মাবাদীউল উসুল', 'এসো বালাগাত শিখি', 'যাদুত তালেবীন', 'এসো নাহব শিখি ও শরহে মিয়াতে আমেল', 'আত-তামরীনুল কিতাবী', 'তারিখুল ইসলাম ও আল ফিকহুল মুয়াস্সার', 'এসো বালাগাত শিখি ও যাদুত তালিবিন'];
   const DEFAULTS = {
     'মাসিক': { marks_mcq: 3, marks_typed: 6, marks_khata: 14, req_mcq: 8, req_typed: 2, req_khata: 1, duration_min: 60 },
     'প্রথম সাময়িক': { marks_mcq: 4, marks_typed: 5, marks_khata: 10, req_mcq: 10, req_typed: 4, req_khata: 4, duration_min: 120 },
@@ -30,7 +30,7 @@
   function showTab(name) {
     currentTab = name;
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-    ['exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'recordings', 'live'].forEach((t) => {
+    ['exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'recordings', 'ratings', 'live'].forEach((t) => {
       document.getElementById('tab-' + t).hidden = t !== name;
     });
     if (name === 'bank') loadBank();
@@ -40,6 +40,7 @@
     if (name === 'sheet') loadSheetTab();
     if (name === 'books') loadBooksTab();
     if (name === 'recordings') loadRecordingsTab();
+    if (name === 'ratings') loadRatingsTab();
     if (name === 'live') loadLiveTab();
   }
   document.getElementById('tabs').addEventListener('click', (e) => {
@@ -60,6 +61,8 @@
           </select></div>
         <div class="field"><label data-i18n="admin.examSubject">বিষয় (বই)</label>
           <select name="subject">${SUBJECTS.map((s) => `<option>${s}</option>`).join('')}</select></div>
+        <div class="field"><label>বর্ষ</label>
+          <select name="year"><option>১ম বর্ষ</option><option>২য় বর্ষ</option><option>৩য় বর্ষ</option><option>৪র্থ বর্ষ</option><option>৫ম বর্ষ</option></select></div>
       </div>
       <div class="grid2">
         <div class="field"><label data-i18n="admin.start">শুরু (তারিখ ও সময়)</label><input type="datetime-local" name="start_at" required></div>
@@ -246,7 +249,7 @@
       ev.preventDefault();
       const f = new FormData(ev.target);
       const payload = {
-        title: f.get('title'), type: f.get('type'), subject: f.get('subject'),
+        title: f.get('title'), type: f.get('type'), subject: f.get('subject'), year: f.get('year'),
         start_at: toISO(f.get('start_at')), end_at: toISO(f.get('end_at')),
         duration_min: Number(f.get('duration_min')),
       };
@@ -985,8 +988,9 @@
 
   async function loadRecordingsTab() {
     const host = document.getElementById('tab-recordings');
-    const d = await window.api('/api/admin/recordings');
+    const [d, tu] = await Promise.all([window.api('/api/admin/recordings'), window.api('/api/admin/users?role=teacher')]);
     const recs = d.recordings || [];
+    const teachers = (tu.users || []).filter((u) => u.role === 'teacher');
     const bookNames = [...new Set(recs.map((r) => r.book))].sort();
     host.innerHTML = `<div class="card"><h3 data-i18n="admin.recTitle">নতুন রেকর্ড যোগ করুন</h3>
       <p class="muted">কিতাব আর ক্লাসের তারিখ বেছে নিন, তারপর ওই দিনের ক্লাসের YouTube লিংক দিন। ছাত্ররা নিজের বর্ষের রেকর্ড দেখবে — কিতাব বেছে নিলে ওই কিতাবের সব তারিখের রেকর্ড আসবে, প্রত্যেক তারিখের পাশে “রেকর্ড দেখুন” বোতাম থাকবে।</p>
@@ -1002,6 +1006,9 @@
           <div class="field"><label>ক্রম (ঐচ্ছিক — ছোট সংখ্যার রেকর্ড আগে দেখাবে)</label><input name="sort_order" type="number" value="0" style="width:110px"></div>
         </div>
         <div class="field"><label data-i18n="admin.recLink">YouTube লিংক</label><input name="youtube_link" required placeholder="যেমন: https://www.youtube.com/watch?v=XXXXXXXXXXX"></div>
+        <div class="field"><label data-i18n="admin.recTeacher">শিক্ষক (ঐচ্ছিক)</label>
+          <select name="teacher_id"><option value="">— ${window.t('admin.recNoTeacher')} —</option>${teachers.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} (${esc(t.id)})</option>`).join('')}</select>
+          <p class="hint">${window.t('admin.recTeacherHint')}</p></div>
         <div class="row">
           <button class="btn btn-em" type="submit" id="recSubmit" data-i18n="admin.recAdd">রেকর্ড যোগ করুন</button>
           <button class="btn btn-ghost" type="button" id="recCancel" hidden data-i18n="admin.cancel">বাতিল</button>
@@ -1013,9 +1020,10 @@
         <button class="btn btn-em btn-sm" id="recUpload">${window.t('admin.upload')}</button></div>
         <div id="recImportResult"></div>
       </div>
-      ${recs.length ? `<table class="tbl card"><thead><tr><th>কিতাব</th><th>বর্ষ</th><th>তারিখ</th><th>লিংক</th><th></th></tr></thead><tbody>
+      ${recs.length ? `<table class="tbl card"><thead><tr><th>কিতাব</th><th>বর্ষ</th><th>তারিখ</th><th>শিক্ষক</th><th>লিংক</th><th></th></tr></thead><tbody>
         ${recs.map((r) => `<tr><td><b>${esc(r.book)}</b></td><td>${esc(r.year_name)}</td>
         <td>${esc(window.fmtDay(r.class_date + 'T00:00:00Z'))}</td>
+        <td>${r.teacher_name ? esc(r.teacher_name) : '<span class="muted">—</span>'}</td>
         <td><a href="${esc(r.youtube_link)}" target="_blank" rel="noopener">রেকর্ড দেখুন</a></td>
         <td><button class="btn btn-ghost btn-sm" data-edit-rec="${r.id}">${window.t('admin.edit')}</button>
         <button class="btn btn-ghost btn-sm" data-del-rec="${r.id}" style="color:#8c1d1d">${window.t('admin.delete')}</button></td></tr>`).join('')}
@@ -1030,6 +1038,7 @@
         year: Number(f.get('year')),
         class_date: f.get('class_date'),
         youtube_link: f.get('youtube_link'),
+        teacher_id: f.get('teacher_id') || null,
         sort_order: Number(f.get('sort_order') || 0),
       };
       try {
@@ -1083,6 +1092,7 @@
       form.year.value = String(rec.year);
       form.class_date.value = rec.class_date;
       form.youtube_link.value = rec.youtube_link;
+      form.teacher_id.value = rec.teacher_id || '';
       form.sort_order.value = rec.sort_order ?? 0;
       document.getElementById('recSubmit').textContent = window.t('admin.recEdit');
       document.getElementById('recCancel').hidden = false;
@@ -1097,6 +1107,41 @@
         loadRecordingsTab();
       } catch (ex) { window.toast(ex.message, true); }
     }));
+    if (window.applyExamLang) window.applyExamLang();
+  }
+
+  // ---------- ratings tab (all class ratings) ----------
+  // Summary (total ratings, overall average, best-rated teacher/class),
+  // a per-teacher table, and recent comments with the teacher + class.
+  // The office sees EVERYTHING — ratings are not restricted here.
+  async function loadRatingsTab() {
+    const host = document.getElementById('tab-ratings');
+    let d;
+    try {
+      d = await window.api('/api/admin/ratings');
+    } catch (ex) {
+      host.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
+      return;
+    }
+    if (!d.total) {
+      host.innerHTML = `<h2>${window.t('admin.rateTitle')}</h2><p class="empty">${window.t('admin.rateNone')}</p>`;
+      return;
+    }
+    const bestLine = d.best
+      ? `<p class="muted">${window.t('admin.rateBest')}: <b>${esc(d.best.teacher_name)}</b> — ${esc(d.best.book)} · ${window.starsHtml(d.best.average)} <b>${bn(d.best.average)} / ${bn(5)}</b> (${bn(d.best.count)} ${window.t('teacher.rateRatings')})</p>`
+      : '';
+    host.innerHTML = `<h2>${window.t('admin.rateTitle')}</h2>
+      <div class="card"><p style="font-size:1.25rem">${window.t('admin.rateTotal')}: <b>${bn(d.total)}</b> · ${window.t('admin.rateAvg')}: <b>${bn(d.average)} / ${bn(5)}</b> ${window.starsHtml(d.average)}</p>${bestLine}</div>
+      <h3>${window.t('admin.ratePerTeacher')}</h3>
+      <table class="tbl card"><thead><tr><th>${window.t('admin.rateTeacherCol')}</th><th>${window.t('admin.rateClassesCol')}</th><th>${window.t('admin.rateAvgCol')}</th><th>${window.t('admin.rateCountCol')}</th></tr></thead><tbody>
+        ${d.per_teacher.map((t) => `<tr><td><b>${t.teacher_name ? esc(t.teacher_name) : '<span class="muted">—</span>'}</b>${t.teacher_id ? `<br><span class="muted">${esc(t.teacher_id)}</span>` : ''}</td>
+        <td>${bn(t.classes)}</td><td>${window.starsHtml(t.average)} <b>${bn(t.average)} / ${bn(5)}</b></td><td>${bn(t.count)}</td></tr>`).join('')}
+      </tbody></table>
+      <h3>${window.t('admin.rateRecent')}</h3>
+      ${d.comments.length ? d.comments.map((c) => `<div class="card">
+        <div class="row between"><div><b>${esc(c.student_name)}</b> ${window.starsHtml(c.stars)}</div><span class="muted">${esc(window.fmtDay(c.created_at))}</span></div>
+        <p>${esc(c.comment)}</p><p class="muted">${c.teacher_name ? esc(c.teacher_name) + ' · ' : ''}${esc(c.book)} · ${esc(window.fmtDay(c.class_date + 'T00:00:00Z'))}</p>
+      </div>`).join('') : `<p class="muted">${window.t('teacher.rateNoComments')}</p>`}`;
     if (window.applyExamLang) window.applyExamLang();
   }
 
@@ -1182,6 +1227,7 @@
     if (currentTab === 'users' && !adminFormHasInput(document.getElementById('userForm'))) { loadUsers(); return; }
     if (currentTab === 'books' && !adminFormHasInput(document.getElementById('bookForm'))) { loadBooksTab(); return; }
     if (currentTab === 'recordings' && !adminFormHasInput(document.getElementById('recForm'))) { loadRecordingsTab(); return; }
+    if (currentTab === 'ratings') { loadRatingsTab(); return; }
     if (currentTab === 'live' && ![...document.querySelectorAll('#tab-live .liveForm')].some((f) => adminFormHasInput(f))) { loadLiveTab(); return; }
   });
 
@@ -1196,7 +1242,7 @@
       e.preventDefault();
       const f = new FormData(e.target);
       const payload = {
-        title: f.get('title'), type: f.get('type'), subject: f.get('subject'),
+        title: f.get('title'), type: f.get('type'), subject: f.get('subject'), year: f.get('year'),
         start_at: toISO(f.get('start_at')), end_at: toISO(f.get('end_at')),
         duration_min: Number(f.get('duration_min')),
         marks_mcq: Number(f.get('marks_mcq')), marks_typed: Number(f.get('marks_typed')), marks_khata: Number(f.get('marks_khata')),

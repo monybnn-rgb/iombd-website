@@ -28,23 +28,24 @@ export async function onRequestGet(context) {
     // Students see only their own year (the ?year filter is ignored).
     year = yearTextToInt(user.year);
     if (year) {
-      where.push('year = ?');
+      where.push('r.year = ?');
       binds.push(year);
     }
   } else if (qYear) {
     const n = Number(qYear);
     if (!Number.isInteger(n) || n < 1 || n > 5) return error('বর্ষ ঠিক নয় — ১–৫-এর মধ্যে দিন।', 400);
     year = n;
-    where.push('year = ?');
+    where.push('r.year = ?');
     binds.push(n);
   }
   if (qBook) {
-    where.push('book = ?');
+    where.push('r.book = ?');
     binds.push(qBook);
   }
 
   const rows = await env.EXAM_DB.prepare(
-    `SELECT id, book, year, class_date, youtube_link FROM recordings ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY book, class_date DESC, sort_order`
+    `SELECT r.id, r.book, r.year, r.class_date, r.youtube_link, r.teacher_id, u.name AS teacher_name
+     FROM recordings r LEFT JOIN users u ON u.id = r.teacher_id ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY r.book, r.class_date DESC, r.sort_order`
   ).bind(...binds).all();
   const recordings = (rows.results || []).map((r) => ({
     id: r.id,
@@ -53,6 +54,8 @@ export async function onRequestGet(context) {
     year_name: yearIntToText(r.year),
     class_date: r.class_date,
     youtube_link: r.youtube_link,
+    teacher_id: r.teacher_id || null,
+    teacher_name: r.teacher_name || null,
   }));
   const books = [...new Set(recordings.map((r) => r.book))];
   return json({ year, books, recordings });

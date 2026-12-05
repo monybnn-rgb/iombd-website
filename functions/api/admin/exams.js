@@ -44,12 +44,13 @@ export async function onRequestPost(context) {
     const n = Number(v);
     return Number.isFinite(n) && n >= 0 ? n : fallback;
   };
+  const YEARS = ['১ম বর্ষ', '২য় বর্ষ', '৩য় বর্ষ', '৪র্থ বর্ষ', '৫ম বর্ষ'];
   const exam = {
     id: uid(),
     title: String(d.title).slice(0, 200),
     type: d.type,
     subject: String(d.subject).slice(0, 100),
-    year: '১ম বর্ষ',
+    year: YEARS.includes(d.year) ? d.year : '১ম বর্ষ',
     start_at: new Date(start).toISOString(),
     end_at: new Date(end).toISOString(),
     duration_min: num(d.duration_min, def.duration_min),

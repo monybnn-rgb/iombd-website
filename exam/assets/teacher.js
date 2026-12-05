@@ -293,12 +293,61 @@
     window.api('/api/live-class').then((d) => { liveData = d; renderLiveClass(d); }).catch(() => { /* keep cache */ });
   }
 
+  // ---------- class ratings (MY classes only) ----------
+  // GET /api/teacher/ratings returns only the classes I taught
+  // (recordings.teacher_id = my id) — another teacher's ratings never
+  // appear here. Cached (ratingsData) so a language toggle re-renders
+  // instantly from the cache, like the live class.
+  let ratingsData = null;
+  let ratingsLoaded = false;
+
+  function renderRatings(d) {
+    const host = document.getElementById('ratingsWrap');
+    if (!host) return;
+    if (!d.count) {
+      host.innerHTML = '<p class="empty">' + window.t('teacher.rateNone') + '</p>';
+      return;
+    }
+    const avgLine = `<div class="card"><p style="font-size:1.25rem">${window.t('teacher.rateAvg')}: <b>${bn(d.average)} / ${bn(5)}</b> ${window.starsHtml(d.average)}</p>
+      <p class="muted">${window.t('teacher.rateCount')}: ${bn(d.count)} · ${window.t('teacher.rateClasses')}: ${bn(d.classes_count)}</p></div>`;
+    const perClass = d.classes.length ? `<h3>${window.t('teacher.ratePerClass')}</h3>` + d.classes.map((c) => `<div class="card">
+      <div class="row between"><div><b>${esc(c.book)}</b><br><span class="muted">${esc(window.fmtDay(c.class_date + 'T00:00:00Z'))}</span></div>
+      <div style="text-align:right">${window.starsHtml(c.average)} <b>${bn(c.average)} / ${bn(5)}</b><br><span class="muted">${bn(c.count)} ${window.t('teacher.rateRatings')}</span></div></div>
+    </div>`).join('') : '';
+    const comments = d.comments.length ? `<h3>${window.t('teacher.rateComments')}</h3>` + d.comments.map((c) => `<div class="card">
+      <div class="row between"><div><b>${esc(c.student_name)}</b> ${window.starsHtml(c.stars)}</div><span class="muted">${esc(window.fmtDay(c.created_at))}</span></div>
+      <p>${esc(c.comment)}</p><p class="muted">${esc(c.book)} · ${esc(window.fmtDay(c.class_date + 'T00:00:00Z'))}</p>
+    </div>`).join('') : `<p class="muted">${window.t('teacher.rateNoComments')}</p>`;
+    host.innerHTML = avgLine + perClass + comments;
+  }
+
+  async function loadRatings() {
+    const host = document.getElementById('ratingsWrap');
+    if (!host) return;
+    if (ratingsData) { renderRatings(ratingsData); return; }
+    try {
+      const d = await window.api('/api/teacher/ratings');
+      ratingsData = d;
+      renderRatings(d);
+      ratingsLoaded = true;
+    } catch (ex) {
+      host.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
+    }
+  }
+
+  function refreshRatings() {
+    if (!ratingsData) { loadRatings(); return; }
+    renderRatings(ratingsData);
+    window.api('/api/teacher/ratings').then((d) => { ratingsData = d; renderRatings(d); }).catch(() => { /* keep cache */ });
+  }
+
   if (window.onExamLangChange) window.onExamLangChange(() => {
     load();
     if (liveLoaded) refreshLiveClass();
     if (lastRoutineExams) renderRoutine(lastRoutineExams, lastRoutineTeacher);
     loadMyQuestions();
+    if (ratingsLoaded) refreshRatings();
   });
 
-  window.guard(['teacher']).then((user) => { me = user; load(); loadSyllabus(user); initQuestionForm(user); loadMyQuestions(); loadLiveClass(); }).catch(() => { /* redirect handled in guard */ });
+  window.guard(['teacher']).then((user) => { me = user; load(); loadSyllabus(user); initQuestionForm(user); loadMyQuestions(); loadLiveClass(); loadRatings(); }).catch(() => { /* redirect handled in guard */ });
 })();

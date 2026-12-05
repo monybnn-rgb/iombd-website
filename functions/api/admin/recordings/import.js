@@ -37,6 +37,21 @@ export async function onRequestPost(context) {
   if (file.size > 5 * 1024 * 1024) return error('ফাইল ৫ MB-এর বেশি হতে পারবে না।', 400);
   const { recordings, errors } = await parseRecordingXlsx(await file.arrayBuffer());
   let added = 0, updated = 0;
+  // Valid teacher ids in this file (one SELECT): a teacher column value
+  // that is not an existing teacher's Edufy ID is ignored (the recording
+  // is still imported, with no teacher) instead of failing the row.
+  const teacherIds = new Set();
+  {
+    const wanted = [...new Set(recordings.map((r) => r.teacher_id).filter(Boolean))];
+    if (wanted.length) {
+      const ph = wanted.map(() => '?').join(',');
+      const trows = await env.EXAM_DB.prepare(
+        `SELECT id FROM users WHERE role = 'teacher' AND id IN (${ph})`
+      ).bind(...wanted).all();
+      for (const t of trows.results || []) teacherIds.add(t.id);
+    }
+  }
+  const teacherOf = (r) => (r.teacher_id && teacherIds.has(r.teacher_id) ? r.teacher_id : null);
   // One SELECT for the existing rows in the file's years, so the upsert
   // decision is made in memory instead of one SELECT per row.
   const years = [...new Set(recordings.map((r) => r.year))].sort((x, y) => x - y);
@@ -60,16 +75,26 @@ export async function onRequestPost(context) {
     orderByKey[key] = (orderByKey[key] || 0) + 1;
     const sortOrder = orderByKey[key];
     const id = existing.get(`${r.year}|${r.book}|${r.class_date}`);
+    const tid = teacherOf(r);
     if (id) {
-      stmts.push(env.EXAM_DB.prepare(
-        'UPDATE recordings SET youtube_link = ?, sort_order = ? WHERE id = ?'
-      ).bind(r.youtube_link, sortOrder, id));
+      // Re-importing a file WITHOUT a teacher column must not wipe a
+      // teacher set earlier — only overwrite teacher_id when the file
+      // actually gives one.
+      if (tid) {
+        stmts.push(env.EXAM_DB.prepare(
+          'UPDATE recordings SET youtube_link = ?, sort_order = ?, teacher_id = ? WHERE id = ?'
+        ).bind(r.youtube_link, sortOrder, tid, id));
+      } else {
+        stmts.push(env.EXAM_DB.prepare(
+          'UPDATE recordings SET youtube_link = ?, sort_order = ? WHERE id = ?'
+        ).bind(r.youtube_link, sortOrder, id));
+      }
       kinds.push('updated');
     } else {
       stmts.push(env.EXAM_DB.prepare(
-        `INSERT INTO recordings (id, book, year, class_date, youtube_link, sort_order, created_by, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-      ).bind(uid(), r.book, r.year, r.class_date, r.youtube_link, sortOrder, a.user.id, nowIso()));
+        `INSERT INTO recordings (id, book, year, class_date, youtube_link, teacher_id, sort_order, created_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(uid(), r.book, r.year, r.class_date, r.youtube_link, tid, sortOrder, a.user.id, nowIso()));
       kinds.push('added');
     }
   }

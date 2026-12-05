@@ -113,19 +113,53 @@
 
   // ---------- class recordings (YouTube links only) ----------
   // Used by the student panel. recordings = [{id, book, year, year_name,
-  // class_date, youtube_link}] for ONE book, sorted class_date DESC
-  // (newest first — the API already sorts this way). Each row is the class
-  // date + a "রেকর্ড দেখুন" button that opens the YouTube link in a new
-  // tab. No thumbnail, no image. (Teachers never see recordings —
-  // GET /api/recordings rejects them with 403.)
-  window.recordingsHtml = function (recordings) {
+  // class_date, youtube_link, teacher_id, teacher_name}] for ONE book,
+  // sorted class_date DESC (newest first — the API already sorts this
+  // way). Each row is the class date + teacher name + a "রেকর্ড দেখুন"
+  // button that opens the YouTube link in a new tab. No thumbnail, no
+  // image. (Teachers never see recordings — GET /api/recordings rejects
+  // them with 403.)
+  // Class rating: ratingsMap (optional) = { recording_id: { stars,
+  // comment } } — the student's own ratings. Each row shows either a
+  // "⭐ রেটিং দিন" button (opens the rating form in [data-ratebox]) or
+  // the rating they already gave (a rating can never be re-submitted).
+  window.recordingsHtml = function (recordings, ratingsMap) {
     if (!recordings || !recordings.length) return `<p class="empty">${T('common.recEmpty', 'এই কিতাবের কোনো রেকর্ড এখনো দেওয়া হয়নি — অফিস রেকর্ড দিলে এখানে আসবে।')}</p>`;
-    return recordings.map((r) => `<div class="card">
+    const rated = ratingsMap || {};
+    return recordings.map((r) => {
+      const my = rated[r.id];
+      const teacher = r.teacher_name ? `<p class="muted">👨‍🏫 ${esc(r.teacher_name)}</p>` : '';
+      const rateArea = my
+        ? window.ratedBadgeHtml(my)
+        : `<button class="btn btn-gold btn-sm" type="button" data-rate-rec="${esc(r.id)}">${T('student.rateBtn', '⭐ রেটিং দিন')}</button>`;
+      return `<div class="card">
       <div class="row between">
-        <div><h3>${esc(window.fmtDay(r.class_date + 'T00:00:00Z'))}</h3></div>
+        <div><h3>${esc(window.fmtDay(r.class_date + 'T00:00:00Z'))}</h3>${teacher}</div>
         <a class="btn btn-em btn-sm" href="${esc(r.youtube_link)}" target="_blank" rel="noopener">${T('student.recWatch', '▶️ রেকর্ড দেখুন')}</a>
       </div>
-    </div>`).join('');
+      <div class="row" data-rate-area="${esc(r.id)}">${rateArea}</div>
+      <div data-ratebox="${esc(r.id)}"></div>
+    </div>`;
+    }).join('');
+  };
+
+  // ---------- class ratings (stars) ----------
+  // Render 1–5 stars: filled ★ up to the (rounded) value, the rest dimmed.
+  // Used by the student recordings list, the teacher ratings tab and the
+  // admin ratings tab. stars may be fractional (an average) — it is
+  // rounded for display; the number itself is shown beside it.
+  window.starsHtml = function (stars) {
+    const full = Math.max(0, Math.min(5, Math.round(Number(stars) || 0)));
+    let h = '';
+    for (let i = 1; i <= 5; i++) h += i <= full ? '★' : '<span class="star-off">★</span>';
+    return `<span class="stars">${h}</span>`;
+  };
+
+  // Badge shown on a recording row when the student already rated it
+  // (my = { stars, comment }).
+  window.ratedBadgeHtml = function (my) {
+    const c = my.comment ? ` — ${esc(my.comment)}` : '';
+    return `<span class="muted">${window.starsHtml(my.stars)} ${bn(my.stars)} / ${bn(5)}${c}</span>`;
   };
 
   let toastTimer = null;
