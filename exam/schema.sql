@@ -9,6 +9,12 @@ PRAGMA foreign_keys = ON;
 -- id is the login ID (Edufy student ID for students, e.g. S001; teacher code, e.g. T001).
 -- subject: for teachers, the subject they teach (must match an exam subject exactly).
 -- year: for students, e.g. '১ম বর্ষ'. Pilot is 1st year only.
+-- password_hash = '' (empty) means NO password set yet — an imported student
+-- (Excel import) or an account whose password the office cleared. The student
+-- sets their own password on first login (POST /api/auth/setup-password);
+-- login refuses such accounts with 409 (code password_not_set). No schema
+-- change was needed for this: '' fits the existing NOT NULL column, so the
+-- live database needs no migration. A set password is SHA-256(salt + password).
 CREATE TABLE IF NOT EXISTS users (
   id            TEXT PRIMARY KEY,
   name          TEXT NOT NULL,
@@ -117,3 +123,44 @@ CREATE TABLE IF NOT EXISTS answers (
   UNIQUE (attempt_id, question_id)
 );
 CREATE INDEX IF NOT EXISTS idx_answers_attempt ON answers(attempt_id);
+
+-- Books (PDF downloads, Google Drive links only — no file is stored here).
+-- The app stores only the Drive link, normalised to the direct-download form
+-- (https://drive.google.com/uc?export=download&id=<ID>) so clicking
+-- "ডাউনলোড" starts the download at once. No cover image, no description —
+-- book name + download link only. year is 1–5 (users.year is the Bengali
+-- text '১ম বর্ষ' … '৫ম বর্ষ' — see yearTextToInt in functions/api/_lib/util.js).
+-- Books are NOT exam data: the 1-year data purge (purgeOldExamData) never
+-- touches them — a book stays until the office deletes it.
+CREATE TABLE IF NOT EXISTS books (
+  id         TEXT PRIMARY KEY,
+  title      TEXT NOT NULL,
+  year       INTEGER NOT NULL CHECK (year BETWEEN 1 AND 5),
+  drive_link TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_books_year ON books(year, sort_order, title);
+
+-- Class recordings (YouTube links only — no video file is stored here).
+-- The app stores only the YouTube link (watch URL, as-is); clicking
+-- "রেকর্ড দেখুন" opens it in a new tab. No thumbnail, no image.
+-- Recordings are for STUDENTS (own year only) and ADMIN only — teachers
+-- must never see them (GET /api/recordings returns 403 for teachers;
+-- Nazrin, 2026-12-05 — same rule as books). class_date is ISO
+-- YYYY-MM-DD (the date of the class, from the routine). A recording is
+-- identified by (book, year, class_date) for import upserts.
+-- Recordings are NOT exam data: the 1-year data purge never touches
+-- them — a recording stays until the office deletes it.
+CREATE TABLE IF NOT EXISTS recordings (
+  id           TEXT PRIMARY KEY,
+  book         TEXT NOT NULL,
+  year         INTEGER NOT NULL CHECK (year BETWEEN 1 AND 5),
+  class_date   TEXT NOT NULL,
+  youtube_link TEXT NOT NULL,
+  sort_order   INTEGER NOT NULL DEFAULT 0,
+  created_by   TEXT,
+  created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_recordings_year ON recordings(year, book, class_date);

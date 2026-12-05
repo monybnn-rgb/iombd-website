@@ -99,25 +99,25 @@
     attemptNo = attemptNo || 1;
     lastPhoto[qid] = file;
     if (retryEl) retryEl.hidden = true;
-    statusEl.textContent = 'ছবি ছোট করা হচ্ছে…';
+    statusEl.textContent = t('take.compressing');
     let up = file;
     try { up = await compressImage(file); } catch { up = file; }
-    statusEl.textContent = 'আপলোড হচ্ছে… ০%';
+    statusEl.textContent = t('take.uploading') + bn(0) + '%';
     const fd = new FormData();
     fd.append('questionId', qid);
     fd.append('file', up);
     try {
       const d = await uploadFormData(`/api/student/attempts/${attemptId}/upload`, fd, (frac) => {
-        statusEl.textContent = 'আপলোড হচ্ছে… ' + bn(Math.round(frac * 100)) + '%';
+        statusEl.textContent = t('take.uploading') + bn(Math.round(frac * 100)) + '%';
       });
       imgEl.src = d.url;
       if (blockEl) blockEl.hidden = false;
-      statusEl.textContent = 'ছবি জমা হয়েছে ✓';
-      window.toast('ছবি জমা হয়েছে।');
+      statusEl.textContent = t('take.photoDone');
+      window.toast(t('take.photoDone'));
     } catch (ex) {
       // নেটওয়ার্ক সমস্যায় একবার আপনা-আপনি আবার চেষ্টা; তারপর হাতে চেষ্টা করার বোতাম।
       if (attemptNo === 1 && ex.message.indexOf('নেটওয়ার্ক') === 0) {
-        statusEl.textContent = 'নেটওয়ার্ক সমস্যা — আবার চেষ্টা করা হচ্ছে…';
+        statusEl.textContent = t('take.networkRetry');
         setTimeout(() => uploadPhoto(qid, file, statusEl, imgEl, retryEl, blockEl, 2), 1500);
         return;
       }
@@ -136,38 +136,38 @@
       </label>`;
     }).join('');
     return `<div class="qcard" data-qid="${q.id}">
-      <div class="qhead"><span class="qno">প্রশ্ন ${bn(n)}</span><span class="qmarks">${bn(q.marks)} নম্বর</span></div>
+      <div class="qhead"><span class="qno">প্রশ্ন ${bn(n)}</span><span class="qmarks">${bn(q.marks)} ${t('student.marksWord')}</span></div>
       <p class="qtext">${esc(q.question)}</p>${opts}</div>`;
   }
   function typedCard(q, n, saved) {
     const val = saved && saved.answer_text ? saved.answer_text : '';
     return `<div class="qcard" data-qid="${q.id}">
-      <div class="qhead"><span class="qno">প্রশ্ন ${bn(n)}</span><span class="qmarks">${bn(q.marks)} নম্বর</span></div>
+      <div class="qhead"><span class="qno">প্রশ্ন ${bn(n)}</span><span class="qmarks">${bn(q.marks)} ${t('student.marksWord')}</span></div>
       <p class="qtext">${esc(q.question)}</p>
       <div class="field"><textarea data-qid="${q.id}" placeholder="এখানে টাইপ করে উত্তর লিখুন…">${esc(val)}</textarea>
-      <div class="hint">উত্তর লিখলেই আপনা-আপনি জমা হবে।</div></div></div>`;
+      <div class="hint">${t('take.typeHint')}</div></div></div>`;
   }
   function khataCard(q, n, saved) {
     const hasPhoto = saved && saved.photo_key;
     const url = hasPhoto ? `/api/photos/${saved.photo_key}` : '';
     return `<div class="qcard" data-qid="${q.id}">
-      <div class="qhead"><span class="qno">প্রশ্ন ${bn(n)}</span><span class="qmarks">${bn(q.marks)} নম্বর</span></div>
+      <div class="qhead"><span class="qno">প্রশ্ন ${bn(n)}</span><span class="qmarks">${bn(q.marks)} ${t('student.marksWord')}</span></div>
       <p class="qtext">${esc(q.question)}</p>
-      <p class="muted">খাতায় উত্তর লিখে পরিষ্কার ছবি তুলে জমা দিন। একটাই ছবি দেওয়া যাবে — নতুন ছবি দিলে আগেরটা বদলে যাবে।</p>
+      <p class="muted">${t('take.khataNote')}</p>
       <div class="row">
-        <label class="btn btn-gold" style="cursor:pointer">📷 ক্যামেরা দিয়ে তুলুন
+        <label class="btn btn-gold" style="cursor:pointer">${t('take.camBtn')}
           <input type="file" accept="image/*" capture="environment" data-qid="${q.id}" data-src="camera" hidden>
         </label>
-        <label class="btn btn-ghost" style="cursor:pointer">🖼️ গ্যালারি থেকে নিন
+        <label class="btn btn-ghost" style="cursor:pointer">${t('take.galleryBtn')}
           <input type="file" accept="image/*" data-qid="${q.id}" data-src="gallery" hidden>
         </label>
       </div>
-      <span class="muted photo-status" data-qid="${q.id}" translate="no">${hasPhoto ? 'ছবি জমা হয়েছে ✓' : ''}</span>
-      <button type="button" class="btn btn-ghost btn-sm photo-retry" data-qid="${q.id}" hidden>আবার চেষ্টা করুন</button>
+      <span class="muted photo-status" data-qid="${q.id}" translate="no">${hasPhoto ? t('take.photoDone') : ''}</span>
+      <button type="button" class="btn btn-ghost btn-sm photo-retry" data-qid="${q.id}" hidden>${t('take.photoRetry')}</button>
       <div class="photo-block" data-qid="${q.id}" ${hasPhoto ? '' : 'hidden'}>
         <p class="photo-cap">প্রশ্ন ${bn(n)}-এর খাতার ছবি</p>
         <img class="photo-prev photo-prev-lg" data-qid="${q.id}" src="${url}" alt="প্রশ্ন ${bn(n)}-এর খাতার ছবি">
-        <div><button type="button" class="btn btn-ghost btn-sm photo-retake" data-qid="${q.id}">আবার তুলুন</button></div>
+        <div><button type="button" class="btn btn-ghost btn-sm photo-retake" data-qid="${q.id}">${t('take.photoRetake')}</button></div>
       </div>
     </div>`;
   }
@@ -179,7 +179,7 @@
 
   async function submit(auto) {
     if (submitted) return;
-    if (!auto && !confirm('পরীক্ষা জমা দেবেন তো? জমা দেওয়ার পর আর বদলানো যাবে না।')) return;
+    if (!auto && !confirm(t('take.submitConfirm'))) return;
     submitted = true;
     clearInterval(timerInt);
     try {
@@ -192,6 +192,7 @@
   }
 
   function startTimer() {
+    clearInterval(timerInt);
     const el = document.getElementById('timerText');
     const bar = document.getElementById('timerBar');
     const tick = () => {
@@ -200,7 +201,7 @@
       if (bar) bar.classList.toggle('low', left < 5 * 60 * 1000);
       if (left <= 0) {
         clearInterval(timerInt);
-        window.toast('সময় শেষ — পরীক্ষা আপনা-আপনি জমা হচ্ছে…');
+        window.toast(t('take.timeUpToast'));
         submit(true);
       }
     };
@@ -213,15 +214,18 @@
     const params = new URLSearchParams(location.search);
     let data;
     try {
-      if (params.get('attempt')) {
+      if (attemptId) {
+        // Language-toggle re-render: reuse the existing attempt, never re-start.
+        data = await window.api(`/api/student/attempts/${attemptId}`);
+      } else if (params.get('attempt')) {
         data = await window.api(`/api/student/attempts/${params.get('attempt')}`);
       } else if (params.get('exam')) {
         data = await window.api(`/api/student/exams/${params.get('exam')}/start`, { method: 'POST' });
       } else {
-        throw new Error('পরীক্ষা ঠিক করা হয়নি।');
+        throw new Error(t('take.notSet'));
       }
     } catch (ex) {
-      wrap.innerHTML = `<p class="empty">${esc(ex.message)}</p><p style="text-align:center"><a class="btn btn-em" href="/exam/student.html">আমার পরীক্ষায় ফিরুন</a></p>`;
+      wrap.innerHTML = `<p class="empty">${esc(ex.message)}</p><p style="text-align:center"><a class="btn btn-em" href="/exam/student.html">${t('take.backBtn')}</a></p>`;
       return;
     }
     attemptId = data.attempt.id;
@@ -237,13 +241,13 @@
       <h1>${esc(data.exam.title)}</h1>
       <p class="lede">${esc(data.exam.type)} · ${esc(data.exam.subject)} · মোট ${bn(qs.length)}টি প্রশ্ন</p>
       ${data.exam.syllabus ? syllabusHtml(data.exam.syllabus) : ''}
-      <div class="timerbar" id="timerBar" translate="no"><span>বাকি সময়</span><span class="t" id="timerText">--:--</span></div>
-      ${section('টিক-মার্ক — সঠিক উত্তরে টিক দিন', mcq)}
-      ${section('টাইপ করে উত্তর লিখুন', typed)}
-      ${section('খাতায় লিখে ছবি জমা দিন', khata)}
+      <div class="timerbar" id="timerBar" translate="no"><span>${t('take.timeLeft')}</span><span class="t" id="timerText">--:--</span></div>
+      ${section(t('take.mcqSection'), mcq)}
+      ${section(t('take.typedSection'), typed)}
+      ${section(t('take.khataSection'), khata)}
       <div class="card" style="text-align:center">
-        <p class="muted">সব উত্তর আপনা-আপনি জমা হচ্ছে। সময় শেষ হলে পরীক্ষা আপনা-আপনি জমা হয়ে যাবে।</p>
-        <button class="btn btn-em" id="submitBtn" style="width:100%;min-height:56px;font-size:1.1rem">পরীক্ষা জমা দিন</button>
+        <p class="muted">${t('take.submitNote')}</p>
+        <button class="btn btn-em" id="submitBtn" style="width:100%;min-height:56px;font-size:1.1rem">${t('take.submitBtn')}</button>
       </div>`;
     startTimer();
 
@@ -293,6 +297,24 @@
       if (!submitted) { e.preventDefault(); e.returnValue = ''; }
     });
   }
+
+  // Flush any pending debounced typed-answer saves before re-rendering,
+  // so toggling the language never loses a just-typed answer. MCQ saves
+  // are immediate, so only typed answers can be pending here.
+  function flushPendingSaves() {
+    Object.keys(saveTimers).forEach((qid) => {
+      clearTimeout(saveTimers[qid]);
+      const ta = document.querySelector(`textarea[data-qid="${qid}"]`);
+      if (ta) saveAnswer(qid, ta.value);
+    });
+    saveTimers = {};
+  }
+
+  window.onExamLangChange(() => {
+    if (!attemptId) return; // first load still in flight — it renders in the new language anyway
+    flushPendingSaves();
+    load();
+  });
 
   window.guard(['student']).then(load).catch(() => { /* redirect handled in guard */ });
 })();

@@ -1,0 +1,380 @@
+// IOMBD Exam App — IN-APP Bengali/English toggle (logged-in pages).
+//
+// Why this exists (2026-12-05, live failure): the Google Translate
+// switcher (exam/assets/translate.js) does NOT work on logged-in exam
+// pages. Clicking "Switch to English" either does nothing or navigates to
+// the Google Translate proxy (translate.goog), which cannot carry the
+// iombd.com login session — the app bounces back to the Bengali
+// login/student panel. The proxy can never work for authenticated pages.
+// So the exam app now translates ITSELF: a built-in UI-string dictionary
+// in this file. Switching is instant, on the same page, with no navigation
+// and no session loss. Bengali is the default; English is the alternate.
+// The timer always stays in Bengali digits (bn()), and dates stay in
+// Bengali (fmtDT/fmtDay use bn-BD) — only the UI chrome translates.
+// The public website pages keep using Google Translate (it works there);
+// this file is only for the exam app. translate.js is no longer loaded
+// by any exam page.
+//
+// How it works:
+// - Static text in the .html files carries data-i18n="key" (and
+//   data-i18n-ph="key" for input placeholders). applyExamLang() swaps
+//   those in place — no re-render, no input loss.
+// - Dynamic text built by the page scripts uses t('key'). When the
+//   language changes, each page re-renders its lists via a listener
+//   registered with onExamLangChange(fn) (forms are NOT re-rendered, so
+//   typed input is never lost; their labels use data-i18n instead).
+// - The choice is stored in localStorage ('exam-lang') and applied on
+//   every exam page load. Works fully offline — no Google script needed.
+(function () {
+  'use strict';
+
+  var DICT = {
+    // ---------- header / footer (exam.js) ----------
+    'common.brand': { bn: 'পরীক্ষা — IOMBD', en: 'Exams — IOMBD' },
+    'common.brandSub': { bn: 'ইসলামিক অনলাইন মাদ্রাসা বাংলাদেশ', en: 'Islamic Online Madrasa Bangladesh' },
+    'common.navStudent': { bn: 'আমার পরীক্ষা', en: 'My Exams' },
+    'common.navTeacher': { bn: 'খাতা দেখুন', en: 'Mark Scripts' },
+    'common.navAdmin': { bn: 'অ্যাডমিন', en: 'Admin' },
+    'common.navLogin': { bn: 'লগইন', en: 'Login' },
+    'common.navLogout': { bn: 'লগআউট', en: 'Logout' },
+    'common.footNote': { bn: 'পরীক্ষা সংক্রান্ত সমস্যা হলে অফিসে জানান।', en: 'For exam problems, contact the office.' },
+    'common.sylTitle': { bn: '📖 সিলেবাস', en: '📖 Syllabus' },
+    'common.sylChapters': { bn: 'অধ্যায়:', en: 'Chapters:' },
+    'common.sylChapterNames': { bn: 'অধ্যায়ের নাম:', en: 'Chapter names:' },
+    'common.sylPages': { bn: 'পৃষ্ঠা:', en: 'Pages:' },
+    'common.sylAdvice': { bn: 'শিক্ষকের মতামত:', en: "Teacher's advice:" },
+    'common.booksEmpty': { bn: 'এখনো কোনো বই দেওয়া হয়নি — অফিস বই দিলে এখানে আসবে।', en: 'No books yet — books will appear here once the office adds them.' },
+    'common.recEmpty': { bn: 'এই কিতাবের কোনো রেকর্ড এখনো দেওয়া হয়নি — অফিস রেকর্ড দিলে এখানে আসবে।', en: 'No recordings for this book yet — recordings will appear here once the office adds them.' },
+    'common.loading': { bn: 'লোড হচ্ছে…', en: 'Loading…' },
+
+    // ---------- login page (index.html) ----------
+    'login.title': { bn: 'পরীক্ষায় লগইন করুন', en: 'Log in to Exams' },
+    'login.lede': { bn: 'শিক্ষার্থীরা Edufy-র ছাত্র আইডি দিয়ে লগইন করবেন। প্রথমবার লগইনে নিজের পাসওয়ার্ড তৈরি করতে হবে — তারপর থেকে সেই পাসওয়ার্ডেই লগইন। শিক্ষক ও অফিসের আলাদা লগইন আছে।', en: 'Students log in with their Edufy student ID. On first login, create your own password — then log in with that password. Teachers and the office have separate logins.' },
+    'login.idLabel': { bn: 'আইডি', en: 'ID' },
+    'login.idPh': { bn: 'যেমন: S001', en: 'e.g. S001' },
+    'login.next': { bn: 'পরের ধাপ', en: 'Next step' },
+    'login.change': { bn: 'বদলান', en: 'Change' },
+    'login.pwLabel': { bn: 'পাসওয়ার্ড', en: 'Password' },
+    'login.pwPh': { bn: 'পাসওয়ার্ড লিখুন', en: 'Enter password' },
+    'login.loginBtn': { bn: 'লগইন করুন', en: 'Log in' },
+    'login.setupTitle': { bn: 'নতুন পাসওয়ার্ড তৈরি করুন', en: 'Create a new password' },
+    'login.setupNote': { bn: 'এই পাসওয়ার্ড শুধু আপনার — কাউকে দেবেন না। পরে নিজেই বদলাতে পারবেন।', en: 'This password is only yours — do not share it. You can change it yourself later.' },
+    'login.newPwLabel': { bn: 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)', en: 'New password (at least 6 characters)' },
+    'login.newPwPh': { bn: 'নতুন পাসওয়ার্ড লিখুন', en: 'Enter new password' },
+    'login.newPw2Label': { bn: 'নতুন পাসওয়ার্ড আবার লিখুন', en: 'Re-enter new password' },
+    'login.newPw2Ph': { bn: 'আবার লিখুন', en: 'Re-enter' },
+    'login.setupBtn': { bn: 'পাসওয়ার্ড তৈরি করে লগইন করুন', en: 'Create password and log in' },
+    'login.demoTitle': { bn: 'ডেমো লগইন (শুধু পরীক্ষার জন্য)', en: 'Demo logins (for testing only)' },
+    'login.demoNote': { bn: 'আসল ছাত্র-শিক্ষকের তালিকা অফিস দিলে এই ডেমো অ্যাকাউন্টগুলো মুছে দেওয়া হবে।', en: 'These demo accounts will be removed once the office gives the real student–teacher list.' },
+    'login.demoAdmin': { bn: 'অ্যাডমিন (অফিস)', en: 'Admin (office)' },
+    'login.demoTeacher': { bn: 'শিক্ষক', en: 'Teacher' },
+    'login.demoStudent': { bn: 'শিক্ষার্থী', en: 'Student' },
+    'login.forgot': { bn: 'পাসওয়ার্ড ভুলে গেলে অফিসে জানান (০১৬৪৭-৩৯৯৩০৩)।', en: 'Forgot your password? Tell the office (01647-399303).' },
+    'login.errNotFound': { bn: 'এই ID পাওয়া যায়নি — অফিসে যোগাযোগ করুন।', en: 'This ID was not found — contact the office.' },
+    'login.errPwShort': { bn: 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।', en: 'Password must be at least 6 characters.' },
+    'login.errPwMismatch': { bn: 'দুটো পাসওয়ার্ড মেলেনি।', en: 'The two passwords do not match.' },
+    'login.errGeneric': { bn: 'হয়নি — আবার চেষ্টা করুন।', en: 'Failed — please try again.' },
+    'login.errLogin': { bn: 'লগইন হয়নি।', en: 'Login failed.' },
+    'login.errSetup': { bn: 'পাসওয়ার্ড তৈরি হয়নি।', en: 'Password was not created.' },
+
+    // ---------- student page ----------
+    'student.title': { bn: 'আমার পরীক্ষা', en: 'My Exams' },
+    'student.lede': { bn: 'পরীক্ষার রুটিন আর প্রশ্ন — দুটো আলাদা বোতামে। “পরীক্ষার রুটিন”-এ কোন দিন কোন পরীক্ষা দেখুন; “পরীক্ষার প্রশ্ন”-এ পরীক্ষার সময় হলে প্রশ্ন পাবেন। প্রত্যেক পরীক্ষার “সিলেবাস” বোতাম চাপলে ওই বইয়ের সিলেবাস দেখা যাবে। “বই ডাউনলোড”-এ আপনার বর্ষের বইগুলো পাবেন, আর “ক্লাস রেকর্ড”-এ আপনার বর্ষের ক্লাসের রেকর্ড দেখতে পাবেন।', en: 'Exam routine and questions — two separate buttons. In “Exam Routine” see which exam is on which day; in “Exam Questions” you get the questions at exam time. Each exam’s “Syllabus” button shows that book’s syllabus. In “Book Downloads” you get your year’s books, and in “Class Recordings” you can watch your year’s class recordings.' },
+    'student.tabRoutine': { bn: '📅 পরীক্ষার রুটিন', en: '📅 Exam Routine' },
+    'student.tabQuestions': { bn: '❓ পরীক্ষার প্রশ্ন', en: '❓ Exam Questions' },
+    'student.tabBooks': { bn: '📚 বই ডাউনলোড', en: '📚 Book Downloads' },
+    'student.tabRecordings': { bn: '🎥 ক্লাস রেকর্ড', en: '🎥 Class Recordings' },
+    'student.resultsTitle': { bn: 'আমার ফলাফল', en: 'My Results' },
+    'student.todayTitle': { bn: 'আজকের পরীক্ষা', en: "Today's Exams" },
+    'student.todayBadge': { bn: 'আজ', en: 'Today' },
+    'student.upcomingTitle': { bn: 'আগামী পরীক্ষা', en: 'Upcoming Exams' },
+    'student.finishedTitle': { bn: 'শেষ হওয়া পরীক্ষা', en: 'Finished Exams' },
+    'student.noExamToday': { bn: 'আজ কোনো পরীক্ষা নেই।', en: 'No exam today.' },
+    'student.noExams': { bn: 'এখন কোনো পরীক্ষা নেই।', en: 'No exams yet.' },
+    'student.noResults': { bn: 'এখনো কোনো ফলাফল প্রকাশ হয়নি।', en: 'No results published yet.' },
+    'student.badgeOpen': { bn: 'চলছে', en: 'Ongoing' },
+    'student.badgeSoon': { bn: 'আসছে', en: 'Upcoming' },
+    'student.badgeClosed': { bn: 'শেষ', en: 'Finished' },
+    'student.badgeDone': { bn: 'জমা হয়েছে', en: 'Submitted' },
+    'student.takeBtn': { bn: 'পরীক্ষা দিন', en: 'Take Exam' },
+    'student.continueBtn': { bn: 'চালিয়ে যান', en: 'Continue' },
+    'student.resultBtn': { bn: 'ফলাফল দেখুন', en: 'View Result' },
+    'student.resultNotPub': { bn: 'ফলাফল এখনো প্রকাশ হয়নি', en: 'Result not published yet' },
+    'student.locked': { bn: '🔒 লক করা — পরীক্ষা শুরু হবে: ', en: '🔒 Locked — exam starts: ' },
+    'student.startsAt': { bn: 'পরীক্ষা শুরু হবে: ', en: 'Exam starts: ' },
+    'student.timeUp': { bn: 'সময় শেষ', en: 'Time up' },
+    'student.minutes': { bn: 'মিনিট', en: 'minutes' },
+    'student.totalMarks': { bn: 'মোট', en: 'Total' },
+    'student.marksWord': { bn: 'নম্বর', en: 'marks' },
+    'student.teacher': { bn: 'শিক্ষক: ', en: 'Teacher: ' },
+    'student.sylShow': { bn: '📖 সিলেবাস দেখুন', en: '📖 View Syllabus' },
+    'student.sylHide': { bn: '📖 সিলেবাস লুকান', en: '📖 Hide Syllabus' },
+    'student.sylNone': { bn: 'সিলেবাস এখনো দেওয়া হয়নি।', en: 'Syllabus not given yet.' },
+    'student.booksTitle': { bn: 'আমার বর্ষের বই', en: "My year's books" },
+    'student.booksTitleAll': { bn: 'বই ডাউনলোড', en: 'Book Downloads' },
+    'student.booksNoYear': { bn: 'আপনার বর্ষ এখনো ঠিক করা হয়নি — অফিসকে জানান। আপাতত সব বর্ষের বই দেখানো হচ্ছে।', en: 'Your year is not set yet — tell the office. Showing all years’ books for now.' },
+    'student.recTitle': { bn: 'আমার বর্ষের ক্লাস রেকর্ড', en: "My year's class recordings" },
+    'student.recTitleAll': { bn: 'ক্লাস রেকর্ড', en: 'Class Recordings' },
+    'student.recNoYear': { bn: 'আপনার বর্ষ এখনো ঠিক করা হয়নি — অফিসকে জানান। আপাতত সব বর্ষের রেকর্ড দেখানো হচ্ছে।', en: 'Your year is not set yet — tell the office. Showing all years’ recordings for now.' },
+    'student.recPickBook': { bn: 'কিতাব বেছে নিন', en: 'Choose a book' },
+    'student.recNone': { bn: 'এখনো কোনো রেকর্ড দেওয়া হয়নি — অফিস রেকর্ড দিলে এখানে আসবে।', en: 'No recordings yet — recordings will appear here once the office adds them.' },
+    'student.recWatch': { bn: '▶️ রেকর্ড দেখুন', en: '▶️ Watch Recording' },
+    'student.pwTitle': { bn: '🔒 পাসওয়ার্ড বদলান', en: '🔒 Change Password' },
+    'student.pwNote': { bn: 'বর্তমান পাসওয়ার্ড দিয়ে নতুন পাসওয়ার্ড বদলাতে পারবেন। নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।', en: 'You can change your password with your current password. The new password must be at least 6 characters.' },
+    'student.pwCurrent': { bn: 'বর্তমান পাসওয়ার্ড', en: 'Current password' },
+    'student.pwNew': { bn: 'নতুন পাসওয়ার্ড', en: 'New password' },
+    'student.pwConfirm': { bn: 'নতুন পাসওয়ার্ড আবার লিখুন', en: 'Re-enter new password' },
+    'student.pwBtn': { bn: 'পাসওয়ার্ড বদলান', en: 'Change Password' },
+    'student.pwMismatch': { bn: 'নতুন পাসওয়ার্ড দুটো মেলেনি।', en: 'The new passwords do not match.' },
+    'student.pwChanged': { bn: 'পাসওয়ার্ড বদলানো হয়েছে।', en: 'Password changed.' },
+
+    // ---------- teacher page ----------
+    'teacher.title': { bn: 'খাতা দেখুন', en: 'Mark Scripts' },
+    'teacher.lede': { bn: 'শুধু আপনার বিষয়ের জমা দেওয়া খাতাগুলো এখানে দেখা যাবে। টিক-মার্কের নম্বর আপনা-আপনি হয়ে গেছে — লিখিত উত্তরে নম্বর আর মতামত দিন।', en: 'Only the submitted scripts for your subject appear here. MCQ marks are already done — give marks and comments for written answers.' },
+    'teacher.routineTitle': { bn: 'পরীক্ষার রুটিন', en: 'Exam Routine' },
+    'teacher.routineNote': { bn: 'আপনার বিষয়ের পরীক্ষা কোন দিন — আজকের পরীক্ষা, আগামী পরীক্ষা। সিলেবাস সবসময় দেখা যায়; প্রশ্ন পরীক্ষার সময় হলেই আসে।', en: 'Which day your subject exams are — today, upcoming. Syllabus is always visible; questions come at exam time.' },
+    'teacher.sylTitle': { bn: 'পরীক্ষার সিলেবাস', en: 'Exam Syllabus' },
+    'teacher.sylNote': { bn: 'আপনার বিষয়ের পরীক্ষাগুলোর সিলেবাস এখানে দিন — অধ্যায় (থেকে–পর্যন্ত + নাম), পৃষ্ঠা (থেকে–পর্যন্ত) আর পড়ার মতামত (ঐচ্ছিক)। শিক্ষার্থীরা পরীক্ষার আগেই সিলেবাস দেখতে পাবে; প্রশ্ন অফিস প্রকাশ করলেই পাবে।', en: 'Give the syllabus for your subject exams here — chapters (from–to + names), pages (from–to), and study advice (optional). Students see the syllabus before the exam; questions come when the office publishes them.' },
+    'teacher.qTitle': { bn: 'প্রশ্ন তৈরি করুন', en: 'Create Questions' },
+    'teacher.qBankTitle': { bn: 'আমার প্রশ্ন (ব্যাংক)', en: 'My Questions (Bank)' },
+    'teacher.noScripts': { bn: 'এখন কোনো জমা দেওয়া খাতা নেই। শিক্ষার্থীরা পরীক্ষা জমা দিলে এখানে আসবে।', en: 'No submitted scripts yet. They will appear here once students submit.' },
+    'teacher.noRoutine': { bn: 'আপনার বিষয়ের কোনো পরীক্ষা এখনো তৈরি হয়নি — অফিস পরীক্ষা বানালে এখানে আসবে।', en: 'No exam for your subject yet — it will appear here once the office creates one.' },
+    'teacher.noBank': { bn: 'আপনার বিষয়ের ব্যাংকে এখনো কোনো প্রশ্ন নেই — উপরে প্রথম প্রশ্ন লিখুন।', en: 'No questions in your subject bank yet — write the first one above.' },
+    'teacher.sylNone2': { bn: 'সিলেবাস এখনো দেওয়া হয়নি — নিচে সিলেবাস দিন।', en: 'Syllabus not given yet — give it below.' },
+    'teacher.examRunning': { bn: 'পরীক্ষা চলছে — শিক্ষার্থীরা এখন পরীক্ষা দিচ্ছে।', en: 'Exam ongoing — students are taking it now.' },
+    'teacher.sylFrom': { bn: 'অধ্যায় (থেকে)', en: 'Chapter (from)' },
+    'teacher.sylTo': { bn: 'অধ্যায় (পর্যন্ত)', en: 'Chapter (to)' },
+    'teacher.sylNames': { bn: 'অধ্যায়ের নাম (ঐচ্ছিক)', en: 'Chapter names (optional)' },
+    'teacher.sylPagesFrom': { bn: 'পৃষ্ঠা (থেকে, ঐচ্ছিক)', en: 'Pages (from, optional)' },
+    'teacher.sylPagesTo': { bn: 'পৃষ্ঠা (পর্যন্ত, ঐচ্ছিক)', en: 'Pages (to, optional)' },
+    'teacher.sylAdvice': { bn: 'শিক্ষকের মতামত — কীভাবে পড়তে হবে (ঐচ্ছিক)', en: "Teacher's advice — how to study (optional)" },
+    'teacher.sylSubmit': { bn: 'সিলেবাস জমা দিন', en: 'Submit Syllabus' },
+    'teacher.sylClear': { bn: 'সিলেবাস মুছুন', en: 'Clear Syllabus' },
+    'teacher.sylSaved': { bn: 'সিলেবাস জমা হয়েছে — শিক্ষার্থীরা এখন দেখতে পাবে।', en: 'Syllabus submitted — students can now see it.' },
+    'teacher.sylCleared': { bn: 'সিলেবাস মোছা হয়েছে।', en: 'Syllabus cleared.' },
+    'teacher.sylConfirmClear': { bn: 'এই পরীক্ষার সিলেবাস মুছবেন তো?', en: "Clear this exam's syllabus?" },
+    'teacher.qType': { bn: 'ধরণ', en: 'Type' },
+    'teacher.qMcq': { bn: 'টিক-মার্ক', en: 'MCQ' },
+    'teacher.qTyped': { bn: 'টাইপ', en: 'Typed' },
+    'teacher.qKhata': { bn: 'খাতা (ছবি)', en: 'Khata (photo)' },
+    'teacher.qLabel': { bn: 'প্রশ্ন', en: 'Question' },
+    'teacher.qPh': { bn: 'প্রশ্ন লিখুন…', en: 'Write the question…' },
+    'teacher.qOptA': { bn: 'অপশন ক', en: 'Option A' },
+    'teacher.qOptB': { bn: 'অপশন খ', en: 'Option B' },
+    'teacher.qOptC': { bn: 'অপশন গ', en: 'Option C' },
+    'teacher.qOptD': { bn: 'অপশন ঘ', en: 'Option D' },
+    'teacher.qCorrect': { bn: 'সঠিক উত্তর', en: 'Correct answer' },
+    'teacher.qAdd': { bn: 'প্রশ্ন ব্যাংকে যোগ করুন', en: 'Add to Question Bank' },
+    'teacher.qAdded': { bn: 'প্রশ্ন ব্যাংকে যোগ হয়েছে।', en: 'Question added to the bank.' },
+    'teacher.published': { bn: 'প্রকাশিত', en: 'Published' },
+    'teacher.unpublished': { bn: 'অপ্রকাশিত', en: 'Not published' },
+    'teacher.markingDone': { bn: 'শেষ ✓', en: 'Done ✓' },
+    'teacher.markingLeft': { bn: 'বাকি', en: 'Remaining' },
+    'teacher.viewScript': { bn: 'খাতা দেখুন', en: 'View Script' },
+    'teacher.studentCol': { bn: 'শিক্ষার্থী', en: 'Student' },
+    'teacher.examCol': { bn: 'পরীক্ষা', en: 'Exam' },
+    'teacher.submittedCol': { bn: 'জমা', en: 'Submitted' },
+    'teacher.markedCol': { bn: 'খাতা দেখা', en: 'Marked' },
+    'teacher.totalCol': { bn: 'মোট', en: 'Total' },
+    'teacher.qSubjectNone': { bn: 'ঠিক করা হয়নি — অফিসকে জানান', en: 'Not set — tell the office' },
+
+    // ---------- admin page ----------
+    'admin.title': { bn: 'অ্যাডমিন — পরীক্ষা পরিচালনা', en: 'Admin — Exam Management' },
+    'admin.lede': { bn: 'পরীক্ষা তৈরি, Excel দিয়ে প্রশ্ন বসানো, ছাত্র-শিক্ষকের অ্যাকাউন্ট, ফলাফল প্রকাশ — সব এখানে।', en: 'Create exams, add questions via Excel, student–teacher accounts, publish results — all here.' },
+    'admin.tabExams': { bn: 'পরীক্ষা', en: 'Exams' },
+    'admin.tabBank': { bn: 'প্রশ্ন ব্যাংক', en: 'Question Bank' },
+    'admin.tabUsers': { bn: 'ব্যবহারকারী', en: 'Users' },
+    'admin.tabImport': { bn: 'শিক্ষার্থী আমদানি', en: 'Student Import' },
+    'admin.tabResults': { bn: 'ফলাফল', en: 'Results' },
+    'admin.tabSheet': { bn: 'শ্রেণির ফলাফল', en: 'Class Results' },
+    'admin.tabBooks': { bn: 'বই ডাউনলোড', en: 'Book Downloads' },
+    'admin.tabRecordings': { bn: 'ক্লাস রেকর্ড', en: 'Class Recordings' },
+    'admin.newExam': { bn: 'নতুন পরীক্ষা তৈরি করুন', en: 'Create a New Exam' },
+    'admin.examName': { bn: 'পরীক্ষার নাম', en: 'Exam name' },
+    'admin.examType': { bn: 'পরীক্ষার ধরণ', en: 'Exam type' },
+    'admin.examSubject': { bn: 'বিষয় (বই)', en: 'Subject (book)' },
+    'admin.start': { bn: 'শুরু (তারিখ ও সময়)', en: 'Start (date & time)' },
+    'admin.end': { bn: 'শেষ (তারিখ ও সময়)', en: 'End (date & time)' },
+    'admin.duration': { bn: 'সময় (মিনিট)', en: 'Duration (minutes)' },
+    'admin.reqLabel': { bn: 'উত্তর দিতে হবে — টিক / টাইপ / খাতা', en: 'Answers required — MCQ / Typed / Khata' },
+    'admin.marksLabel': { bn: 'প্রতি প্রশ্নের নম্বর — টিক / টাইপ / খাতা', en: 'Marks per question — MCQ / Typed / Khata' },
+    'admin.createExam': { bn: 'পরীক্ষা তৈরি করুন', en: 'Create Exam' },
+    'admin.purgePhotos': { bn: 'খাতার ছবি — পুরোনো ছবি মোছা', en: 'Khata photos — delete old photos' },
+    'admin.purgeData': { bn: 'পরীক্ষার তথ্য — ১ বছরের পুরোনো তথ্য মোছা', en: 'Exam data — delete data older than 1 year' },
+    'admin.purgePhotosBtn': { bn: 'পুরোনো খাতার ছবি মুছুন (১ মাসের বেশি পুরোনো)', en: 'Delete old khata photos (older than 1 month)' },
+    'admin.purgeDataBtn': { bn: '১ বছরের পুরোনো পরীক্ষার তথ্য মুছুন', en: 'Delete exam data older than 1 year' },
+    'admin.booksTitle': { bn: 'নতুন বই যোগ করুন', en: 'Add a New Book' },
+    'admin.booksImportTitle': { bn: 'Excel দিয়ে অনেক বই একসাথে বসান', en: 'Add many books at once via Excel' },
+    'admin.bookAdd': { bn: 'বই যোগ করুন', en: 'Add Book' },
+    'admin.bookEdit': { bn: 'বই বদলান', en: 'Save Changes' },
+    'admin.bookAdded': { bn: 'বই যোগ হয়েছে।', en: 'Book added.' },
+    'admin.bookEdited': { bn: 'বই বদলানো হয়েছে।', en: 'Book updated.' },
+    'admin.bookDeleted': { bn: 'বই মোছা হয়েছে।', en: 'Book deleted.' },
+    'admin.recTitle': { bn: 'নতুন রেকর্ড যোগ করুন', en: 'Add a New Recording' },
+    'admin.recImportTitle': { bn: 'Excel দিয়ে অনেক রেকর্ড একসাথে বসান', en: 'Add many recordings at once via Excel' },
+    'admin.recBook': { bn: 'কিতাব', en: 'Book' },
+    'admin.recDate': { bn: 'ক্লাসের তারিখ', en: 'Class date' },
+    'admin.recLink': { bn: 'YouTube লিংক', en: 'YouTube link' },
+    'admin.recAdd': { bn: 'রেকর্ড যোগ করুন', en: 'Add Recording' },
+    'admin.recEdit': { bn: 'রেকর্ড বদলান', en: 'Save Changes' },
+    'admin.recAdded': { bn: 'রেকর্ড যোগ হয়েছে।', en: 'Recording added.' },
+    'admin.recEdited': { bn: 'রেকর্ড বদলানো হয়েছে।', en: 'Recording updated.' },
+    'admin.recDeleted': { bn: 'রেকর্ড মোছা হয়েছে।', en: 'Recording deleted.' },
+    'admin.cancel': { bn: 'বাতিল', en: 'Cancel' },
+    'admin.upload': { bn: 'আপলোড করুন', en: 'Upload' },
+    'admin.importDone': { bn: 'আমদানি শেষ', en: 'Import finished' },
+    'admin.noErrors': { bn: 'কোনো ভুল নেই।', en: 'No errors.' },
+    'admin.noBooks': { bn: 'এখনো কোনো বই দেওয়া হয়নি।', en: 'No books yet.' },
+    'admin.noRecs': { bn: 'এখনো কোনো রেকর্ড দেওয়া হয়নি।', en: 'No recordings yet.' },
+    'admin.chooseFile': { bn: 'প্রথমে Excel ফাইল বেছে নিন।', en: 'Choose an Excel file first.' },
+    'admin.uploading': { bn: 'আপলোড হচ্ছে…', en: 'Uploading…' },
+    'admin.delete': { bn: 'মুছুন', en: 'Delete' },
+    'admin.edit': { bn: 'বদলান', en: 'Edit' },
+    'admin.view': { bn: 'বিস্তারিত', en: 'Details' },
+    'admin.close': { bn: 'বন্ধ করুন', en: 'Close' },
+    'admin.importTitle': { bn: 'শিক্ষার্থী আমদানি (Excel)', en: 'Student Import (Excel)' },
+    'admin.resultsTitle': { bn: 'ফলাফল দেখুন', en: 'View Results' },
+    'admin.sheetTitle': { bn: 'শ্রেণির ফলাফল — একসাথে সব বিষয়', en: 'Class Results — all subjects together' },
+    'admin.usersTitle': { bn: 'নতুন ব্যবহারকারী বানান', en: 'Create a New User' },
+    'admin.bankTitle': { bn: 'প্রশ্ন ব্যাংক', en: 'Question Bank' },
+
+    // ---------- take page ----------
+    'take.loading': { bn: 'পরীক্ষা লোড হচ্ছে…', en: 'Loading exam…' },
+    'take.backBtn': { bn: 'আমার পরীক্ষায় ফিরুন', en: 'Back to My Exams' },
+    'take.mcqSection': { bn: 'টিক-মার্ক — সঠিক উত্তরে টিক দিন', en: 'MCQ — tick the correct answer' },
+    'take.typedSection': { bn: 'টাইপ করে উত্তর লিখুন', en: 'Type your answers' },
+    'take.khataSection': { bn: 'খাতায় লিখে ছবি জমা দিন', en: 'Write in your khata and submit a photo' },
+    'take.timeLeft': { bn: 'বাকি সময়', en: 'Time left' },
+    'take.typeHint': { bn: 'উত্তর লিখলেই আপনা-আপনি জমা হবে।', en: 'Your answer saves automatically as you type.' },
+    'take.khataNote': { bn: 'খাতায় উত্তর লিখে পরিষ্কার ছবি তুলে জমা দিন। একটাই ছবি দেওয়া যাবে — নতুন ছবি দিলে আগেরটা বদলে যাবে।', en: 'Write the answer in your khata and submit a clear photo. Only one photo — a new photo replaces the old one.' },
+    'take.camBtn': { bn: '📷 ক্যামেরা দিয়ে তুলুন', en: '📷 Take with Camera' },
+    'take.galleryBtn': { bn: '🖼️ গ্যালারি থেকে নিন', en: '🖼️ Choose from Gallery' },
+    'take.photoDone': { bn: 'ছবি জমা হয়েছে ✓', en: 'Photo submitted ✓' },
+    'take.photoRetry': { bn: 'আবার চেষ্টা করুন', en: 'Try again' },
+    'take.photoRetake': { bn: 'আবার তুলুন', en: 'Retake' },
+    'take.submitBtn': { bn: 'পরীক্ষা জমা দিন', en: 'Submit Exam' },
+    'take.submitNote': { bn: 'সব উত্তর আপনা-আপনি জমা হচ্ছে। সময় শেষ হলে পরীক্ষা আপনা-আপনি জমা হয়ে যাবে।', en: 'All answers save automatically. When time ends, the exam submits itself.' },
+    'take.submitConfirm': { bn: 'পরীক্ষা জমা দেবেন তো? জমা দেওয়ার পর আর বদলানো যাবে না।', en: 'Submit the exam? You cannot change it after submitting.' },
+    'take.timeUpToast': { bn: 'সময় শেষ — পরীক্ষা আপনা-আপনি জমা হচ্ছে…', en: "Time's up — the exam is submitting itself…" },
+    'take.notSet': { bn: 'পরীক্ষা ঠিক করা হয়নি।', en: 'Exam not specified.' },
+    'take.compressing': { bn: 'ছবি ছোট করা হচ্ছে…', en: 'Compressing photo…' },
+    'take.uploading': { bn: 'আপলোড হচ্ছে… ', en: 'Uploading… ' },
+    'take.networkRetry': { bn: 'নেটওয়ার্ক সমস্যা — আবার চেষ্টা করা হচ্ছে…', en: 'Network problem — retrying…' },
+
+    // ---------- mark page ----------
+    'mark.loading': { bn: 'খাতা লোড হচ্ছে…', en: 'Loading script…' },
+    'mark.notSet': { bn: 'খাতা ঠিক করা হয়নি।', en: 'Script not specified.' },
+    'mark.mcqSection': { bn: 'টিক-মার্ক (আপনা-আপনি নম্বর হয়েছে)', en: 'MCQ (auto-marked)' },
+    'mark.typedSection': { bn: 'টাইপ করা উত্তর', en: 'Typed answers' },
+    'mark.khataSection': { bn: 'খাতার ছবি', en: 'Khata photos' },
+    'mark.mcqNote': { bn: 'টিক-মার্কের নম্বর আপনা-আপনি হয়েছে।', en: 'MCQ marks are automatic.' },
+    'mark.noAnswer': { bn: '(উত্তর দেয়নি)', en: '(No answer)' },
+    'mark.marksLabel': { bn: 'নম্বর', en: 'Marks' },
+    'mark.commentLabel': { bn: 'মতামত (ঐচ্ছিক)', en: 'Comment (optional)' },
+    'mark.commentPh': { bn: 'যেমন: বানান ঠিক করুন', en: 'e.g. Fix the spelling' },
+    'mark.currentTotal': { bn: 'বর্তমান মোট: ', en: 'Current total: ' },
+    'mark.allMarked': { bn: 'সব চিহ্নিত ✓', en: 'All marked ✓' },
+    'mark.markingLeft': { bn: 'চিহ্নিত করা বাকি', en: 'Marking remaining' },
+    'mark.saveBtn': { bn: 'নম্বর ও মতামত জমা দিন', en: 'Submit Marks & Comments' },
+    'mark.partialNote': { bn: 'আংশিক জমা দেওয়া যাবে — বাকিটা পরে শেষ করতে পারবেন।', en: 'You can submit partially — finish the rest later.' },
+    'mark.backBtn': { bn: 'খাতার তালিকায় ফিরুন', en: 'Back to script list' },
+    'mark.saved': { bn: 'নম্বর জমা হয়েছে।', en: 'Marks submitted.' },
+    'mark.allDone': { bn: 'সব চিহ্নিত হয়েছে ✓', en: 'All marked ✓' },
+    'mark.photoAlt': { bn: 'খাতার ছবি', en: 'Khata photo' },
+    'mark.photoNone': { bn: 'ছবি জমা দেওয়া হয়নি।', en: 'No photo submitted.' },
+
+    // ---------- result page ----------
+    'result.loading': { bn: 'ফলাফল লোড হচ্ছে…', en: 'Loading result…' },
+    'result.notSet': { bn: 'ফলাফল ঠিক করা হয়নি।', en: 'Result not specified.' },
+    'result.totalLabel': { bn: 'মোট নম্বর', en: 'Total marks' },
+    'result.allMarked': { bn: 'সব খাতা দেখা হয়েছে', en: 'All scripts marked' },
+    'result.partial': { bn: 'কিছু খাতা এখনো দেখা বাকি — নম্বর পরে বাড়তে পারে', en: 'Some scripts still being marked — marks may increase later' },
+    'result.mcqSection': { bn: 'টিক-মার্ক', en: 'MCQ' },
+    'result.typedSection': { bn: 'টাইপ করা উত্তর', en: 'Typed answers' },
+    'result.khataSection': { bn: 'খাতার ছবি', en: 'Khata photos' },
+    'result.yourAnswer': { bn: 'আপনার উত্তর: ', en: 'Your answer: ' },
+    'result.correct': { bn: 'সঠিক ✓', en: 'Correct ✓' },
+    'result.wrong': { bn: 'ভুল', en: 'Wrong' },
+    'result.correctAnswer': { bn: 'সঠিক উত্তর: ', en: 'Correct answer: ' },
+    'result.noAnswer': { bn: '(উত্তর দেয়নি)', en: '(No answer)' },
+    'result.checking': { bn: 'শিক্ষক দেখছেন', en: 'Teacher is marking' },
+    'result.teacherComment': { bn: 'শিক্ষকের মতামত: ', en: "Teacher's comment: " },
+    'result.backBtn': { bn: 'আমার পরীক্ষায় ফিরুন', en: 'Back to My Exams' },
+  };
+
+  var listeners = [];
+
+  function storeGet() {
+    try { return window.localStorage.getItem('exam-lang'); } catch (e) { return null; }
+  }
+  function storeSet(v) {
+    try { window.localStorage.setItem('exam-lang', v); } catch (e) { /* ignore */ }
+  }
+
+  // Current language: 'bn' (default) or 'en'. Persisted per browser.
+  window.examLang = function () {
+    var l = storeGet();
+    return l === 'en' ? 'en' : 'bn';
+  };
+
+  // Look up a UI string. Falls back to Bengali, then to the key itself
+  // (so a missing key never breaks the page — it just shows the key).
+  window.t = function (key) {
+    var e = DICT[key];
+    if (!e) return key;
+    return e[window.examLang()] || e.bn || key;
+  };
+
+  // Swap every static [data-i18n] text and [data-i18n-ph] placeholder on
+  // the page, in place. Called on load and on every language change.
+  // Exposed so the mock harness can drive it.
+  window.applyExamLang = function () {
+    var lang = window.examLang();
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(function (el) {
+      var k = el.getAttribute('data-i18n');
+      if (k) el.textContent = window.t(k);
+    });
+    document.querySelectorAll('[data-i18n-ph]').forEach(function (el) {
+      var k = el.getAttribute('data-i18n-ph');
+      if (k) el.setAttribute('placeholder', window.t(k));
+    });
+    var btn = document.getElementById('langToggle');
+    if (btn) btn.textContent = lang === 'bn' ? 'EN' : 'বাংলা';
+  };
+
+  // Register a re-render callback (a page's list renderer). Called after
+  // the static swap, so dynamic content re-renders in the new language.
+  // Listeners run in registration order; a throwing listener never blocks
+  // the others or the toggle itself.
+  window.onExamLangChange = function (fn) {
+    if (typeof fn === 'function') listeners.push(fn);
+  };
+
+  // Switch language instantly, on the same page, with no navigation and
+  // no session loss. Exposed so the mock harness can drive it.
+  window.setExamLang = function (lang) {
+    if (lang !== 'en' && lang !== 'bn') return;
+    storeSet(lang);
+    window.applyExamLang();
+    listeners.slice().forEach(function (fn) {
+      try { fn(); } catch (e) { /* ignore */ }
+    });
+  };
+
+  // Wire the header toggle button (rendered by exam.js renderHeader()).
+  // The button is a fresh element on each render, so look it up live.
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('#langToggle') : null;
+    if (!b) return;
+    e.preventDefault();
+    window.setExamLang(window.examLang() === 'bn' ? 'en' : 'bn');
+  });
+
+  // Apply the stored language as soon as the DOM is ready.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { window.applyExamLang(); });
+  } else {
+    window.applyExamLang();
+  }
+})();

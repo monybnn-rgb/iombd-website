@@ -173,29 +173,36 @@ function parseSheet(xml, shared) {
   return rows;
 }
 
-// ---------- main entry ----------
-export async function parseXlsx(arrayBuffer) {
-  const errors = [];
-  const questions = [];
+// ---------- main entries ----------
+// Read the first sheet (or the preferred sheet) as rows of cell values.
+// Shared by the question parser and the student parser below.
+async function readSheetRows(arrayBuffer, preferredName) {
   let entries;
   try {
     entries = await readZip(new Uint8Array(arrayBuffer));
   } catch (e) {
-    return { questions, errors: ['ফাইলটি খোলা যায়নি: ' + e.message] };
+    return { rows: [], errors: ['ফাইলটি খোলা যায়নি: ' + e.message] };
   }
   const wbXml = await readPart(entries, 'xl/workbook.xml');
-  if (!wbXml) return { questions, errors: ['workbook.xml পাওয়া যায়নি — এটি কি Excel (.xlsx) ফাইল?'] };
+  if (!wbXml) return { rows: [], errors: ['workbook.xml পাওয়া যায়নি — এটি কি Excel (.xlsx) ফাইল?'] };
   const relsXml = await readPart(entries, 'xl/_rels/workbook.xml.rels');
   const rels = parseRels(relsXml || '');
   const sheets = parseWorkbook(wbXml);
-  if (!sheets.length) return { questions, errors: ['ফাইলে কোনো শিট পাওয়া যায়নি'] };
-  let target = sheets.find((s) => s.name === 'প্রশ্ন') || sheets[0];
+  if (!sheets.length) return { rows: [], errors: ['ফাইলে কোনো শিট পাওয়া যায়নি'] };
+  const target = sheets.find((s) => s.name === preferredName) || sheets[0];
   const sheetFile = rels[target.rid];
-  if (!sheetFile) return { questions, errors: ['প্রশ্নের শিট খুঁজে পাওয়া যায়নি'] };
+  if (!sheetFile) return { rows: [], errors: [`‘${preferredName}’-এর শিট খুঁজে পাওয়া যায়নি`] };
   const shared = parseSharedStrings(await readPart(entries, 'xl/sharedStrings.xml'));
   const sheetXml = await readPart(entries, sheetFile);
-  if (!sheetXml) return { questions, errors: ['শিটের ফাইল পড়া যায়নি'] };
-  const rows = parseSheet(sheetXml, shared);
+  if (!sheetXml) return { rows: [], errors: ['শিটের ফাইল পড়া যায়নি'] };
+  return { rows: parseSheet(sheetXml, shared), errors: [] };
+}
+
+export async function parseXlsx(arrayBuffer) {
+  const errors = [];
+  const questions = [];
+  const { rows, errors: readErrors } = await readSheetRows(arrayBuffer, 'প্রশ্ন');
+  if (readErrors.length) return { questions, errors: readErrors };
   if (rows.length < 2) return { questions, errors: ['শিটে কোনো প্রশ্নের সারি নেই'] };
 
   // Header row -> column map.
@@ -251,4 +258,246 @@ export async function parseXlsx(arrayBuffer) {
     });
   });
   return { questions, errors };
+}
+
+// ---------- book import ----------
+// অফিসের বইয়ের তালিকা (.xlsx) পড়ে:
+//   বইয়ের নাম | বর্ষ | Drive লিংক
+// Header names are flexible (Bengali or English, any of the variants below).
+// The Drive link may be a share link, an open?id= link, a uc link or a bare
+// file ID — it is normalised to the direct-download form. Non-Drive links
+// are kept as-is. Returns { books: [{ title, year (1–5), drive_link }], errors }.
+import { normalizeDriveLink, yearTextToInt } from './util.js';
+
+const BOOK_HEADERS = {
+  'বইয়ের নাম': 'title', 'বই': 'title', 'কিতাবের নাম': 'title',
+  'কিতাব': 'title', 'title': 'title', 'book': 'title', 'book name': 'title',
+  'নাম': 'title', 'name': 'title',
+  'বর্ষ': 'year', 'শ্রেণি': 'year', 'শ্রেণী': 'year', 'class': 'year',
+  'year': 'year', 'ক্লাস': 'year', 'বর্ষ/শ্রেণি': 'year', 'year/class': 'year',
+  'drive লিংক': 'link', 'ড্রাইভ লিংক': 'link', 'drive link': 'link',
+  'লিংক': 'link', 'link': 'link', 'google drive লিংক': 'link',
+  'drive': 'link', 'ডাউনলোড লিংক': 'link', 'download link': 'link',
+};
+
+export async function parseBookXlsx(arrayBuffer) {
+  const books = [];
+  const errors = [];
+  const { rows, errors: readErrors } = await readSheetRows(arrayBuffer, 'বই');
+  if (readErrors.length) return { books, errors: readErrors };
+  if (rows.length < 2) return { books, errors: ['শিটে কোনো বইয়ের সারি নেই'] };
+  if (rows.length > 2001) return { books, errors: ['ফাইলে ২০০০-এর বেশি সারি আছে — ফাইলটি ছোট করে আবার দিন।'] };
+
+  const colMap = {};
+  rows[0].forEach((h, i) => {
+    const key = BOOK_HEADERS[String(h || '').trim().toLowerCase()];
+    if (key && colMap[key] === undefined) colMap[key] = i;
+  });
+  for (const need of ['title', 'year', 'link']) {
+    if (colMap[need] === undefined) {
+      const label = need === 'title' ? 'বইয়ের নাম' : need === 'year' ? 'বর্ষ' : 'Drive লিংক';
+      return { books, errors: [`শিরোনামের সারিতে ‘${label}’ কলাম পাওয়া যায়নি — নমুনা ফাইলের শিরোনাম ব্যবহার করুন।`] };
+    }
+  }
+
+  const norm = (v) => (v === null || v === undefined ? '' : String(v).trim());
+  const seen = new Set();
+  rows.slice(1).forEach((row, idx) => {
+    const line = idx + 2; // 1-based row number in the sheet
+    const get = (k) => (colMap[k] === undefined ? '' : row[colMap[k]]);
+    if (!norm(get('title')) && !norm(get('link'))) return; // empty row
+    const title = norm(get('title')).slice(0, 200);
+    const yearRaw = norm(get('year'));
+    const linkRaw = norm(get('link'));
+    if (!title) { errors.push(`সারি ${line}: বইয়ের নাম লেখা নেই`); return; }
+    const year = normalizeYear(yearRaw);
+    if (!year) { errors.push(`সারি ${line}: বর্ষ ঠিক নয় (‘${yearRaw}’) — ১ম–৫ম বর্ষের মধ্যে লিখুন`); return; }
+    const yearNum = yearTextToInt(year);
+    if (!linkRaw) { errors.push(`সারি ${line}: Drive লিংক লেখা নেই`); return; }
+    const drive_link = normalizeDriveLink(linkRaw);
+    const key = `${yearNum}|${title}`;
+    if (seen.has(key)) { errors.push(`সারি ${line}: ‘${title}’ (${year}) ফাইলে দুবার আছে — প্রথম সারিটাই নেওয়া হয়েছে`); return; }
+    seen.add(key);
+    books.push({ title, year: yearNum, drive_link });
+  });
+  return { books, errors };
+}
+
+// Edufy থেকে ডাউনলোড করা শিক্ষার্থীর তালিকা (.xlsx) পড়ে:
+//   Edufy ID | নাম | বর্ষ
+// Header names are flexible (Bengali or English, any of the variants below).
+// Returns { students: [{ id, name, year }], errors } — one error per bad row;
+// bad rows are skipped, good rows are still returned.
+const STUDENT_HEADERS = {
+  'edufy id': 'id', 'edufy আইডি': 'id', 'আইডি': 'id', 'id': 'id',
+  'student id': 'id', 'ছাত্র আইডি': 'id', 'শিক্ষার্থী আইডি': 'id',
+  'user id': 'id', 'ইউজার আইডি': 'id', 'student code': 'id',
+  'নাম': 'name', 'name': 'name', 'শিক্ষার্থীর নাম': 'name',
+  'student name': 'name', 'ছাত্রের নাম': 'name',
+  'বর্ষ': 'year', 'শ্রেণি': 'year', 'শ্রেণী': 'year', 'class': 'year',
+  'year': 'year', 'ক্লাস': 'year', 'বর্ষ/শ্রেণি': 'year', 'year/class': 'year',
+};
+const YEAR_NAMES = { 1: '১ম বর্ষ', 2: '২য় বর্ষ', 3: '৩য় বর্ষ', 4: '৪র্থ বর্ষ', 5: '৫ম বর্ষ' };
+const BN_TO_LATIN_DIGIT = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
+const YEAR_WORDS = { 'প্রথম': 1, 'দ্বিতীয়': 2, 'তৃতীয়': 3, 'চতুর্থ': 4, 'পঞ্চম': 5 };
+
+// '১ম বর্ষ' / '1' / '2nd year' / 'প্রথম বর্ষ' -> '১ম বর্ষ'. Anything else -> null.
+export function normalizeYear(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return null;
+  if (YEAR_NAMES[1] === s || YEAR_NAMES[2] === s || YEAR_NAMES[3] === s || YEAR_NAMES[4] === s || YEAR_NAMES[5] === s) return s;
+  for (const [w, n] of Object.entries(YEAR_WORDS)) {
+    if (s.includes(w)) return YEAR_NAMES[n];
+  }
+  const latin = s.replace(/[০-৯]/g, (d) => BN_TO_LATIN_DIGIT[d]);
+  const m = latin.match(/(\d+)/);
+  if (m) {
+    const n = Number(m[1]);
+    if (n >= 1 && n <= 5) return YEAR_NAMES[n];
+  }
+  return null;
+}
+
+export async function parseStudentXlsx(arrayBuffer) {
+  const students = [];
+  const errors = [];
+  const { rows, errors: readErrors } = await readSheetRows(arrayBuffer, 'শিক্ষার্থী');
+  if (readErrors.length) return { students, errors: readErrors };
+  if (rows.length < 2) return { students, errors: ['শিটে কোনো শিক্ষার্থীর সারি নেই'] };
+  if (rows.length > 2001) return { students, errors: ['ফাইলে ২০০০-এর বেশি সারি আছে — ফাইলটি ছোট করে আবার দিন।'] };
+
+  const colMap = {};
+  rows[0].forEach((h, i) => {
+    const key = STUDENT_HEADERS[String(h || '').trim().toLowerCase()];
+    if (key && colMap[key] === undefined) colMap[key] = i;
+  });
+  for (const need of ['id', 'name', 'year']) {
+    if (colMap[need] === undefined) {
+      const label = need === 'id' ? 'Edufy ID' : need === 'name' ? 'নাম' : 'বর্ষ';
+      return { students, errors: [`শিরোনামের সারিতে ‘${label}’ কলাম পাওয়া যায়নি — নমুনা ফাইলের শিরোনাম ব্যবহার করুন।`] };
+    }
+  }
+
+  const norm = (v) => (v === null || v === undefined ? '' : String(v).trim());
+  const seen = new Set();
+  rows.slice(1).forEach((row, idx) => {
+    const line = idx + 2; // 1-based row number in the sheet
+    const get = (k) => (colMap[k] === undefined ? '' : row[colMap[k]]);
+    if (!norm(get('id')) && !norm(get('name'))) return; // empty row
+    const id = norm(get('id')).slice(0, 50);
+    const name = norm(get('name')).slice(0, 100);
+    const yearRaw = norm(get('year'));
+    if (!id) { errors.push(`সারি ${line}: Edufy ID লেখা নেই`); return; }
+    if (!name) { errors.push(`সারি ${line}: নাম লেখা নেই`); return; }
+    const year = normalizeYear(yearRaw);
+    if (!year) { errors.push(`সারি ${line}: বর্ষ ঠিক নয় (‘${yearRaw}’) — ১ম–৫ম বর্ষের মধ্যে লিখুন`); return; }
+    if (seen.has(id)) { errors.push(`সারি ${line}: আইডি ‘${id}’ ফাইলে দুবার আছে — প্রথম সারিটাই নেওয়া হয়েছে`); return; }
+    seen.add(id);
+    students.push({ id, name, year });
+  });
+  return { students, errors };
+}
+
+// ---------- class recordings import ----------
+// অফিসের ক্লাস রেকর্ডের তালিকা (.xlsx) পড়ে:
+//   কিতাব | বর্ষ | তারিখ | YouTube লিংক
+// Header names are flexible (Bengali or English, any of the variants below).
+// The YouTube link is stored as-is (a watch URL). Returns
+// { recordings: [{ book, year (1–5), class_date (YYYY-MM-DD), youtube_link }],
+//   errors } — one error per bad row; bad rows are skipped, good rows are
+// still returned.
+const RECORDING_HEADERS = {
+  'কিতাব': 'book', 'কিতাবের নাম': 'book', 'বই': 'book', 'বইয়ের নাম': 'book',
+  'book': 'book', 'book name': 'book', 'subject': 'book', 'বিষয়': 'book',
+  'নাম': 'book', 'name': 'book',
+  'বর্ষ': 'year', 'শ্রেণি': 'year', 'শ্রেণী': 'year', 'class': 'year',
+  'year': 'year', 'ক্লাস': 'year', 'বর্ষ/শ্রেণি': 'year', 'year/class': 'year',
+  'তারিখ': 'date', 'ক্লাসের তারিখ': 'date', 'date': 'date', 'class date': 'date',
+  'দিন': 'date', 'day': 'date',
+  'youtube লিংক': 'link', 'ইউটিউব লিংক': 'link', 'youtube link': 'link',
+  'লিংক': 'link', 'link': 'link', 'ইউটিউব': 'link', 'youtube': 'link',
+  'ভিডিও লিংক': 'link', 'video link': 'link', 'রেকর্ড লিংক': 'link',
+};
+
+// A class date as ISO YYYY-MM-DD. Accepts: an ISO string (Bengali digits
+// are normalised), an Excel date serial number (days since 1899-12-30),
+// or DD/MM/YYYY / DD-MM-YYYY. Anything else -> null. The two known page
+// typos in the 1st-year seed (2025-11-25, 2016-02-15) are real ISO dates,
+// so they pass through as written — the office corrects them, the app
+// does not silently "fix" them.
+export function normalizeRecordingDate(raw) {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    // Excel serial: day 1 = 1900-01-01 (with the 1900 leap-year bug, so
+    // the epoch is 1899-12-30). Plausible class dates only.
+    if (raw < 40000 || raw > 60000) return null;
+    const ms = Math.round((raw - 25569) * 86400000);
+    const d = new Date(ms);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toISOString().slice(0, 10);
+  }
+  const latin = String(raw).trim().replace(/[০-৯]/g, (d) => BN_TO_LATIN_DIGIT[d]);
+  if (!latin) return null;
+  let m = latin.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) {
+    const y = Number(m[1]), mo = Number(m[2]), da = Number(m[3]);
+    if (mo < 1 || mo > 12 || da < 1 || da > 31) return null;
+    const d = new Date(Date.UTC(y, mo - 1, da));
+    if (d.getUTCFullYear() !== y || d.getUTCMonth() !== mo - 1 || d.getUTCDate() !== da) return null;
+    return `${m[1]}-${m[2]}-${m[3]}`;
+  }
+  m = latin.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (m) {
+    const da = Number(m[1]), mo = Number(m[2]), y = Number(m[3]);
+    if (mo < 1 || mo > 12 || da < 1 || da > 31) return null;
+    const d = new Date(Date.UTC(y, mo - 1, da));
+    if (d.getUTCFullYear() !== y || d.getUTCMonth() !== mo - 1 || d.getUTCDate() !== da) return null;
+    return `${y}-${String(mo).padStart(2, '0')}-${String(da).padStart(2, '0')}`;
+  }
+  return null;
+}
+
+export async function parseRecordingXlsx(arrayBuffer) {
+  const recordings = [];
+  const errors = [];
+  const { rows, errors: readErrors } = await readSheetRows(arrayBuffer, 'রেকর্ড');
+  if (readErrors.length) return { recordings, errors: readErrors };
+  if (rows.length < 2) return { recordings, errors: ['শিটে কোনো রেকর্ডের সারি নেই'] };
+  if (rows.length > 2001) return { recordings, errors: ['ফাইলে ২০০০-এর বেশি সারি আছে — ফাইলটি ছোট করে আবার দিন।'] };
+
+  const colMap = {};
+  rows[0].forEach((h, i) => {
+    const key = RECORDING_HEADERS[String(h || '').trim().toLowerCase()];
+    if (key && colMap[key] === undefined) colMap[key] = i;
+  });
+  for (const need of ['book', 'year', 'date', 'link']) {
+    if (colMap[need] === undefined) {
+      const label = need === 'book' ? 'কিতাব' : need === 'year' ? 'বর্ষ' : need === 'date' ? 'তারিখ' : 'YouTube লিংক';
+      return { recordings, errors: [`শিরোনামের সারিতে ‘${label}’ কলাম পাওয়া যায়নি — নমুনা ফাইলের শিরোনাম ব্যবহার করুন।`] };
+    }
+  }
+
+  const norm = (v) => (v === null || v === undefined ? '' : String(v).trim());
+  const seen = new Set();
+  rows.slice(1).forEach((row, idx) => {
+    const line = idx + 2; // 1-based row number in the sheet
+    const get = (k) => (colMap[k] === undefined ? '' : row[colMap[k]]);
+    if (!norm(get('book')) && !norm(get('link'))) return; // empty row
+    const book = norm(get('book')).slice(0, 200);
+    const yearRaw = norm(get('year'));
+    const linkRaw = norm(get('link'));
+    if (!book) { errors.push(`সারি ${line}: কিতাবের নাম লেখা নেই`); return; }
+    const year = normalizeYear(yearRaw);
+    if (!year) { errors.push(`সারি ${line}: বর্ষ ঠিক নয় (‘${yearRaw}’) — ১ম–৫ম বর্ষের মধ্যে লিখুন`); return; }
+    const yearNum = yearTextToInt(year);
+    const classDate = normalizeRecordingDate(get('date'));
+    if (!classDate) { errors.push(`সারি ${line}: তারিখ ঠিক নয় (‘${norm(get('date'))}’) — YYYY-MM-DD আকারে দিন`); return; }
+    if (!linkRaw) { errors.push(`সারি ${line}: YouTube লিংক লেখা নেই`); return; }
+    if (!/youtube\.com\/|youtu\.be\//i.test(linkRaw)) { errors.push(`সারি ${line}: YouTube-এর লিংক দিন (youtube.com বা youtu.be)`); return; }
+    const key = `${yearNum}|${book}|${classDate}`;
+    if (seen.has(key)) { errors.push(`সারি ${line}: ‘${book}’ (${classDate}) ফাইলে দুবার আছে — প্রথম সারিটাই নেওয়া হয়েছে`); return; }
+    seen.add(key);
+    recordings.push({ book, year: yearNum, class_date: classDate, youtube_link: linkRaw.slice(0, 2000) });
+  });
+  return { recordings, errors };
 }

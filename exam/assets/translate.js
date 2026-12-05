@@ -1,4 +1,12 @@
 // IOMBD Exam App — Google Translate switcher (the same as the main website).
+// SUPERSEDED FOR THE EXAM APP (2026-12-05): no exam page loads this file
+// anymore. On logged-in exam pages it did NOT work — clicking "Switch to
+// English" either did nothing or navigated to the translate.goog proxy,
+// which cannot carry the iombd.com login session, so the app bounced back
+// to the Bengali login/student panel. The exam app now uses its own in-app
+// Bengali/English toggle (exam/assets/i18n.js) instead. This file is KEPT
+// (not deleted) because the PUBLIC website pages still use the Google
+// Translate switcher, where it works fine.
 // Bengali first (pageLanguage 'bn'); the user can switch to 8 other languages
 // from the menu in the exam header. Loaded on every exam page (after exam.js);
 // the header is rendered by exam.js, which calls window.initExamTranslate()

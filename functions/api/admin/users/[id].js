@@ -14,6 +14,15 @@ export async function onRequestPut(context) {
   if (user.id === a.user.id && d.role && d.role !== 'admin') {
     return error('নিজের ভূমিকা বদলানো যাবে না।', 400);
   }
+  // Clear the password (preferred reset): the user must create a new one on
+  // their next login. The admin never sees or sets the user's password.
+  // All sessions are deleted, so the user is logged out everywhere.
+  if (d.clear_password) {
+    await env.EXAM_DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id).run();
+    await env.EXAM_DB.prepare('UPDATE users SET password_hash = ?, salt = ? WHERE id = ?')
+      .bind('', '', user.id).run();
+    return json({ ok: true, cleared: true });
+  }
   const name = typeof d.name === 'string' && d.name.trim() ? d.name.slice(0, 100) : user.name;
   const year = d.year !== undefined ? d.year : user.year;
   const subject = d.subject !== undefined ? d.subject : user.subject;

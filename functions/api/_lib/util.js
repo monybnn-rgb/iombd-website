@@ -161,6 +161,43 @@ export function validateSyllabus(d) {
   return { ok: true, value: s };
 }
 
+// ---------- books (Google Drive downloads) ----------
+// Books live in Google Drive — the app stores only the link, never the file.
+// Admins paste ANY Drive link (share link, open?id=, uc link, or a bare file
+// ID); it is normalised to the direct-download form so clicking "ডাউনলোড"
+// starts the download at once. Anything that is not a Drive file link
+// (e.g. a Drive folder link, or a non-Drive URL) is stored and used as-is.
+export function extractDriveFileId(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  let m = s.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/);
+  if (m) return m[1];
+  m = s.match(/[?&]id=([A-Za-z0-9_-]+)/);
+  if (m) return m[1];
+  // Bare file ID (Drive IDs are long, but accept anything plausibly an ID).
+  if (/^[A-Za-z0-9_-]{10,}$/.test(s)) return s;
+  return null;
+}
+export function normalizeDriveLink(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const id = extractDriveFileId(s);
+  if (id) return `https://drive.google.com/uc?export=download&id=${id}`;
+  return s.slice(0, 2000);
+}
+// users.year is Bengali text ('১ম বর্ষ' … '৫ম বর্ষ'); books.year is 1–5.
+const YEAR_NAMES_INT = { 1: '১ম বর্ষ', 2: '২য় বর্ষ', 3: '৩য় বর্ষ', 4: '৪র্থ বর্ষ', 5: '৫ম বর্ষ' };
+export function yearIntToText(n) {
+  return YEAR_NAMES_INT[n] || null;
+}
+export function yearTextToInt(text) {
+  const s = String(text || '').trim();
+  for (const [n, name] of Object.entries(YEAR_NAMES_INT)) {
+    if (s === name) return Number(n);
+  }
+  return null;
+}
+
 // ---------- exam helpers ----------
 // Pass mark for a subject cell, by that exam's max marks.
 // Confirmed (Nazrin, 2026-12-05): 100-mark exam (সাময়িক/ফাইনাল) → 33;

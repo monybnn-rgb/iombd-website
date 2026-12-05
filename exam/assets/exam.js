@@ -1,8 +1,17 @@
 // IOMBD Exam App — shared frontend helpers (plain JS, no dependencies).
 // Every exam page loads this first, then its own page script.
+//
+// Language: the exam pages use the IN-APP Bengali/English toggle
+// (exam/assets/i18n.js — window.t / window.examLang / window.applyExamLang).
+// The old Google Translate switcher (translate.js) is NOT loaded by exam
+// pages anymore: it cannot work on logged-in pages (the translate.goog
+// proxy drops the session). t() falls back to the Bengali string when a
+// key is missing, so a missing key never breaks the page. T() below is a
+// local guard so exam.js still works if i18n.js has not loaded yet.
 (function () {
   'use strict';
 
+  function T(key, fb) { return (typeof window.t === 'function') ? window.t(key) : fb; }
   const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
   window.bn = function (n) {
     return String(n).replace(/\d/g, (d) => BN_DIGITS[+d]);
@@ -44,6 +53,18 @@
     } catch { return iso; }
   };
 
+  // Exam time range (Asia/Dhaka): same day -> "start date+time — end time";
+  // different days -> the full end date+time too. Without this, a long
+  // window (e.g. the demo exam, 2026-01-01 06:00 to 2027-12-31 05:59) reads
+  // as "end before start" because only the end TIME is shown.
+  window.fmtRange = function (startIso, endIso) {
+    if (!startIso) return '—';
+    if (!endIso) return window.fmtDT(startIso);
+    return window.dayKey(startIso) === window.dayKey(endIso)
+      ? window.fmtDT(startIso) + ' — ' + window.fmtTime(endIso)
+      : window.fmtDT(startIso) + ' — ' + window.fmtDT(endIso);
+  };
+
   // Syllabus stored as a JSON string in the DB (admin detail API returns it raw).
   window.parseSyllabus = function (raw) {
     if (!raw) return null;
@@ -55,11 +76,56 @@
   // s = {from_chapter, to_chapter, chapter_names?, pages_from?, pages_to?, advice?}
   window.syllabusHtml = function (s) {
     if (!s || !s.from_chapter || !s.to_chapter) return '';
-    let rows = `<p><b>অধ্যায়:</b> ${esc(s.from_chapter)} — ${esc(s.to_chapter)}</p>`;
-    if (s.chapter_names) rows += `<p><b>অধ্যায়ের নাম:</b> ${esc(s.chapter_names)}</p>`;
-    if (s.pages_from && s.pages_to) rows += `<p><b>পৃষ্ঠা:</b> ${bn(s.pages_from)} — ${bn(s.pages_to)}</p>`;
-    if (s.advice) rows += `<p><b>শিক্ষকের মতামত:</b> ${esc(s.advice)}</p>`;
-    return `<div class="syllabus"><h4>📖 সিলেবাস</h4>${rows}</div>`;
+    let rows = `<p><b>${T('common.sylChapters', 'অধ্যায়:')}</b> ${esc(s.from_chapter)} — ${esc(s.to_chapter)}</p>`;
+    if (s.chapter_names) rows += `<p><b>${T('common.sylChapterNames', 'অধ্যায়ের নাম:')}</b> ${esc(s.chapter_names)}</p>`;
+    if (s.pages_from && s.pages_to) rows += `<p><b>${T('common.sylPages', 'পৃষ্ঠা:')}</b> ${bn(s.pages_from)} — ${bn(s.pages_to)}</p>`;
+    if (s.advice) rows += `<p><b>${T('common.sylAdvice', 'শিক্ষকের মতামত:')}</b> ${esc(s.advice)}</p>`;
+    return `<div class="syllabus"><h4>${T('common.sylTitle', '📖 সিলেবাস')}</h4>${rows}</div>`;
+  };
+
+  // ---------- books (Google Drive downloads) ----------
+  // Used by the student panel. books = [{id, title, year,
+  // year_name, download_url}] sorted by year. Groups by year with a heading
+  // per year; each row is the book name + a download button only (no cover
+  // image, no description). The download URL is the direct-download form,
+  // so clicking it starts the download from Google Drive at once.
+  // (Teachers never see books — GET /api/books rejects them with 403.)
+  window.YEAR_NAMES = ['১ম বর্ষ', '২য় বর্ষ', '৩য় বর্ষ', '৪র্থ বর্ষ', '৫ম বর্ষ'];
+  window.yearName = function (n) {
+    return window.YEAR_NAMES[n - 1] || '';
+  };
+  window.booksHtml = function (books) {
+    if (!books || !books.length) return `<p class="empty">${T('common.booksEmpty', 'এখনো কোনো বই দেওয়া হয়নি — অফিস বই দিলে এখানে আসবে।')}</p>`;
+    const groups = {};
+    books.forEach((b) => { (groups[b.year] = groups[b.year] || []).push(b); });
+    const years = Object.keys(groups).map(Number).sort((x, y) => x - y);
+    const oneYear = years.length === 1;
+    return years.map((y) => {
+      const list = groups[y].map((b) => `<div class="card">
+        <div class="row between">
+          <div><h3>${esc(b.title)}</h3>${oneYear ? '' : `<p class="muted">${esc(b.year_name || window.yearName(y))}</p>`}</div>
+          <a class="btn btn-em btn-sm" href="${esc(b.download_url)}" target="_blank" rel="noopener">⬇️ ডাউনলোড</a>
+        </div>
+      </div>`).join('');
+      return oneYear ? list : `<h3>${esc(groups[y][0].year_name || window.yearName(y))}</h3>${list}`;
+    }).join('');
+  };
+
+  // ---------- class recordings (YouTube links only) ----------
+  // Used by the student panel. recordings = [{id, book, year, year_name,
+  // class_date, youtube_link}] for ONE book, sorted class_date DESC
+  // (newest first — the API already sorts this way). Each row is the class
+  // date + a "রেকর্ড দেখুন" button that opens the YouTube link in a new
+  // tab. No thumbnail, no image. (Teachers never see recordings —
+  // GET /api/recordings rejects them with 403.)
+  window.recordingsHtml = function (recordings) {
+    if (!recordings || !recordings.length) return `<p class="empty">${T('common.recEmpty', 'এই কিতাবের কোনো রেকর্ড এখনো দেওয়া হয়নি — অফিস রেকর্ড দিলে এখানে আসবে।')}</p>`;
+    return recordings.map((r) => `<div class="card">
+      <div class="row between">
+        <div><h3>${esc(window.fmtDay(r.class_date + 'T00:00:00Z'))}</h3></div>
+        <a class="btn btn-em btn-sm" href="${esc(r.youtube_link)}" target="_blank" rel="noopener">${T('student.recWatch', '▶️ রেকর্ড দেখুন')}</a>
+      </div>
+    </div>`).join('');
   };
 
   let toastTimer = null;
@@ -114,38 +180,35 @@
     const host = document.getElementById('examHeader');
     if (!host) return;
     const links = [
-      { href: '/exam/student.html', label: 'আমার পরীক্ষা', roles: ['student'] },
-      { href: '/exam/teacher.html', label: 'খাতা দেখুন', roles: ['teacher'] },
-      { href: '/exam/admin.html', label: 'অ্যাডমিন', roles: ['admin'] },
+      { href: '/exam/student.html', label: T('common.navStudent', 'আমার পরীক্ষা'), roles: ['student'] },
+      { href: '/exam/teacher.html', label: T('common.navTeacher', 'খাতা দেখুন'), roles: ['teacher'] },
+      { href: '/exam/admin.html', label: T('common.navAdmin', 'অ্যাডমিন'), roles: ['admin'] },
     ];
     const nav = user ? links.filter((l) => l.roles.includes(user.role))
       .map((l) => `<a href="${l.href}">${l.label}</a>`).join('') : '';
+    // In-app language toggle (i18n.js): one button, "EN" while Bengali,
+    // "বাংলা" while English. Instant, same page, no session loss — the
+    // Google Translate switcher used to live here and is gone (it cannot
+    // work on logged-in pages; see i18n.js header).
+    const langLabel = (typeof window.examLang === 'function' && window.examLang() === 'en') ? 'বাংলা' : 'EN';
     host.innerHTML = `
       <div class="exam-head"><div class="wrap">
-        <a class="brand2" href="/exam/">পরীক্ষা — IOMBD<small>ইসলামিক অনলাইন মাদ্রাসা বাংলাদেশ</small></a>
+        <a class="brand2" href="/exam/">${T('common.brand', 'পরীক্ষা — IOMBD')}<small>${T('common.brandSub', 'ইসলামিক অনলাইন মাদ্রাসা বাংলাদেশ')}</small></a>
         <nav class="exam-nav">${nav}
           ${user ? `<span class="exam-user">${esc(user.name)} (${esc(user.id)})</span>
-          <a href="#" id="logoutLink">লগআউট</a>` : `<a href="/exam/">লগইন</a>`}
-          <div class="lang-switch notranslate" id="langSwitch">
-            <button class="lang-btn" id="langBtn" type="button" aria-haspopup="true" aria-expanded="false">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9s-1.4 6.4-3.9 9c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z"/></svg>
-              <span id="langLabel">বাংলা / BD</span><span class="caret">▾</span>
-            </button>
-            <div class="lang-menu" id="langMenu" role="menu"></div>
-          </div>
+          <a href="#" id="logoutLink">${T('common.navLogout', 'লগআউট')}</a>` : `<a href="/exam/">${T('common.navLogin', 'লগইন')}</a>`}
+          <button class="lang-btn" id="langToggle" type="button" title="English / বাংলা">${langLabel}</button>
         </nav>
       </div></div>`;
     const lo = document.getElementById('logoutLink');
     if (lo) lo.addEventListener('click', (e) => { e.preventDefault(); window.logout(); });
-    // Language switcher (Google Translate, same as the main website).
-    if (window.initExamTranslate) window.initExamTranslate();
   };
   window.renderFooter = function () {
     const host = document.getElementById('examFooter');
     if (!host) return;
     host.innerHTML = `<footer class="exam-foot"><div class="wrap">
       <a href="https://iombd.com">iombd.com</a> · অফিস (কল ও WhatsApp): <a href="tel:+8801647399303">০১৬৪৭-৩৯৯৩০৩</a><br>
-      পরীক্ষা সংক্রান্ত সমস্যা হলে অফিসে জানান।</div></footer>`;
+      ${T('common.footNote', 'পরীক্ষা সংক্রান্ত সমস্যা হলে অফিসে জানান।')}</div></footer>`;
   };
 
   // Guard a page: require login (+ optional roles). Returns the user.

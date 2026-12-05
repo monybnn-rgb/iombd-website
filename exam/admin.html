@@ -12,24 +12,30 @@
 <body>
 <div id="examHeader"></div>
 <main class="exam-main" style="max-width:1020px">
-  <h1>অ্যাডমিন — পরীক্ষা পরিচালনা</h1>
-  <p class="lede">পরীক্ষা তৈরি, Excel দিয়ে প্রশ্ন বসানো, ছাত্র-শিক্ষকের অ্যাকাউন্ট, ফলাফল প্রকাশ — সব এখানে।</p>
+  <h1 data-i18n="admin.title">অ্যাডমিন — পরীক্ষা পরিচালনা</h1>
+  <p class="lede" data-i18n="admin.lede">পরীক্ষা তৈরি, Excel দিয়ে প্রশ্ন বসানো, ছাত্র-শিক্ষকের অ্যাকাউন্ট, ফলাফল প্রকাশ — সব এখানে।</p>
   <div class="tabs" id="tabs">
-    <button data-tab="exams" class="on">পরীক্ষা</button>
-    <button data-tab="bank">প্রশ্ন ব্যাংক</button>
-    <button data-tab="users">ব্যবহারকারী</button>
-    <button data-tab="results">ফলাফল</button>
-    <button data-tab="sheet">শ্রেণির ফলাফল</button>
+    <button data-tab="exams" class="on" data-i18n="admin.tabExams">পরীক্ষা</button>
+    <button data-tab="bank" data-i18n="admin.tabBank">প্রশ্ন ব্যাংক</button>
+    <button data-tab="users" data-i18n="admin.tabUsers">ব্যবহারকারী</button>
+    <button data-tab="import" data-i18n="admin.tabImport">শিক্ষার্থী আমদানি</button>
+    <button data-tab="results" data-i18n="admin.tabResults">ফলাফল</button>
+    <button data-tab="sheet" data-i18n="admin.tabSheet">শ্রেণির ফলাফল</button>
+    <button data-tab="books" data-i18n="admin.tabBooks">বই ডাউনলোড</button>
+    <button data-tab="recordings" data-i18n="admin.tabRecordings">ক্লাস রেকর্ড</button>
   </div>
   <div id="tab-exams"></div>
   <div id="tab-bank" hidden></div>
   <div id="tab-users" hidden></div>
+  <div id="tab-import" hidden></div>
   <div id="tab-results" hidden></div>
   <div id="tab-sheet" hidden></div>
+  <div id="tab-books" hidden></div>
+  <div id="tab-recordings" hidden></div>
 </main>
 <div id="examFooter"></div>
 <script src="/exam/assets/exam.js"></script>
-<script src="/exam/assets/translate.js"></script>
+<script src="/exam/assets/i18n.js"></script>
 <script src="/exam/assets/admin.js"></script>
 </body>
 </html>

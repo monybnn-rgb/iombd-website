@@ -9,9 +9,10 @@
     'দ্বিতীয় সাময়িক': { marks_mcq: 4, marks_typed: 5, marks_khata: 10, req_mcq: 10, req_typed: 4, req_khata: 4, duration_min: 120 },
     'তৃতীয় সাময়িক': { marks_mcq: 4, marks_typed: 5, marks_khata: 10, req_mcq: 10, req_typed: 4, req_khata: 4, duration_min: 120 },
   };
-  const TYPE_BN = { mcq: 'টিক-মার্ক', typed: 'টাইপ', khata: 'খাতা (ছবি)' };
+  function typeBn(t) { return t === 'mcq' ? window.t('teacher.qMcq') : t === 'typed' ? window.t('teacher.qTyped') : window.t('teacher.qKhata'); }
 
   let detailExamId = null;
+  let currentTab = 'exams'; // for the language listener
   let importPreview = null;
 
   function dtLocal(iso) {
@@ -27,14 +28,18 @@
 
   // ---------- tabs ----------
   function showTab(name) {
+    currentTab = name;
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-    ['exams', 'bank', 'users', 'results', 'sheet'].forEach((t) => {
+    ['exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'recordings'].forEach((t) => {
       document.getElementById('tab-' + t).hidden = t !== name;
     });
     if (name === 'bank') loadBank();
     if (name === 'users') loadUsers();
+    if (name === 'import') loadImport();
     if (name === 'results') loadResultsTab();
     if (name === 'sheet') loadSheetTab();
+    if (name === 'books') loadBooksTab();
+    if (name === 'recordings') loadRecordingsTab();
   }
   document.getElementById('tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-tab]');
@@ -43,50 +48,50 @@
 
   // ---------- exams tab ----------
   function examFormHtml() {
-    return `<div class="card"><h3>নতুন পরীক্ষা তৈরি করুন</h3>
+    return `<div class="card"><h3 data-i18n="admin.newExam">নতুন পরীক্ষা তৈরি করুন</h3>
     <form id="examForm">
-      <div class="field"><label>পরীক্ষার নাম</label>
+      <div class="field"><label data-i18n="admin.examName">পরীক্ষার নাম</label>
         <input name="title" placeholder="যেমন: মাসিক পরীক্ষা — এসো আরবী শিখি (জানুয়ারি ২০২৭)" required></div>
       <div class="grid2">
-        <div class="field"><label>পরীক্ষার ধরণ</label>
+        <div class="field"><label data-i18n="admin.examType">পরীক্ষার ধরণ</label>
           <select name="type" id="examType">
             <option>মাসিক</option><option>প্রথম সাময়িক</option><option>দ্বিতীয় সাময়িক</option><option>তৃতীয় সাময়িক</option>
           </select></div>
-        <div class="field"><label>বিষয় (বই)</label>
+        <div class="field"><label data-i18n="admin.examSubject">বিষয় (বই)</label>
           <select name="subject">${SUBJECTS.map((s) => `<option>${s}</option>`).join('')}</select></div>
       </div>
       <div class="grid2">
-        <div class="field"><label>শুরু (তারিখ ও সময়)</label><input type="datetime-local" name="start_at" required></div>
-        <div class="field"><label>শেষ (তারিখ ও সময়)</label><input type="datetime-local" name="end_at" required></div>
+        <div class="field"><label data-i18n="admin.start">শুরু (তারিখ ও সময়)</label><input type="datetime-local" name="start_at" required></div>
+        <div class="field"><label data-i18n="admin.end">শেষ (তারিখ ও সময়)</label><input type="datetime-local" name="end_at" required></div>
       </div>
       <div class="grid2">
-        <div class="field"><label>সময় (মিনিট)</label><input type="number" name="duration_min" id="f_duration" value="60" min="10" max="240"></div>
-        <div class="field"><label>উত্তর দিতে হবে — টিক / টাইপ / খাতা</label>
+        <div class="field"><label data-i18n="admin.duration">সময় (মিনিট)</label><input type="number" name="duration_min" id="f_duration" value="60" min="10" max="240"></div>
+        <div class="field"><label data-i18n="admin.reqLabel">উত্তর দিতে হবে — টিক / টাইপ / খাতা</label>
           <div class="row">
             <input type="number" name="req_mcq" id="f_req_mcq" value="8" min="0" style="width:70px">
             <input type="number" name="req_typed" id="f_req_typed" value="2" min="0" style="width:70px">
             <input type="number" name="req_khata" id="f_req_khata" value="1" min="0" style="width:70px">
           </div></div>
       </div>
-      <div class="field"><label>প্রতি প্রশ্নের নম্বর — টিক / টাইপ / খাতা</label>
+      <div class="field"><label data-i18n="admin.marksLabel">প্রতি প্রশ্নের নম্বর — টিক / টাইপ / খাতা</label>
         <div class="row">
           <input type="number" name="marks_mcq" id="f_mcq" value="3" min="0" style="width:70px">
           <input type="number" name="marks_typed" id="f_typed" value="6" min="0" style="width:70px">
           <input type="number" name="marks_khata" id="f_khata" value="14" min="0" style="width:70px">
           <span class="muted">মাসিক: ৩/৬/১৪ (=৫০) · সাময়িক: ৪/৫/১০ (=১০০)</span>
         </div></div>
-      <button class="btn btn-em" type="submit">পরীক্ষা তৈরি করুন</button>
+      <button class="btn btn-em" type="submit" data-i18n="admin.createExam">পরীক্ষা তৈরি করুন</button>
     </form></div>
     <div id="examList"></div>
     <div id="examDetail"></div>
-    <div class="card"><h3>খাতার ছবি — পুরোনো ছবি মোছা</h3>
+    <div class="card"><h3 data-i18n="admin.purgePhotos">খাতার ছবি — পুরোনো ছবি মোছা</h3>
       <p class="muted">খাতার ছবি ১ মাস পর আপনা-আপনি মুছে যায়। ১ মাসের বেশি পুরোনো ছবি এখনই মুছতে নিচের বোতাম চাপুন — নম্বর, মন্তব্য আর ফলাফল মোছা হবে না, শুধু ছবি মুছবে।</p>
-      <button class="btn btn-ghost" id="purgeBtn">পুরোনো খাতার ছবি মুছুন (১ মাসের বেশি পুরোনো)</button>
+      <button class="btn btn-ghost" id="purgeBtn" data-i18n="admin.purgePhotosBtn">পুরোনো খাতার ছবি মুছুন (১ মাসের বেশি পুরোনো)</button>
       <span class="muted" id="purgeMsg"></span>
     </div>
-    <div class="card"><h3>পরীক্ষার তথ্য — ১ বছরের পুরোনো তথ্য মোছা</h3>
+    <div class="card"><h3 data-i18n="admin.purgeData">পরীক্ষার তথ্য — ১ বছরের পুরোনো তথ্য মোছা</h3>
       <p class="muted">পরীক্ষার তথ্য ১ বছর পর আপনা-আপনি মুছে যায় — রেজাল্ট Edufy-তে থাকে। ১ বছরের বেশি পুরোনো পরীক্ষা, তার প্রশ্ন, জমা দেওয়া উত্তর আর খাতার ছবি এখনই মুছতে নিচের বোতাম চাপুন — ছাত্র-শিক্ষকের অ্যাকাউন্ট মোছা হবে না।</p>
-      <button class="btn btn-ghost" id="purgeDataBtn">১ বছরের পুরোনো পরীক্ষার তথ্য মুছুন</button>
+      <button class="btn btn-ghost" id="purgeDataBtn" data-i18n="admin.purgeDataBtn">১ বছরের পুরোনো পরীক্ষার তথ্য মুছুন</button>
       <span class="muted" id="purgeDataMsg"></span>
     </div>`;
   }
@@ -115,8 +120,8 @@
       <td>টিক ${bn(e.n_mcq)} · টাইপ ${bn(e.n_typed)} · খাতা ${bn(e.n_khata)}</td>
       <td>${parseSyllabus(e.syllabus) ? '<span class="badge badge-done">আছে ✓</span>' : '<span class="badge badge-closed">নেই</span>'}</td>
       <td>${bn(e.n_submitted)} / ${bn(e.n_attempts)}</td>
-      <td>${e.published ? '<span class="badge badge-open">প্রকাশিত</span>' : (e.publish_at ? '<span class="badge badge-soon">প্রকাশ হবে: ' + fmtDT(e.publish_at) + '</span>' : '<span class="badge badge-closed">অপ্রকাশিত</span>')}</td>
-      <td><button class="btn btn-ghost btn-sm" data-detail="${e.id}">বিস্তারিত</button></td>
+      <td>${e.published ? '<span class="badge badge-open">' + window.t('teacher.published') + '</span>' : (e.publish_at ? '<span class="badge badge-soon">প্রকাশ হবে: ' + fmtDT(e.publish_at) + '</span>' : '<span class="badge badge-closed">' + window.t('teacher.unpublished') + '</span>')}</td>
+      <td><button class="btn btn-ghost btn-sm" data-detail="${e.id}">${window.t('admin.view')}</button></td>
     </tr>`).join('') + '</tbody></table>' : '<p class="empty">এখনো কোনো পরীক্ষা তৈরি হয়নি।</p>';
     el.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', () => openExamDetail(b.dataset.detail)));
   }
@@ -136,12 +141,12 @@
         const o = JSON.parse(q.options_json || '{}');
         extra = `<br><span class="muted">ক) ${esc(o['ক'] || '')} · খ) ${esc(o['খ'] || '')} · গ) ${esc(o['গ'] || '')} · ঘ) ${esc(o['ঘ'] || '')} · সঠিক: ${esc(q.correct_answer)}</span>`;
       }
-      return `<tr><td>${esc(q.question)}${extra}</td><td>${TYPE_BN[q.type]}</td><td>${bn(q.marks)}</td>
-        <td><button class="btn btn-ghost btn-sm" data-del-q="${q.id}">মুছুন</button></td></tr>`;
+      return `<tr><td>${esc(q.question)}${extra}</td><td>${typeBn(q.type)}</td><td>${bn(q.marks)}</td>
+        <td><button class="btn btn-ghost btn-sm" data-del-q="${q.id}">${window.t('admin.delete')}</button></td></tr>`;
     };
     host.innerHTML = `<div class="card">
       <div class="row between"><h3>${esc(e.title)}</h3>
-      <button class="btn btn-ghost btn-sm" id="closeDetail">বন্ধ করুন</button></div>
+      <button class="btn btn-ghost btn-sm" id="closeDetail" data-i18n="admin.close">বন্ধ করুন</button></div>
       <p class="muted">${esc(e.type)} · ${esc(e.subject)} · ${fmtDT(e.start_at)} — ${fmtDT(e.end_at)} · ${bn(e.duration_min)} মিনিট</p>
       <p class="muted">নম্বর: টিক ${bn(e.marks_mcq)} · টাইপ ${bn(e.marks_typed)} · খাতা ${bn(e.marks_khata)} · উত্তর দিতে হবে: টিক ${bn(e.req_mcq)} · টাইপ ${bn(e.req_typed)} · খাতা ${bn(e.req_khata)}</p>
       <div class="row">
@@ -155,38 +160,38 @@
       <h2>পরীক্ষার তথ্য বদলান (রুটিন)</h2>
       <p class="muted">তারিখ, সময়, বিষয়, ধরণ বদলানো যাবে। পরীক্ষা শুরু হয়ে গেলে বিষয়/ধরণ আর বদলানো যাবে না — শুধু সময় বদলানো যাবে।</p>
       <form id="editForm">
-        <div class="field"><label>পরীক্ষার নাম</label><input name="title" value="${esc(e.title)}" required></div>
+        <div class="field"><label data-i18n="admin.examName">পরীক্ষার নাম</label><input name="title" value="${esc(e.title)}" required></div>
         <div class="grid2">
-          <div class="field"><label>পরীক্ষার ধরণ</label><select name="type">${['মাসিক', 'প্রথম সাময়িক', 'দ্বিতীয় সাময়িক', 'তৃতীয় সাময়িক'].map((t) => `<option ${t === e.type ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-          <div class="field"><label>বিষয় (বই)</label><select name="subject">${SUBJECTS.map((s) => `<option ${s === e.subject ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+          <div class="field"><label data-i18n="admin.examType">পরীক্ষার ধরণ</label><select name="type">${['মাসিক', 'প্রথম সাময়িক', 'দ্বিতীয় সাময়িক', 'তৃতীয় সাময়িক'].map((t) => `<option ${t === e.type ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+          <div class="field"><label data-i18n="admin.examSubject">বিষয় (বই)</label><select name="subject">${SUBJECTS.map((s) => `<option ${s === e.subject ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
         </div>
         <div class="grid2">
-          <div class="field"><label>শুরু (তারিখ ও সময়)</label><input type="datetime-local" name="start_at" value="${dtLocal(e.start_at)}" required></div>
-          <div class="field"><label>শেষ (তারিখ ও সময়)</label><input type="datetime-local" name="end_at" value="${dtLocal(e.end_at)}" required></div>
+          <div class="field"><label data-i18n="admin.start">শুরু (তারিখ ও সময়)</label><input type="datetime-local" name="start_at" value="${dtLocal(e.start_at)}" required></div>
+          <div class="field"><label data-i18n="admin.end">শেষ (তারিখ ও সময়)</label><input type="datetime-local" name="end_at" value="${dtLocal(e.end_at)}" required></div>
         </div>
-        <div class="field"><label>সময় (মিনিট)</label><input type="number" name="duration_min" value="${e.duration_min}" min="10" max="240" style="width:110px"></div>
+        <div class="field"><label data-i18n="admin.duration">সময় (মিনিট)</label><input type="number" name="duration_min" value="${e.duration_min}" min="10" max="240" style="width:110px"></div>
         <button class="btn btn-em btn-sm" type="submit">তথ্য জমা দিন</button>
       </form>
       <h2>সিলেবাস</h2>
       ${parseSyllabus(e.syllabus) ? syllabusHtml(parseSyllabus(e.syllabus)) : '<p class="muted">সিলেবাস দেওয়া হয়নি — শিক্ষক তাঁর প্যানেল থেকে দিতে পারেন, বা অফিস এখানে দিতে পারে।</p>'}
       <form id="sylForm">
         <div class="grid2">
-          <div class="field"><label>অধ্যায় (থেকে)</label><input name="from_chapter" required value="${esc((parseSyllabus(e.syllabus) || {}).from_chapter || '')}" placeholder="যেমন: ১ম অধ্যায়"></div>
-          <div class="field"><label>অধ্যায় (পর্যন্ত)</label><input name="to_chapter" required value="${esc((parseSyllabus(e.syllabus) || {}).to_chapter || '')}" placeholder="যেমন: ৩য় অধ্যায়"></div>
+          <div class="field"><label data-i18n="teacher.sylFrom">অধ্যায় (থেকে)</label><input name="from_chapter" required value="${esc((parseSyllabus(e.syllabus) || {}).from_chapter || '')}" placeholder="যেমন: ১ম অধ্যায়"></div>
+          <div class="field"><label data-i18n="teacher.sylTo">অধ্যায় (পর্যন্ত)</label><input name="to_chapter" required value="${esc((parseSyllabus(e.syllabus) || {}).to_chapter || '')}" placeholder="যেমন: ৩য় অধ্যায়"></div>
         </div>
-        <div class="field"><label>অধ্যায়ের নাম (ঐচ্ছিক)</label><input name="chapter_names" value="${esc((parseSyllabus(e.syllabus) || {}).chapter_names || '')}" placeholder="যেমন: আলিফ-বা ও হারাকাত, তানবীন, জযম"></div>
+        <div class="field"><label data-i18n="teacher.sylNames">অধ্যায়ের নাম (ঐচ্ছিক)</label><input name="chapter_names" value="${esc((parseSyllabus(e.syllabus) || {}).chapter_names || '')}" placeholder="যেমন: আলিফ-বা ও হারাকাত, তানবীন, জযম"></div>
         <div class="grid2">
-          <div class="field"><label>পৃষ্ঠা (থেকে, ঐচ্ছিক)</label><input name="pages_from" type="number" min="1" value="${(parseSyllabus(e.syllabus) || {}).pages_from || ''}" placeholder="১"></div>
-          <div class="field"><label>পৃষ্ঠা (পর্যন্ত, ঐচ্ছিক)</label><input name="pages_to" type="number" min="1" value="${(parseSyllabus(e.syllabus) || {}).pages_to || ''}" placeholder="১০"></div>
+          <div class="field"><label data-i18n="teacher.sylPagesFrom">পৃষ্ঠা (থেকে, ঐচ্ছিক)</label><input name="pages_from" type="number" min="1" value="${(parseSyllabus(e.syllabus) || {}).pages_from || ''}" placeholder="১"></div>
+          <div class="field"><label data-i18n="teacher.sylPagesTo">পৃষ্ঠা (পর্যন্ত, ঐচ্ছিক)</label><input name="pages_to" type="number" min="1" value="${(parseSyllabus(e.syllabus) || {}).pages_to || ''}" placeholder="১০"></div>
         </div>
-        <div class="field"><label>শিক্ষকের মতামত — কীভাবে পড়তে হবে (ঐচ্ছিক)</label><textarea name="advice" placeholder="যেমন: প্রতিদিন ১০ মিনিট করে পড়ুন।">${esc((parseSyllabus(e.syllabus) || {}).advice || '')}</textarea></div>
+        <div class="field"><label data-i18n="teacher.sylAdvice">শিক্ষকের মতামত — কীভাবে পড়তে হবে (ঐচ্ছিক)</label><textarea name="advice" placeholder="যেমন: প্রতিদিন ১০ মিনিট করে পড়ুন।">${esc((parseSyllabus(e.syllabus) || {}).advice || '')}</textarea></div>
         <div class="row">
-          <button class="btn btn-em btn-sm" type="submit">সিলেবাস জমা দিন</button>
-          ${parseSyllabus(e.syllabus) ? '<button class="btn btn-ghost btn-sm" type="button" id="sylClear">সিলেবাস মুছুন</button>' : ''}
+          <button class="btn btn-em btn-sm" type="submit" data-i18n="teacher.sylSubmit">সিলেবাস জমা দিন</button>
+          ${parseSyllabus(e.syllabus) ? '<button class="btn btn-ghost btn-sm" type="button" id="sylClear" data-i18n="teacher.sylClear">সিলেবাস মুছুন</button>' : ''}
         </div>
       </form>
       <h2>প্রশ্ন (${bn(qs.length)}টি)</h2>
-      ${qs.length ? `<table class="tbl"><thead><tr><th>প্রশ্ন</th><th>ধরণ</th><th>নম্বর</th><th></th></tr></thead><tbody>
+      ${qs.length ? `<table class="tbl"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th><th></th></tr></thead><tbody>
         ${byType.mcq.map(qRow).join('')}${byType.typed.map(qRow).join('')}${byType.khata.map(qRow).join('')}</tbody></table>` : '<p class="empty">এখনো কোনো প্রশ্ন বসানো হয়নি — নিচে Excel দিয়ে বসান, বা হাতে লিখুন।</p>'}
       <h2>Excel দিয়ে প্রশ্ন বসান</h2>
       <p class="muted">নমুনা ফাইল: <a href="/exam/assets/IOMBD_Exam_Question_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — ওই ফাইলে প্রশ্ন লিখে এখানে আপলোড করুন।</p>
@@ -297,7 +302,7 @@
     });
     document.getElementById('xlsxUpload').addEventListener('click', async () => {
       const file = document.getElementById('xlsxFile').files[0];
-      if (!file) { window.toast('প্রথমে Excel ফাইল বেছে নিন।', true); return; }
+      if (!file) { window.toast(window.t('admin.chooseFile'), true); return; }
       const fd = new FormData();
       fd.append('file', file);
       try {
@@ -306,9 +311,9 @@
         const prev = document.getElementById('xlsxPreview');
         prev.innerHTML = `<div class="card" style="margin-top:12px">
           <h3>যাচাই শেষ — ${bn(importPreview.length)}টি প্রশ্ন পাওয়া গেছে</h3>
-          ${d.errors && d.errors.length ? `<p style="color:#8c1d1d">${d.errors.map(esc).join('<br>')}</p>` : '<p class="muted">কোনো ভুল নেই।</p>'}
-          ${importPreview.length ? `<table class="tbl"><thead><tr><th>প্রশ্ন</th><th>ধরণ</th><th>নম্বর</th></tr></thead><tbody>
-            ${importPreview.map((q) => `<tr><td>${esc(q.question)}</td><td>${TYPE_BN[q.type]}</td><td>${bn(q.marks)}</td></tr>`).join('')}</tbody></table>
+          ${d.errors && d.errors.length ? `<p style="color:#8c1d1d">${d.errors.map(esc).join('<br>')}</p>` : '<p class="muted">' + window.t('admin.noErrors') + '</p>'}
+          ${importPreview.length ? `<table class="tbl"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th></tr></thead><tbody>
+            ${importPreview.map((q) => `<tr><td>${esc(q.question)}</td><td>${typeBn(q.type)}</td><td>${bn(q.marks)}</td></tr>`).join('')}</tbody></table>
           <button class="btn btn-em" id="xlsxConfirm" style="margin-top:12px">নিশ্চিত করুন — ${bn(importPreview.length)}টি প্রশ্ন বসান</button>` : ''}
         </div>`;
         const c = document.getElementById('xlsxConfirm');
@@ -319,6 +324,7 @@
         });
       } catch (ex) { window.toast(ex.message, true); }
     });
+    if (window.applyExamLang) window.applyExamLang();
     host.scrollIntoView({ behavior: 'smooth' });
   }
 
@@ -333,7 +339,7 @@
     const d = await window.api('/api/admin/bank?' + q.toString());
     const exams = await window.api('/api/admin/exams');
     const examOpts = exams.exams.map((e) => `<option value="${e.id}">${esc(e.title)}</option>`).join('');
-    host.innerHTML = `<div class="card"><h3>প্রশ্ন ব্যাংক (${bn(d.questions.length)}টি প্রশ্ন)</h3>
+    host.innerHTML = `<div class="card"><h3>${window.t('admin.bankTitle')} (${bn(d.questions.length)}টি প্রশ্ন)</h3>
       <p class="muted">একবার আপলোড করা প্রশ্ন এখানে জমা থাকে — পরের পরীক্ষায় আবার ব্যবহার করতে পারবেন।</p>
       <div class="row">
         <select id="bankSubject"><option value="">সব বিষয়</option>${SUBJECTS.map((s) => `<option ${s === subj ? 'selected' : ''}>${s}</option>`).join('')}</select>
@@ -343,8 +349,8 @@
           <option value="khata" ${type === 'khata' ? 'selected' : ''}>খাতা (ছবি)</option></select>
         <button class="btn btn-ghost btn-sm" id="bankFilter">দেখুন</button>
       </div></div>
-      ${d.questions.length ? `<table class="tbl card"><thead><tr><th>প্রশ্ন</th><th>বিষয়</th><th>ধরণ</th><th>নম্বর</th><th>পরীক্ষায় বসান</th><th></th></tr></thead><tbody>
-        ${d.questions.map((x) => `<tr><td>${esc(x.question)}</td><td>${esc(x.subject)}</td><td>${TYPE_BN[x.type]}</td><td>${bn(x.marks)}</td>
+      ${d.questions.length ? `<table class="tbl card"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>বিষয়</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th><th>পরীক্ষায় বসান</th><th></th></tr></thead><tbody>
+        ${d.questions.map((x) => `<tr><td>${esc(x.question)}</td><td>${esc(x.subject)}</td><td>${typeBn(x.type)}</td><td>${bn(x.marks)}</td>
         <td><div class="row"><select data-copy-exam="${x.id}">${examOpts}</select>
         <button class="btn btn-em btn-sm" data-copy="${x.id}">বসান</button></div></td>
         <td><button class="btn btn-ghost btn-sm" data-unbank="${x.id}">সরান</button></td></tr>`).join('')}
@@ -368,7 +374,7 @@
   async function loadUsers() {
     const host = document.getElementById('tab-users');
     const d = await window.api('/api/admin/users');
-    host.innerHTML = `<div class="card"><h3>নতুন ব্যবহারকারী বানান</h3>
+    host.innerHTML = `<div class="card"><h3 data-i18n="admin.usersTitle">নতুন ব্যবহারকারী বানান</h3>
       <form id="userForm">
         <div class="grid2">
           <div class="field"><label>আইডি (লগইনের জন্য)</label><input name="id" required placeholder="ছাত্র: S101 · শিক্ষক: T101"></div>
@@ -378,7 +384,7 @@
           <div class="field"><label>ভূমিকা</label><select name="role" id="uRole">
             <option value="student">শিক্ষার্থী</option><option value="teacher">শিক্ষক</option><option value="admin">অ্যাডমিন (অফিস)</option>
           </select></div>
-          <div class="field"><label>পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label><input name="password" required minlength="6"></div>
+          <div class="field"><label>পাসওয়ার্ড — শিক্ষার্থীর জন্য খালি রাখা যায় (সে প্রথম লগইনে নিজে তৈরি করবে); শিক্ষক/অ্যাডমিনের জন্য আবশ্যক, কমপক্ষে ৬ অক্ষর</label><input name="password" minlength="6"></div>
         </div>
         <div class="grid2">
           <div class="field" id="uYearWrap"><label>বর্ষ</label><select name="year"><option>১ম বর্ষ</option></select></div>
@@ -387,12 +393,14 @@
         </div>
         <button class="btn btn-em" type="submit">ব্যবহারকারী বানান</button>
       </form></div>
-      <table class="tbl card"><thead><tr><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>বর্ষ / বিষয়</th><th></th></tr></thead><tbody>
+      <table class="tbl card"><thead><tr><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>বর্ষ / বিষয়</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
       ${d.users.map((u) => `<tr><td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td>
         <td>${u.role === 'admin' ? 'অ্যাডমিন' : u.role === 'teacher' ? 'শিক্ষক' : 'শিক্ষার্থী'}</td>
         <td>${esc(u.year || u.subject || '—')}</td>
-        <td><button class="btn btn-ghost btn-sm" data-reset="${u.id}">পাসওয়ার্ড বদলান</button>
-        <button class="btn btn-ghost btn-sm" data-del-user="${u.id}" style="color:#8c1d1d">মুছুন</button></td></tr>`).join('')}
+        <td>${u.has_password ? '<span class="badge badge-done">আছে ✓</span>' : '<span class="badge badge-closed">তৈরি হয়নি</span>'}</td>
+        <td><button class="btn btn-ghost btn-sm" data-clear="${u.id}">পাসওয়ার্ড মুছুন</button>
+        <button class="btn btn-ghost btn-sm" data-reset="${u.id}">অস্থায়ী পাসওয়ার্ড</button>
+        <button class="btn btn-ghost btn-sm" data-del-user="${u.id}" style="color:#8c1d1d">${window.t('admin.delete')}</button></td></tr>`).join('')}
       </tbody></table>`;
     document.getElementById('uRole').addEventListener('change', (e) => {
       const r = e.target.value;
@@ -410,12 +418,20 @@
         window.toast('ব্যবহারকারী বানানো হয়েছে।'); loadUsers();
       } catch (ex) { window.toast(ex.message, true); }
     });
+    host.querySelectorAll('[data-clear]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('এই ব্যবহারকারীর পাসওয়ার্ড মুছে যাবে — পরের লগইনে সে নতুন পাসওয়ার্ড তৈরি করবে। নিশ্চিত তো?')) return;
+      try {
+        await window.api(`/api/admin/users/${b.dataset.clear}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clear_password: true }) });
+        window.toast('পাসওয়ার্ড মোছা হয়েছে — ব্যবহারকারী পরের লগইনে নতুন পাসওয়ার্ড তৈরি করবে।');
+        loadUsers();
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
     host.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
-      const pw = prompt('নতুন পাসওয়ার্ড লিখুন (কমপক্ষে ৬ অক্ষর):');
+      const pw = prompt('অস্থায়ী পাসওয়ার্ড লিখুন (কমপক্ষে ৬ অক্ষর) — ব্যবহারকারীকে জানিয়ে দিন, সে পরে নিজে বদলাতে পারবে:');
       if (!pw) return;
       try {
         await window.api(`/api/admin/users/${b.dataset.reset}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pw }) });
-        window.toast('পাসওয়ার্ড বদলানো হয়েছে।');
+        window.toast('অস্থায়ী পাসওয়ার্ড দেওয়া হয়েছে।');
       } catch (ex) { window.toast(ex.message, true); }
     }));
     host.querySelectorAll('[data-del-user]').forEach((b) => b.addEventListener('click', async () => {
@@ -425,15 +441,53 @@
         window.toast('মোছা হয়েছে।'); loadUsers();
       } catch (ex) { window.toast(ex.message, true); }
     }));
+    if (window.applyExamLang) window.applyExamLang();
+  }
+
+  // ---------- student import tab ----------
+  // Edufy থেকে ডাউনলোড করা শিক্ষার্থীর তালিকা (Excel: Edufy ID, নাম, বর্ষ)
+  // আপলোড করলে নতুন শিক্ষার্থীর অ্যাকাউন্ট হয় (পাসওয়ার্ড ছাড়া — সে প্রথম
+  // লগইনে নিজে তৈরি করবে); পুরোনো আইডি থাকলে নাম/বর্ষ আপডেট হয়, কিন্তু
+  // পাসওয়ার্ডে কখনো হাত দেওয়া হয় না।
+  async function loadImport() {
+    const host = document.getElementById('tab-import');
+    host.innerHTML = `<div class="card"><h3 data-i18n="admin.importTitle">শিক্ষার্থী আমদানি (Excel)</h3>
+      <p class="muted">Edufy থেকে শিক্ষার্থীর আইডি, নাম আর বর্ষ Excel ফাইলে ডাউনলোড করে এখানে আপলোড করুন। নমুনা ফাইল: <a href="/exam/assets/IOMBD_Student_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন। শিরোনাম বাংলায় বা ইংরেজিতে লেখা যায় (Edufy ID / আইডি, নাম / Name, বর্ষ / Class)।</p>
+      <p class="muted">নতুন শিক্ষার্থীর অ্যাকাউন্ট হবে <b>পাসওয়ার্ড ছাড়া</b> — সে প্রথম লগইনে নিজে পাসওয়ার্ড তৈরি করবে। আইডি আগেই থাকলে শুধু নাম আর বর্ষ আপডেট হবে — <b>পুরোনো পাসওয়ার্ডে হাত দেওয়া হবে না</b>।</p>
+      <div class="row"><input type="file" id="stuFile" accept=".xlsx">
+      <button class="btn btn-em btn-sm" id="stuUpload">${window.t('admin.upload')}</button></div>
+      <div id="stuResult"></div>
+    </div>`;
+    document.getElementById('stuUpload').addEventListener('click', async () => {
+      const file = document.getElementById('stuFile').files[0];
+      if (!file) { window.toast(window.t('admin.chooseFile'), true); return; }
+      const out = document.getElementById('stuResult');
+      out.innerHTML = '<p class="muted">' + window.t('admin.uploading') + '</p>';
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const d = await window.apiRaw('/api/admin/users/import', { method: 'POST', body: fd }).then((r) => r.json());
+        out.innerHTML = `<div class="card" style="margin-top:12px">
+          <h3>${window.t('admin.importDone')}</h3>
+          <p>✅ নতুন: <b>${bn(d.added || 0)} জন</b> · আপডেট: <b>${bn(d.updated || 0)} জন</b> · বাদ গেছে: <b>${bn(d.skipped || 0)} সারি</b></p>
+          ${d.errors && d.errors.length ? `<p style="color:#8c1d1d">${d.errors.map(esc).join('<br>')}</p>` : '<p class="muted">কোনো ভুল নেই — নতুন শিক্ষার্থীরা প্রথম লগইনে নিজের পাসওয়ার্ড তৈরি করতে পারবে।</p>'}
+        </div>`;
+        window.toast(`আমদানি শেষ — নতুন ${bn(d.added || 0)} জন, আপডেট ${bn(d.updated || 0)} জন।`);
+      } catch (ex) {
+        out.innerHTML = '';
+        window.toast(ex.message, true);
+      }
+    });
+    if (window.applyExamLang) window.applyExamLang();
   }
 
   // ---------- results tab ----------
   async function loadResultsTab() {
     const host = document.getElementById('tab-results');
     const exams = await window.api('/api/admin/exams');
-    host.innerHTML = `<div class="card"><h3>ফলাফল দেখুন</h3>
+    host.innerHTML = `<div class="card"><h3 data-i18n="admin.resultsTitle">ফলাফল দেখুন</h3>
       <div class="row"><select id="resExam">${exams.exams.map((e) => `<option value="${e.id}">${esc(e.title)}</option>`).join('')}</select>
-      <button class="btn btn-em btn-sm" id="resLoad">ফলাফল দেখুন</button>
+      <button class="btn btn-em btn-sm" id="resLoad">${window.t('admin.resultsTitle')}</button>
       <a class="btn btn-ghost btn-sm" id="resCsv" href="#">CSV ডাউনলোড</a></div></div>
       <div id="resSheet"></div>`;
     const load = async () => {
@@ -454,6 +508,7 @@
     };
     document.getElementById('resLoad').addEventListener('click', load);
     if (exams.exams.length) load();
+    if (window.applyExamLang) window.applyExamLang();
   }
 
   // ---------- class results sheet tab ----------
@@ -554,13 +609,13 @@
     sheetExams = exams.exams || [];
     const years = [...new Set(sheetExams.map((e) => e.year))].sort();
     if (!years.length) years.push('১ম বর্ষ');
-    host.innerHTML = `<div class="card"><h3>শ্রেণির ফলাফল — একসাথে সব বিষয়</h3>
+    host.innerHTML = `<div class="card"><h3 data-i18n="admin.sheetTitle">শ্রেণির ফলাফল — একসাথে সব বিষয়</h3>
       <p class="muted">বর্ষ, পরীক্ষার ধরণ আর পর্ব বেছে নিলে ওই শ্রেণির সব শিক্ষার্থীর সব বিষয়ের নম্বর একসাথে এক টেবিলে দেখা যাবে। পরীক্ষা না দিলে “—” দেখাবে (শূন্য নয়)। পাস/ফেলের আলাদা কলাম নেই — পাস নম্বরের নিচের নম্বর লাল রঙে দেখানো হয়।</p>
       <div class="row">
         <select id="sheetYear">${years.map((y) => `<option>${esc(y)}</option>`).join('')}</select>
         <select id="sheetType">${SHEET_TYPES.map((t) => `<option>${t}</option>`).join('')}</select>
         <select id="sheetPeriod"></select>
-        <button class="btn btn-em btn-sm" id="sheetLoad">ফলাফল দেখুন</button>
+        <button class="btn btn-em btn-sm" id="sheetLoad">${window.t('admin.resultsTitle')}</button>
       </div></div>
       <div id="sheetOut"></div>`;
     const rebuildPeriods = () => {
@@ -610,13 +665,285 @@
         document.getElementById('sheetDocBtn').addEventListener('click', downloadSheetDoc);
       } catch (ex) { window.toast(ex.message, true); }
     });
+    if (window.applyExamLang) window.applyExamLang();
   }
+
+  // ---------- books tab (PDF downloads, Google Drive links only) ----------
+  // Books stay in Google Drive — the app stores only the link (normalised
+  // to the direct-download form uc?export=download&id=...). No file is
+  // uploaded to the server, no cover image. Students see only their own
+  // year's books; teachers see nothing (no access — Nazrin, 2026-12-05).
+  // Add one by one here, or import
+  // many at once from Excel (বইয়ের নাম, বর্ষ, Drive লিংক).
+  let editingBookId = null;
+
+  function bookYearOptions(selected) {
+    return window.YEAR_NAMES.map((n, i) => `<option value="${i + 1}" ${i + 1 === selected ? 'selected' : ''}>${n}</option>`).join('');
+  }
+
+  async function loadBooksTab() {
+    const host = document.getElementById('tab-books');
+    const d = await window.api('/api/admin/books');
+    const books = d.books || [];
+    host.innerHTML = `<div class="card"><h3 data-i18n="admin.booksTitle">নতুন বই যোগ করুন</h3>
+      <p class="muted">বই Google Drive-এ থাকে — এখানে শুধু বইয়ের নাম, বর্ষ আর Drive-এর লিংক দিন। লিংক যেকোনো রকমের হতে পারে (শেয়ার লিংক, open?id= লিংক, বা শুধু ফাইলের আইডি) — অ্যাপ নিজে থেকে সরাসরি ডাউনলোডের লিংকে বদলে নেবে। বইয়ের ছবি লাগবে না — শুধু নাম আর ডাউনলোড বোতাম দেখাবে।</p>
+      <form id="bookForm">
+        <div class="grid2">
+          <div class="field"><label>বইয়ের নাম</label><input name="title" required placeholder="যেমন: কাফিয়া"></div>
+          <div class="field"><label>বর্ষ</label><select name="year">${bookYearOptions(1)}</select></div>
+        </div>
+        <div class="field"><label>Google Drive লিংক</label><input name="drive_link" required placeholder="যেমন: https://drive.google.com/file/d/XXXX/view?usp=sharing"></div>
+        <div class="field"><label>ক্রম (ঐচ্ছিক — ছোট সংখ্যার বই আগে দেখাবে)</label><input name="sort_order" type="number" value="0" style="width:110px"></div>
+        <div class="row">
+          <button class="btn btn-em" type="submit" id="bookSubmit" data-i18n="admin.bookAdd">বই যোগ করুন</button>
+          <button class="btn btn-ghost" type="button" id="bookCancel" hidden data-i18n="admin.cancel">বাতিল</button>
+        </div>
+      </form></div>
+      <div class="card"><h3 data-i18n="admin.booksImportTitle">Excel দিয়ে অনেক বই একসাথে বসান</h3>
+        <p class="muted">নমুনা ফাইল: <a href="/exam/assets/IOMBD_Book_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন (বইয়ের নাম, বর্ষ, Drive লিংক)। একই নাম+বর্ষের বই আগেই থাকলে শুধু তার লিংক আপডেট হবে — দুবার হবে না।</p>
+        <div class="row"><input type="file" id="bookFile" accept=".xlsx">
+        <button class="btn btn-em btn-sm" id="bookUpload">${window.t('admin.upload')}</button></div>
+        <div id="bookImportResult"></div>
+      </div>
+      ${books.length ? `<table class="tbl card"><thead><tr><th>বই</th><th>বর্ষ</th><th>ডাউনলোড লিংক</th><th></th></tr></thead><tbody>
+        ${books.map((b) => `<tr><td><b>${esc(b.title)}</b></td><td>${esc(b.year_name)}</td>
+        <td><a href="${esc(b.drive_link)}" target="_blank" rel="noopener">ডাউনলোড লিংক</a></td>
+        <td><button class="btn btn-ghost btn-sm" data-edit-book="${b.id}">${window.t('admin.edit')}</button>
+        <button class="btn btn-ghost btn-sm" data-del-book="${b.id}" style="color:#8c1d1d">${window.t('admin.delete')}</button></td></tr>`).join('')}
+      </tbody></table>` : '<p class="empty">' + window.t('admin.noBooks') + '</p>'}`;
+
+    const form = document.getElementById('bookForm');
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const payload = {
+        title: f.get('title'),
+        year: Number(f.get('year')),
+        drive_link: f.get('drive_link'),
+        sort_order: Number(f.get('sort_order') || 0),
+      };
+      try {
+        if (editingBookId) {
+          await window.api(`/api/admin/books/${editingBookId}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+          window.toast(window.t('admin.bookEdited'));
+        } else {
+          await window.api('/api/admin/books', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+          window.toast(window.t('admin.bookAdded'));
+        }
+        editingBookId = null;
+        loadBooksTab();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    document.getElementById('bookCancel').addEventListener('click', () => {
+      editingBookId = null;
+      loadBooksTab();
+    });
+    document.getElementById('bookUpload').addEventListener('click', async () => {
+      const file = document.getElementById('bookFile').files[0];
+      if (!file) { window.toast(window.t('admin.chooseFile'), true); return; }
+      const out = document.getElementById('bookImportResult');
+      out.innerHTML = '<p class="muted">' + window.t('admin.uploading') + '</p>';
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const r = await window.apiRaw('/api/admin/books/import', { method: 'POST', body: fd }).then((x) => x.json());
+        const resultHtml = `<div class="card" style="margin-top:12px">
+          <h3>${window.t('admin.importDone')}</h3>
+          <p>✅ নতুন: <b>${bn(r.added || 0)}টি</b> · আপডেট: <b>${bn(r.updated || 0)}টি</b> · বাদ গেছে: <b>${bn(r.skipped || 0)} সারি</b></p>
+          ${r.errors && r.errors.length ? `<p style="color:#8c1d1d">${r.errors.map(esc).join('<br>')}</p>` : '<p class="muted">' + window.t('admin.noErrors') + '</p>'}
+        </div>`;
+        out.innerHTML = resultHtml;
+        window.toast(`আমদানি শেষ — নতুন ${bn(r.added || 0)}টি, আপডেট ${bn(r.updated || 0)}টি।`);
+        // Refresh the table, but keep the import result visible: the
+        // re-render rebuilds the whole tab (including an empty result
+        // box), so restore the result into the fresh box afterwards.
+        await loadBooksTab();
+        const fresh = document.getElementById('bookImportResult');
+        if (fresh) fresh.innerHTML = resultHtml;
+      } catch (ex) {
+        out.innerHTML = '';
+        window.toast(ex.message, true);
+      }
+    });
+    host.querySelectorAll('[data-edit-book]').forEach((b) => b.addEventListener('click', () => {
+      const book = books.find((x) => x.id === b.dataset.editBook);
+      if (!book) return;
+      editingBookId = book.id;
+      form.title.value = book.title;
+      form.year.value = String(book.year);
+      form.drive_link.value = book.drive_link;
+      form.sort_order.value = book.sort_order ?? 0;
+      document.getElementById('bookSubmit').textContent = window.t('admin.bookEdit');
+      document.getElementById('bookCancel').hidden = false;
+      form.scrollIntoView({ behavior: 'smooth' });
+    }));
+    host.querySelectorAll('[data-del-book]').forEach((b) => b.addEventListener('click', async () => {
+      const book = books.find((x) => x.id === b.dataset.delBook);
+      if (!confirm(`‘${book ? book.title : ''}’ বইটি মুছবেন তো? Drive-এর আসল ফাইল মোছা হবে না — শুধু এখান থেকে লিংকটা যাবে।`)) return;
+      try {
+        await window.api(`/api/admin/books/${b.dataset.delBook}`, { method: 'DELETE' });
+        window.toast(window.t('admin.bookDeleted'));
+        loadBooksTab();
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
+    if (window.applyExamLang) window.applyExamLang();
+  }
+
+  // ---------- recordings tab (class recordings, YouTube links only) ----------
+  // The office picks the BOOK and the DATE, then pastes that day's YouTube
+  // link. Students see only their own year's recordings; teachers see
+  // nothing (no access — Nazrin, 2026-12-05). Add one by one here, or
+  // import many at once from Excel (কিতাব, বর্ষ, তারিখ, YouTube লিংক).
+  let editingRecId = null;
+
+  async function loadRecordingsTab() {
+    const host = document.getElementById('tab-recordings');
+    const d = await window.api('/api/admin/recordings');
+    const recs = d.recordings || [];
+    const bookNames = [...new Set(recs.map((r) => r.book))].sort();
+    host.innerHTML = `<div class="card"><h3 data-i18n="admin.recTitle">নতুন রেকর্ড যোগ করুন</h3>
+      <p class="muted">কিতাব আর ক্লাসের তারিখ বেছে নিন, তারপর ওই দিনের ক্লাসের YouTube লিংক দিন। ছাত্ররা নিজের বর্ষের রেকর্ড দেখবে — কিতাব বেছে নিলে ওই কিতাবের সব তারিখের রেকর্ড আসবে, প্রত্যেক তারিখের পাশে “রেকর্ড দেখুন” বোতাম থাকবে।</p>
+      <form id="recForm">
+        <div class="grid2">
+          <div class="field"><label data-i18n="admin.recBook">কিতাব</label>
+            <input name="book" list="recBookList" required placeholder="যেমন: কাফিয়া">
+            <datalist id="recBookList">${bookNames.map((b) => `<option value="${esc(b)}">`).join('')}</datalist></div>
+          <div class="field"><label>বর্ষ</label><select name="year">${bookYearOptions(1)}</select></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label data-i18n="admin.recDate">ক্লাসের তারিখ</label><input type="date" name="class_date" required></div>
+          <div class="field"><label>ক্রম (ঐচ্ছিক — ছোট সংখ্যার রেকর্ড আগে দেখাবে)</label><input name="sort_order" type="number" value="0" style="width:110px"></div>
+        </div>
+        <div class="field"><label data-i18n="admin.recLink">YouTube লিংক</label><input name="youtube_link" required placeholder="যেমন: https://www.youtube.com/watch?v=XXXXXXXXXXX"></div>
+        <div class="row">
+          <button class="btn btn-em" type="submit" id="recSubmit" data-i18n="admin.recAdd">রেকর্ড যোগ করুন</button>
+          <button class="btn btn-ghost" type="button" id="recCancel" hidden data-i18n="admin.cancel">বাতিল</button>
+        </div>
+      </form></div>
+      <div class="card"><h3 data-i18n="admin.recImportTitle">Excel দিয়ে অনেক রেকর্ড একসাথে বসান</h3>
+        <p class="muted">নমুনা ফাইল: <a href="/exam/assets/IOMBD_Recording_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন (কিতাব, বর্ষ, তারিখ, YouTube লিংক)। একই কিতাব+বর্ষ+তারিখের রেকর্ড আগেই থাকলে শুধু তার লিংক আপডেট হবে — দুবার হবে না।</p>
+        <div class="row"><input type="file" id="recFile" accept=".xlsx">
+        <button class="btn btn-em btn-sm" id="recUpload">${window.t('admin.upload')}</button></div>
+        <div id="recImportResult"></div>
+      </div>
+      ${recs.length ? `<table class="tbl card"><thead><tr><th>কিতাব</th><th>বর্ষ</th><th>তারিখ</th><th>লিংক</th><th></th></tr></thead><tbody>
+        ${recs.map((r) => `<tr><td><b>${esc(r.book)}</b></td><td>${esc(r.year_name)}</td>
+        <td>${esc(window.fmtDay(r.class_date + 'T00:00:00Z'))}</td>
+        <td><a href="${esc(r.youtube_link)}" target="_blank" rel="noopener">রেকর্ড দেখুন</a></td>
+        <td><button class="btn btn-ghost btn-sm" data-edit-rec="${r.id}">${window.t('admin.edit')}</button>
+        <button class="btn btn-ghost btn-sm" data-del-rec="${r.id}" style="color:#8c1d1d">${window.t('admin.delete')}</button></td></tr>`).join('')}
+      </tbody></table>` : '<p class="empty">' + window.t('admin.noRecs') + '</p>'}`;
+
+    const form = document.getElementById('recForm');
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const payload = {
+        book: f.get('book'),
+        year: Number(f.get('year')),
+        class_date: f.get('class_date'),
+        youtube_link: f.get('youtube_link'),
+        sort_order: Number(f.get('sort_order') || 0),
+      };
+      try {
+        if (editingRecId) {
+          await window.api(`/api/admin/recordings/${editingRecId}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+          window.toast(window.t('admin.recEdited'));
+        } else {
+          await window.api('/api/admin/recordings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+          window.toast(window.t('admin.recAdded'));
+        }
+        editingRecId = null;
+        loadRecordingsTab();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    document.getElementById('recCancel').addEventListener('click', () => {
+      editingRecId = null;
+      loadRecordingsTab();
+    });
+    document.getElementById('recUpload').addEventListener('click', async () => {
+      const file = document.getElementById('recFile').files[0];
+      if (!file) { window.toast(window.t('admin.chooseFile'), true); return; }
+      const out = document.getElementById('recImportResult');
+      out.innerHTML = '<p class="muted">' + window.t('admin.uploading') + '</p>';
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const r = await window.apiRaw('/api/admin/recordings/import', { method: 'POST', body: fd }).then((x) => x.json());
+        const resultHtml = `<div class="card" style="margin-top:12px">
+          <h3>${window.t('admin.importDone')}</h3>
+          <p>✅ নতুন: <b>${bn(r.added || 0)}টি</b> · আপডেট: <b>${bn(r.updated || 0)}টি</b> · বাদ গেছে: <b>${bn(r.skipped || 0)} সারি</b></p>
+          ${r.errors && r.errors.length ? `<p style="color:#8c1d1d">${r.errors.map(esc).join('<br>')}</p>` : '<p class="muted">' + window.t('admin.noErrors') + '</p>'}
+        </div>`;
+        out.innerHTML = resultHtml;
+        window.toast(`আমদানি শেষ — নতুন ${bn(r.added || 0)}টি, আপডেট ${bn(r.updated || 0)}টি।`);
+        // Refresh the table, but keep the import result visible: the
+        // re-render rebuilds the whole tab (including an empty result
+        // box), so restore the result into the fresh box afterwards.
+        await loadRecordingsTab();
+        const fresh = document.getElementById('recImportResult');
+        if (fresh) fresh.innerHTML = resultHtml;
+      } catch (ex) {
+        out.innerHTML = '';
+        window.toast(ex.message, true);
+      }
+    });
+    host.querySelectorAll('[data-edit-rec]').forEach((b) => b.addEventListener('click', () => {
+      const rec = recs.find((x) => x.id === b.dataset.editRec);
+      if (!rec) return;
+      editingRecId = rec.id;
+      form.book.value = rec.book;
+      form.year.value = String(rec.year);
+      form.class_date.value = rec.class_date;
+      form.youtube_link.value = rec.youtube_link;
+      form.sort_order.value = rec.sort_order ?? 0;
+      document.getElementById('recSubmit').textContent = window.t('admin.recEdit');
+      document.getElementById('recCancel').hidden = false;
+      form.scrollIntoView({ behavior: 'smooth' });
+    }));
+    host.querySelectorAll('[data-del-rec]').forEach((b) => b.addEventListener('click', async () => {
+      const rec = recs.find((x) => x.id === b.dataset.delRec);
+      if (!confirm(`‘${rec ? rec.book : ''}’ (${rec ? rec.class_date : ''})-এর রেকর্ডটি মুছবেন তো? YouTube-এর আসল ভিডিও মোছা হবে না — শুধু এখান থেকে লিংকটা যাবে।`)) return;
+      try {
+        await window.api(`/api/admin/recordings/${b.dataset.delRec}`, { method: 'DELETE' });
+        window.toast(window.t('admin.recDeleted'));
+        loadRecordingsTab();
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
+    if (window.applyExamLang) window.applyExamLang();
+  }
+
+  // Language toggle: re-render the current tab in the new language.
+  // The exams-tab form is never re-rendered (its labels swap in place via
+  // data-i18n); only the exams list reloads. Tabs with a create/edit form
+  // (users, books, recordings) re-render only when the form is empty —
+  // never wipe what the admin has typed. The exam-detail view is not
+  // re-rendered (it has edit forms); it translates on its next open.
+  function adminFormHasInput(form) {
+    if (!form) return false;
+    return [...form.querySelectorAll('input, textarea')].some((el) => {
+      if (el.type === 'file' || el.type === 'hidden') return false;
+      if (el.type === 'number') return el.value !== '' && el.value !== '0';
+      return el.value.trim() !== '';
+    });
+  }
+  if (window.onExamLangChange) window.onExamLangChange(() => {
+    if (currentTab === 'exams') { loadExams(); return; }
+    if (currentTab === 'bank') { loadBank(); return; }
+    if (currentTab === 'import') { loadImport(); return; }
+    if (currentTab === 'results') { loadResultsTab(); return; }
+    if (currentTab === 'sheet') { loadSheetTab(); return; }
+    if (currentTab === 'users' && !adminFormHasInput(document.getElementById('userForm'))) { loadUsers(); return; }
+    if (currentTab === 'books' && !adminFormHasInput(document.getElementById('bookForm'))) { loadBooksTab(); return; }
+    if (currentTab === 'recordings' && !adminFormHasInput(document.getElementById('recForm'))) { loadRecordingsTab(); return; }
+  });
 
   // ---------- boot ----------
   async function boot() {
     const user = await window.guard(['admin']);
     const host = document.getElementById('tab-exams');
     host.innerHTML = examFormHtml();
+    if (window.applyExamLang) window.applyExamLang();
     document.getElementById('examType').addEventListener('change', applyDefaults);
     document.getElementById('examForm').addEventListener('submit', async (e) => {
       e.preventDefault();

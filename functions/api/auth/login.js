@@ -8,6 +8,11 @@ export async function onRequestPost(context) {
   if (!data || !data.id || !data.password) return error('আইডি ও পাসওয়ার্ড দিন।', 400);
   const user = await env.EXAM_DB.prepare('SELECT * FROM users WHERE id = ?').bind(String(data.id).trim()).first();
   if (!user) return error('আইডি বা পাসওয়ার্ড ভুল।', 401);
+  // Imported students (and accounts whose password the office cleared) have
+  // no password yet — they set it on first login, not here.
+  if (!user.password_hash) {
+    return json({ error: 'পাসওয়ার্ড এখনো তৈরি হয়নি — প্রথমে নতুন পাসওয়ার্ড তৈরি করুন।', code: 'password_not_set' }, 409);
+  }
   const hash = await hashPassword(user.salt, String(data.password));
   if (hash !== user.password_hash) return error('আইডি বা পাসওয়ার্ড ভুল।', 401);
   const token = randomToken();

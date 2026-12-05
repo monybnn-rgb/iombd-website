@@ -12,36 +12,59 @@
 <body>
 <div id="examHeader"></div>
 <main class="exam-main">
-  <h1>পরীক্ষায় লগইন করুন</h1>
-  <p class="lede">শিক্ষার্থীরা Edufy-র ছাত্র আইডি দিয়ে লগইন করবেন। পাসওয়ার্ড অফিস থেকে দেওয়া হবে। শিক্ষক ও অফিসের আলাদা লগইন আছে।</p>
+  <h1 data-i18n="login.title">পরীক্ষায় লগইন করুন</h1>
+  <p class="lede" data-i18n="login.lede">শিক্ষার্থীরা Edufy-র ছাত্র আইডি দিয়ে লগইন করবেন। প্রথমবার লগইনে নিজের পাসওয়ার্ড তৈরি করতে হবে — তারপর থেকে সেই পাসওয়ার্ডেই লগইন। শিক্ষক ও অফিসের আলাদা লগইন আছে।</p>
   <div class="card">
-    <form id="loginForm">
+    <!-- ধাপ ১: আইডি — সার্ভার দেখে নেয় আইডি আছে কি না, আর পাসওয়ার্ড তৈরি আছে কি না -->
+    <form id="idForm">
       <div class="field">
-        <label for="uid">আইডি</label>
-        <input id="uid" name="uid" autocomplete="username" placeholder="যেমন: S001" required>
+        <label for="uid" data-i18n="login.idLabel">আইডি</label>
+        <input id="uid" name="uid" autocomplete="username" placeholder="যেমন: S001" data-i18n-ph="login.idPh" required>
+      </div>
+      <p id="idErr" class="muted" style="color:#8c1d1d" hidden></p>
+      <button class="btn btn-em" type="submit" style="width:100%" data-i18n="login.next">পরের ধাপ</button>
+    </form>
+    <!-- ধাপ ২ (ক): পাসওয়ার্ড আছে — সাধারণ লগইন -->
+    <form id="pwForm" hidden>
+      <p>আইডি: <b id="pwId"></b> <a href="#" id="changeId1" style="font-size:.9rem" data-i18n="login.change">বদলান</a></p>
+      <div class="field">
+        <label for="pw" data-i18n="login.pwLabel">পাসওয়ার্ড</label>
+        <input id="pw" name="pw" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড লিখুন" data-i18n-ph="login.pwPh" required>
+      </div>
+      <p id="pwErr" class="muted" style="color:#8c1d1d" hidden></p>
+      <button class="btn btn-em" type="submit" style="width:100%" data-i18n="login.loginBtn">লগইন করুন</button>
+    </form>
+    <!-- ধাপ ২ (খ): পাসওয়ার্ড নেই — প্রথমবার নিজে তৈরি করুন -->
+    <form id="setupForm" hidden>
+      <p>আইডি: <b id="setupId"></b> <a href="#" id="changeId2" style="font-size:.9rem" data-i18n="login.change">বদলান</a></p>
+      <h3 style="margin-top:0" data-i18n="login.setupTitle">নতুন পাসওয়ার্ড তৈরি করুন</h3>
+      <p class="muted" data-i18n="login.setupNote">এই পাসওয়ার্ড শুধু আপনার — কাউকে দেবেন না। পরে নিজেই বদলাতে পারবেন।</p>
+      <div class="field">
+        <label for="npw" data-i18n="login.newPwLabel">নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label>
+        <input id="npw" name="npw" type="password" autocomplete="new-password" placeholder="নতুন পাসওয়ার্ড লিখুন" data-i18n-ph="login.newPwPh" required minlength="6">
       </div>
       <div class="field">
-        <label for="pw">পাসওয়ার্ড</label>
-        <input id="pw" name="pw" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড লিখুন" required>
+        <label for="npw2" data-i18n="login.newPw2Label">নতুন পাসওয়ার্ড আবার লিখুন</label>
+        <input id="npw2" name="npw2" type="password" autocomplete="new-password" placeholder="আবার লিখুন" data-i18n-ph="login.newPw2Ph" required minlength="6">
       </div>
-      <p id="loginErr" class="muted" style="color:#8c1d1d" hidden></p>
-      <button class="btn btn-em" type="submit" style="width:100%">লগইন করুন</button>
+      <p id="setupErr" class="muted" style="color:#8c1d1d" hidden></p>
+      <button class="btn btn-em" type="submit" style="width:100%" data-i18n="login.setupBtn">পাসওয়ার্ড তৈরি করে লগইন করুন</button>
     </form>
   </div>
   <div class="card">
-    <h3>ডেমো লগইন (শুধু পরীক্ষার জন্য)</h3>
-    <p class="muted">আসল ছাত্র-শিক্ষকের তালিকা অফিস দিলে এই ডেমো অ্যাকাউন্টগুলো মুছে দেওয়া হবে।</p>
+    <h3 data-i18n="login.demoTitle">ডেমো লগইন (শুধু পরীক্ষার জন্য)</h3>
+    <p class="muted" data-i18n="login.demoNote">আসল ছাত্র-শিক্ষকের তালিকা অফিস দিলে এই ডেমো অ্যাকাউন্টগুলো মুছে দেওয়া হবে।</p>
     <div class="kv">
-      <b>অ্যাডমিন (অফিস)</b><span>admin / admin123</span>
-      <b>শিক্ষক</b><span>T001 / teacher123 (এসো আরবী শিখি)</span>
-      <b>শিক্ষার্থী</b><span>S001 / student123 &nbsp;·&nbsp; S002 / student123</span>
+      <b data-i18n="login.demoAdmin">অ্যাডমিন (অফিস)</b><span>admin / admin123</span>
+      <b data-i18n="login.demoTeacher">শিক্ষক</b><span>T001 / teacher123 (এসো আরবী শিখি)</span>
+      <b data-i18n="login.demoStudent">শিক্ষার্থী</b><span>S001 / student123 &nbsp;·&nbsp; S002 / student123</span>
     </div>
   </div>
-  <p class="muted">পাসওয়ার্ড ভুলে গেলে অফিসে জানান (০১৬৪৭-৩৯৯৩০৩)।</p>
+  <p class="muted" data-i18n="login.forgot">পাসওয়ার্ড ভুলে গেলে অফিসে জানান (০১৬৪৭-৩৯৯৩০৩)।</p>
 </main>
 <div id="examFooter"></div>
 <script src="/exam/assets/exam.js"></script>
-<script src="/exam/assets/translate.js"></script>
+<script src="/exam/assets/i18n.js"></script>
 <script>
 (function () {
   'use strict';
@@ -51,23 +74,105 @@
   window.me().then((u) => {
     location.href = u.role === 'admin' ? '/exam/admin.html' : u.role === 'teacher' ? '/exam/teacher.html' : '/exam/student.html';
   }).catch(() => { /* not logged in — stay */ });
-  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+
+  const idForm = document.getElementById('idForm');
+  const pwForm = document.getElementById('pwForm');
+  const setupForm = document.getElementById('setupForm');
+  let currentId = '';
+
+  function showErr(el, msg) {
+    el.textContent = msg;
+    el.hidden = false;
+  }
+  function goToDashboard(u) {
+    location.href = u.role === 'admin' ? '/exam/admin.html' : u.role === 'teacher' ? '/exam/teacher.html' : '/exam/student.html';
+  }
+  function backToId() {
+    pwForm.hidden = true;
+    setupForm.hidden = true;
+    idForm.hidden = false;
+    document.getElementById('uid').focus();
+  }
+  document.getElementById('changeId1').addEventListener('click', (e) => { e.preventDefault(); backToId(); });
+  document.getElementById('changeId2').addEventListener('click', (e) => { e.preventDefault(); backToId(); });
+
+  // Step 1: check the ID — exists? password already set?
+  idForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const err = document.getElementById('loginErr');
+    const err = document.getElementById('idErr');
     err.hidden = true;
     const id = document.getElementById('uid').value.trim();
-    const password = document.getElementById('pw').value;
+    if (!id) return;
+    try {
+      const d = await window.api('/api/auth/check-id', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (!d.found) {
+        showErr(err, window.t('login.errNotFound'));
+        return;
+      }
+      currentId = id;
+      idForm.hidden = true;
+      if (d.password_set) {
+        document.getElementById('pwId').textContent = id;
+        document.getElementById('pwErr').hidden = true;
+        pwForm.hidden = false;
+        document.getElementById('pw').focus();
+      } else {
+        document.getElementById('setupId').textContent = id;
+        document.getElementById('setupErr').hidden = true;
+        setupForm.hidden = false;
+        document.getElementById('npw').focus();
+      }
+    } catch (ex) {
+      showErr(err, ex.message || window.t('login.errGeneric'));
+    }
+  });
+
+  // Step 2a: normal login.
+  pwForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = document.getElementById('pwErr');
+    err.hidden = true;
     try {
       const d = await window.api('/api/auth/login', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ id, password }),
+        body: JSON.stringify({ id: currentId, password: document.getElementById('pw').value }),
       });
-      const u = d.user;
-      location.href = u.role === 'admin' ? '/exam/admin.html' : u.role === 'teacher' ? '/exam/teacher.html' : '/exam/student.html';
+      goToDashboard(d.user);
     } catch (ex) {
-      err.textContent = ex.message || 'লগইন হয়নি।';
-      err.hidden = false;
+      // The password was cleared after the check — show the setup step.
+      if ((ex.message || '').includes('তৈরি হয়নি')) {
+        pwForm.hidden = true;
+        document.getElementById('setupId').textContent = currentId;
+        setupForm.hidden = false;
+        return;
+      }
+      showErr(err, ex.message || window.t('login.errLogin'));
+    }
+  });
+
+  // Step 2b: first-time password setup — then straight into the dashboard.
+  setupForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = document.getElementById('setupErr');
+    err.hidden = true;
+    const pw = document.getElementById('npw').value;
+    const pw2 = document.getElementById('npw2').value;
+    if (pw.length < 6) { showErr(err, window.t('login.errPwShort')); return; }
+    if (pw !== pw2) { showErr(err, window.t('login.errPwMismatch')); return; }
+    try {
+      const d = await window.api('/api/auth/setup-password', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ id: currentId, password: pw, confirm: pw2 }),
+      });
+      goToDashboard(d.user);
+    } catch (ex) {
+      showErr(err, ex.message || window.t('login.errSetup'));
     }
   });
 })();

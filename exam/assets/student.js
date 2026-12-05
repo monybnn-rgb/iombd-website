@@ -20,12 +20,15 @@
   const TYPE_BADGE = { 'মাসিক': 'badge-gold', 'প্রথম সাময়িক': 'badge-done', 'দ্বিতীয় সাময়িক': 'badge-done', 'তৃতীয় সাময়িক': 'badge-done' };
 
   let examsData = [];
-  let view = 'routine'; // 'routine' | 'questions'
+  let view = 'routine'; // 'routine' | 'questions' | 'books' | 'recordings'
+  let booksLoaded = false;
+  let recData = null; // { books, recordings } from GET /api/recordings
+  let recLoaded = false;
 
   function statusBadge(e) {
-    if (e.status === 'open') return '<span class="badge badge-open">চলছে</span>';
-    if (e.status === 'upcoming') return '<span class="badge badge-soon">আসছে</span>';
-    return '<span class="badge badge-closed">শেষ</span>';
+    if (e.status === 'open') return '<span class="badge badge-open">' + window.t('student.badgeOpen') + '</span>';
+    if (e.status === 'upcoming') return '<span class="badge badge-soon">' + window.t('student.badgeSoon') + '</span>';
+    return '<span class="badge badge-closed">' + window.t('student.badgeClosed') + '</span>';
   }
 
   // Syllabus toggle: click "সিলেবাস" on an exam card to show/hide that
@@ -35,13 +38,13 @@
     const btn = document.querySelector('[data-syl="' + id + '"]');
     if (!box || !btn) return;
     box.hidden = !box.hidden;
-    btn.textContent = box.hidden ? '📖 সিলেবাস দেখুন' : '📖 সিলেবাস লুকান';
+    btn.textContent = box.hidden ? window.t('student.sylShow') : window.t('student.sylHide');
     btn.setAttribute('aria-expanded', String(!box.hidden));
   };
 
   function syllabusBlock(e) {
-    const inner = e.syllabus ? syllabusHtml(e.syllabus) : '<p class="muted">সিলেবাস এখনো দেওয়া হয়নি।</p>';
-    return `<div class="row"><button type="button" class="btn btn-ghost btn-sm" data-syl="${esc(e.id)}" aria-expanded="false">📖 সিলেবাস দেখুন</button></div>
+    const inner = e.syllabus ? syllabusHtml(e.syllabus) : '<p class="muted">' + window.t('student.sylNone') + '</p>';
+    return `<div class="row"><button type="button" class="btn btn-ghost btn-sm" data-syl="${esc(e.id)}" aria-expanded="false">${window.t('student.sylShow')}</button></div>
       <div data-sylbox="${esc(e.id)}" hidden>${inner}</div>`;
   }
 
@@ -50,32 +53,32 @@
   function actionHtml(e, mode) {
     const att = e.attempt;
     if (e.status === 'open' && !att) {
-      return `<a class="btn btn-em" href="/exam/take.html?exam=${encodeURIComponent(e.id)}">পরীক্ষা দিন</a>`;
+      return `<a class="btn btn-em" href="/exam/take.html?exam=${encodeURIComponent(e.id)}">${window.t('student.takeBtn')}</a>`;
     }
     if (e.status === 'open' && att && att.status === 'in_progress') {
-      return `<a class="btn btn-em" href="/exam/take.html?attempt=${encodeURIComponent(att.id)}">চালিয়ে যান</a>`;
+      return `<a class="btn btn-em" href="/exam/take.html?attempt=${encodeURIComponent(att.id)}">${window.t('student.continueBtn')}</a>`;
     }
     if (att && att.status !== 'in_progress') {
-      let h = '<span class="badge badge-done">জমা হয়েছে</span>';
+      let h = '<span class="badge badge-done">' + window.t('student.badgeDone') + '</span>';
       if (e.result_published) {
-        h += ` <a class="btn btn-ghost btn-sm" href="/exam/result.html?attempt=${encodeURIComponent(att.id)}">ফলাফল দেখুন</a>`;
+        h += ` <a class="btn btn-ghost btn-sm" href="/exam/result.html?attempt=${encodeURIComponent(att.id)}">${window.t('student.resultBtn')}</a>`;
       } else {
-        h += ' <span class="muted">ফলাফল এখনো প্রকাশ হয়নি</span>';
+        h += ' <span class="muted">' + window.t('student.resultNotPub') + '</span>';
       }
       return h;
     }
     if (e.status === 'upcoming') {
       // Questions view: locked — start date/time shown, no questions yet.
       if (mode === 'questions') return '';
-      return `<span class="muted">পরীক্ষা শুরু হবে: ${fmtDT(e.start_at)}</span>`;
+      return `<span class="muted">${window.t('student.startsAt')}${fmtDT(e.start_at)}</span>`;
     }
-    return '<span class="muted">সময় শেষ</span>';
+    return '<span class="muted">' + window.t('student.timeUp') + '</span>';
   }
 
   function examCard(e, mode) {
     const counts = e.counts || { mcq: 0, typed: 0, khata: 0 };
     const locked = mode === 'questions' && e.status === 'upcoming'
-      ? `<p class="locked">🔒 লক করা — পরীক্ষা শুরু হবে: ${fmtDT(e.start_at)}</p>`
+      ? `<p class="locked">${window.t('student.locked')}${fmtDT(e.start_at)}</p>`
       : '';
     const action = actionHtml(e, mode);
     return `<div class="card">
@@ -83,8 +86,8 @@
         <h3>${esc(e.title)}</h3>
         ${statusBadge(e)}
       </div>
-      <p><span class="badge ${TYPE_BADGE[e.type] || 'badge-done'}">${esc(e.type)}</span> ${esc(e.subject)}${e.teacher ? ` · শিক্ষক: ${esc(e.teacher)}` : ''}</p>
-      <p class="muted">সময়: ${fmtDT(e.start_at)} — ${fmtTime(e.end_at)} · ${bn(e.duration_min)} মিনিট · মোট ${bn(e.total_marks)} নম্বর</p>
+      <p><span class="badge ${TYPE_BADGE[e.type] || 'badge-done'}">${esc(e.type)}</span> ${esc(e.subject)}${e.teacher ? ` · ${window.t('student.teacher')}${esc(e.teacher)}` : ''}</p>
+      <p class="muted">সময়: ${fmtRange(e.start_at, e.end_at)} · ${bn(e.duration_min)} ${window.t('student.minutes')} · ${window.t('student.totalMarks')} ${bn(e.total_marks)} ${window.t('student.marksWord')}</p>
       <p class="muted">প্রশ্ন: টিক-মার্ক ${bn(counts.mcq)}টি · টাইপ ${bn(counts.typed)}টি · খাতা ${bn(counts.khata)}টি</p>
       ${locked}
       ${syllabusBlock(e)}
@@ -95,31 +98,46 @@
   // Date-grouped exam list (Dhaka time): today's exams separate and
   // highlighted, then upcoming (per-date headings), then finished.
   // Same grouping in both views — only the card's action differs.
+  // Grouped by STATUS, not just by start date: an exam whose window is
+  // still open (status 'open') belongs with today's exams even if it
+  // started on an earlier date (e.g. the demo exam's wide window) — the
+  // old start-date-only grouping put it under "শেষ হওয়া পরীক্ষা" while
+  // its badge said চলছে. "আজকের পরীক্ষা" = open now + starting today;
+  // "আগামী পরীক্ষা" = upcoming, starting after today; "শেষ হওয়া
+  // পরীক্ষা" = closed (window over).
   function groupHtml(exams, mode) {
     const today = todayKey();
-    const groups = {};
-    exams.forEach((e) => {
+    const openExams = exams.filter((e) => e.status === 'open');
+    const todayUpcoming = exams.filter((e) => e.status === 'upcoming' && dayKey(e.start_at) === today);
+    const todayExams = [...openExams, ...todayUpcoming]
+      .filter((e, i, arr) => arr.findIndex((x) => x.id === e.id) === i)
+      .sort((a, b) => String(a.start_at).localeCompare(String(b.start_at)));
+    const futureGroups = {};
+    exams.filter((e) => e.status === 'upcoming' && dayKey(e.start_at) > today).forEach((e) => {
       const k = dayKey(e.start_at);
-      (groups[k] = groups[k] || []).push(e);
+      (futureGroups[k] = futureGroups[k] || []).push(e);
     });
-    const days = Object.keys(groups).sort();
-    const todayExams = groups[today] || [];
-    const futureDays = days.filter((k) => k > today);
-    const pastDays = days.filter((k) => k < today).reverse();
-    let html = `<h2>আজকের পরীক্ষা <span class="badge badge-open">আজ</span></h2>`;
+    const futureDays = Object.keys(futureGroups).sort();
+    const pastGroups = {};
+    exams.filter((e) => e.status === 'closed').forEach((e) => {
+      const k = dayKey(e.start_at);
+      (pastGroups[k] = pastGroups[k] || []).push(e);
+    });
+    const pastDays = Object.keys(pastGroups).sort().reverse();
+    let html = `<h2>${window.t('student.todayTitle')} <span class="badge badge-open">${window.t('student.todayBadge')}</span></h2>`;
     html += todayExams.length
       ? todayExams.map((e) => examCard(e, mode)).join('')
-      : '<p class="empty">আজ কোনো পরীক্ষা নেই।</p>';
+      : '<p class="empty">' + window.t('student.noExamToday') + '</p>';
     if (futureDays.length) {
-      html += '<h2>আগামী পরীক্ষা</h2>';
+      html += '<h2>' + window.t('student.upcomingTitle') + '</h2>';
       futureDays.forEach((k) => {
-        html += `<h3>${fmtDay(groups[k][0].start_at)}</h3>` + groups[k].map((e) => examCard(e, mode)).join('');
+        html += `<h3>${fmtDay(futureGroups[k][0].start_at)}</h3>` + futureGroups[k].map((e) => examCard(e, mode)).join('');
       });
     }
     if (pastDays.length) {
-      html += '<h2>শেষ হওয়া পরীক্ষা</h2>';
+      html += '<h2>' + window.t('student.finishedTitle') + '</h2>';
       pastDays.forEach((k) => {
-        html += `<h3>${fmtDay(groups[k][0].start_at)}</h3>` + groups[k].map((e) => examCard(e, mode)).join('');
+        html += `<h3>${fmtDay(pastGroups[k][0].start_at)}</h3>` + pastGroups[k].map((e) => examCard(e, mode)).join('');
       });
     }
     return html;
@@ -130,18 +148,93 @@
     if (!examsEl) return;
     examsEl.innerHTML = examsData.length
       ? groupHtml(examsData, view)
-      : '<p class="empty">এখন কোনো পরীক্ষা নেই।</p>';
+      : '<p class="empty">' + window.t('student.noExams') + '</p>';
   }
 
-  // Switch between the two views. Exposed on window so the mock harness
+  // Book downloads: only MY year's books (the server enforces it — a
+  // student can never see another year's books). If the office has not set
+  // my year yet, the server sends all years grouped by year. Exposed on
+  // window so the mock harness can drive it.
+  window.loadBooks = async function () {
+    const host = document.getElementById('bookList');
+    if (!host) return;
+    try {
+      const d = await window.api('/api/books');
+      const books = d.books || [];
+      const head = d.year
+        ? `<h2>${window.t('student.booksTitle')} (${esc(window.yearName(d.year))})</h2>`
+        : `<h2>${window.t('student.booksTitleAll')}</h2><p class="muted">${window.t('student.booksNoYear')}</p>`;
+      host.innerHTML = head + window.booksHtml(books);
+      booksLoaded = true;
+    } catch (ex) {
+      host.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
+    }
+  };
+
+  // Class recordings: only MY year's recordings (the server enforces it —
+  // a student can never see another year's recordings; teachers get 403
+  // and have no recordings option at all). Pick a book, then its class
+  // dates appear newest first, each with a "রেকর্ড দেখুন" button that
+  // opens the YouTube link. Exposed on window so the mock harness can
+  // drive it.
+  window.loadRecordings = async function () {
+    const host = document.getElementById('recList');
+    if (!host) return;
+    try {
+      const d = await window.api('/api/recordings');
+      recData = d;
+      const books = d.books || [];
+      const head = d.year
+        ? `<h2>${window.t('student.recTitle')} (${esc(window.yearName(d.year))})</h2>`
+        : `<h2>${window.t('student.recTitleAll')}</h2><p class="muted">${window.t('student.recNoYear')}</p>`;
+      if (!books.length) {
+        host.innerHTML = head + '<p class="empty">' + window.t('student.recNone') + '</p>';
+        recLoaded = true;
+        return;
+      }
+      const multiYear = new Set((d.recordings || []).map((r) => r.year)).size > 1;
+      const opts = books.map((b) => {
+        const yr = (d.recordings || []).find((r) => r.book === b);
+        const label = multiYear && yr ? `${b} (${yr.year_name || window.yearName(yr.year)})` : b;
+        return `<option value="${esc(b)}">${esc(label)}</option>`;
+      }).join('');
+      host.innerHTML = head + `<div class="card"><div class="field"><label>${window.t('student.recPickBook')}</label>
+        <select id="recBook">${opts}</select></div></div>
+        <div id="recDates"></div>`;
+      const renderRecBook = () => {
+        const sel = document.getElementById('recBook');
+        const list = (d.recordings || []).filter((r) => r.book === (sel ? sel.value : books[0]));
+        document.getElementById('recDates').innerHTML = window.recordingsHtml(list);
+      };
+      document.getElementById('recBook').addEventListener('change', renderRecBook);
+      renderRecBook();
+      recLoaded = true;
+    } catch (ex) {
+      host.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
+    }
+  };
+
+  // Switch between the four views. Exposed on window so the mock harness
   // can drive it.
   window.setStudentView = function (v) {
-    if (v !== 'routine' && v !== 'questions') return;
+    if (v !== 'routine' && v !== 'questions' && v !== 'books' && v !== 'recordings') return;
     view = v;
     document.querySelectorAll('#viewTabs button').forEach((b) => {
       b.classList.toggle('on', b.dataset.view === v);
     });
-    renderExams();
+    const examEl = document.getElementById('examList');
+    const bookEl = document.getElementById('bookList');
+    const recEl = document.getElementById('recList');
+    if (examEl) examEl.hidden = v === 'books' || v === 'recordings';
+    if (bookEl) bookEl.hidden = v !== 'books';
+    if (recEl) recEl.hidden = v !== 'recordings';
+    if (v === 'books') {
+      if (!booksLoaded) window.loadBooks();
+    } else if (v === 'recordings') {
+      if (!recLoaded) window.loadRecordings();
+    } else {
+      renderExams();
+    }
   };
 
   function bindTabs() {
@@ -161,8 +254,38 @@
     }
   }
 
+  // Password change card. Exposed on window so the mock harness can drive it.
+  window.renderPwCard = function () {
+    const host = document.getElementById('pwCard');
+    if (!host) return;
+    host.innerHTML = `<div class="card"><h3>${window.t('student.pwTitle')}</h3>
+      <p class="muted">${window.t('student.pwNote')}</p>
+      <form id="pwForm">
+        <div class="field"><label>${window.t('student.pwCurrent')}</label><input type="password" name="current_password" required autocomplete="current-password"></div>
+        <div class="field"><label>${window.t('student.pwNew')}</label><input type="password" name="new_password" required minlength="6" autocomplete="new-password"></div>
+        <div class="field"><label>${window.t('student.pwConfirm')}</label><input type="password" name="confirm" required minlength="6" autocomplete="new-password"></div>
+        <button class="btn btn-em" type="submit">${window.t('student.pwBtn')}</button>
+      </form></div>`;
+    document.getElementById('pwForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const np = String(f.get('new_password') || '');
+      if (np !== String(f.get('confirm') || '')) { window.toast(window.t('student.pwMismatch'), true); return; }
+      try {
+        await window.api('/api/student/password', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ current_password: f.get('current_password'), new_password: np }),
+        });
+        window.toast(window.t('student.pwChanged'));
+        ev.target.reset();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+  };
+
   async function load() {
     bindTabs();
+    window.renderPwCard();
     const examsEl = document.getElementById('examList');
     const resEl = document.getElementById('resultList');
     try {
@@ -172,6 +295,14 @@
     } catch (ex) {
       examsEl.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
     }
+    loadResults();
+  }
+
+  // Published results list. Separate so the language toggle can re-render
+  // it without re-binding tabs or the password form.
+  async function loadResults() {
+    const resEl = document.getElementById('resultList');
+    if (!resEl) return;
     try {
       const r = await window.api('/api/student/results');
       resEl.innerHTML = r.results.length
@@ -179,13 +310,25 @@
             <div><h3>${esc(x.title)}</h3>
             <p class="muted">${esc(x.type)} · ${esc(x.subject)} · জমা: ${fmtDT(x.submitted_at)}</p></div>
             <div style="text-align:right"><div style="font-size:1.4rem;font-weight:800;color:var(--emerald)">${bn(x.total_marks)} / ${bn(x.max_marks)}</div>
-            <a class="btn btn-ghost btn-sm" href="/exam/result.html?attempt=${encodeURIComponent(x.attempt_id)}">বিস্তারিত</a></div>
+            <a class="btn btn-ghost btn-sm" href="/exam/result.html?attempt=${encodeURIComponent(x.attempt_id)}">${window.t('admin.view')}</a></div>
           </div></div>`).join('')
-        : '<p class="empty">এখনো কোনো ফলাফল প্রকাশ হয়নি।</p>';
+        : '<p class="empty">' + window.t('student.noResults') + '</p>';
     } catch (ex) {
       resEl.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
     }
   }
+
+  // Language toggle: re-render the lists in the new language. The
+  // password card is re-rendered only if nothing has been typed in it yet
+  // — never wipe a half-typed password change.
+  if (window.onExamLangChange) window.onExamLangChange(() => {
+    renderExams();
+    loadResults();
+    if (booksLoaded) window.loadBooks();
+    if (recLoaded) window.loadRecordings();
+    const f = document.getElementById('pwForm');
+    if (!f || ![...f.querySelectorAll('input')].some((i) => i.value)) window.renderPwCard();
+  });
 
   window.guard(['student']).then(load).catch(() => { /* redirect handled in guard */ });
 })();
