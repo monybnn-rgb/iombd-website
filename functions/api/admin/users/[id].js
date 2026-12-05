@@ -1,6 +1,7 @@
 // /api/admin/users/:id — PUT update (name/year/subject/password reset), DELETE user.
 // Deleting a user removes their sessions; their past attempts stay (results are kept).
 import { json, error, auth, body, hashPassword, randomToken, checkOrigin, parseSubjects } from '../../_lib/util.js';
+import { validateRate, teacherRate } from '../../_lib/salary.js';
 
 export async function onRequestPut(context) {
   const { env, request, params } = context;
@@ -48,9 +49,19 @@ export async function onRequestPut(context) {
     hash = await hashPassword(salt, String(d.password));
     await env.EXAM_DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id).run();
   }
+  // Per-class pay (teachers only): the rate the salary tab uses. Only
+  // changed when the body carries per_class_rate; otherwise the stored
+  // rate is kept. A later rate change never rewrites an old payment —
+  // payments store the rate from payment time.
+  let rate = teacherRate(user);
+  if (d.per_class_rate !== undefined && user.role === 'teacher') {
+    const v = validateRate(d.per_class_rate);
+    if (!v.ok) return error(v.error, 400);
+    rate = v.value;
+  }
   await env.EXAM_DB.prepare(
-    'UPDATE users SET name = ?, year = ?, subject = ?, subjects = ?, password_hash = ?, salt = ? WHERE id = ?'
-  ).bind(name, year, subject, subjects, hash, salt, user.id).run();
+    'UPDATE users SET name = ?, year = ?, subject = ?, subjects = ?, per_class_rate = ?, password_hash = ?, salt = ? WHERE id = ?'
+  ).bind(name, year, subject, subjects, rate, hash, salt, user.id).run();
   return json({ ok: true });
 }
 

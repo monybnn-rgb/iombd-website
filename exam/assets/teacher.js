@@ -341,13 +341,92 @@
     window.api('/api/teacher/ratings').then((d) => { ratingsData = d; renderRatings(d); }).catch(() => { /* keep cache */ });
   }
 
+  // ---------- my salary (MY salary only) ----------
+  // GET /api/teacher/salary returns only my own salary — another
+  // teacher's salary never appears here. Default view: the current
+  // (running) month's unpaid count + total (or "Paid" when this month is
+  // already settled). A date-range form shows any month/period; the
+  // unpaid summary (all unpaid months together) is at the top; paid
+  // months live only in the "আগের পেমেন্ট" history. Cached (salaryData)
+  // so a language toggle re-renders instantly from the cache, like the
+  // ratings section.
+  let salaryData = null;
+  let salaryLoaded = false;
+  let salaryFrom = '';
+  let salaryTo = '';
+
+  function salaryMonthLabel(monthKey) {
+    try {
+      return new Date(monthKey + '-01T00:00:00Z').toLocaleDateString('bn-BD', { timeZone: 'Asia/Dhaka', month: 'long', year: 'numeric' });
+    } catch { return monthKey; }
+  }
+
+  function renderSalary(d) {
+    const host = document.getElementById('salaryWrap');
+    if (!host) return;
+    const cm = d.current_month;
+    const curCard = cm.paid
+      ? `<div class="card"><p style="font-size:1.25rem">${window.t('teacher.salThisMonth')} (${esc(salaryMonthLabel(cm.month))}): <span class="badge badge-done">${window.t('teacher.salPaid')}</span></p>
+        <p class="muted">${window.t('teacher.salClasses')}: ${bn(cm.class_count)} · ${bn(cm.payment ? cm.payment.total : 0)} (${bn(cm.class_count)} × ${bn(d.teacher.rate)}) · ${esc(window.fmtDay(cm.payment.paid_at))}</p></div>`
+      : `<div class="card"><p style="font-size:1.25rem">${window.t('teacher.salThisMonth')} (${esc(salaryMonthLabel(cm.month))}): <b>${bn(cm.total)}</b></p>
+        <p class="muted">${window.t('teacher.salClasses')}: ${bn(cm.class_count)} · ${window.t('teacher.salUnpaid')}: ${bn(cm.unpaid_count)} · ${window.t('teacher.salRate')}: ${bn(d.teacher.rate)}</p></div>`;
+    const unpaid = d.unpaid_total.count
+      ? `<div class="card"><p style="font-size:1.25rem">${window.t('teacher.salUnpaidTotal')}: <b>${bn(d.unpaid_total.amount)}</b> (${bn(d.unpaid_total.count)} ${window.t('teacher.salClasses')})</p>
+        ${d.unpaid_by_month.map((m) => `<p>${esc(salaryMonthLabel(m.month))}: ${bn(m.count)} ${window.t('teacher.salClasses')} · <b>${bn(m.amount)}</b></p>`).join('')}</div>`
+      : `<p class="muted">${window.t('teacher.salNoUnpaid')}</p>`;
+    const range = d.range;
+    const rangeHtml = `<h3>${window.t('teacher.salPeriod')} (${esc(window.fmtDay(range.from + 'T00:00:00Z'))} — ${esc(window.fmtDay(range.to + 'T00:00:00Z'))})</h3>
+      <div class="card"><p>${window.t('teacher.salClasses')}: <b>${bn(range.classes.length)}</b> · ${window.t('teacher.salUnpaid')}: <b>${bn(range.unpaid_count)}</b> · ${window.t('teacher.salTotal')}: <b>${bn(range.total)}</b> ${range.paid ? `<span class="badge badge-done">${window.t('teacher.salPaid')}</span>` : ''}</p></div>
+      ${range.classes.length ? `<table class="tbl card"><thead><tr><th>${window.t('admin.salDateCol')}</th><th>${window.t('admin.salBookCol')}</th><th></th></tr></thead><tbody>
+        ${range.classes.map((c) => `<tr><td>${esc(window.fmtDay(c.class_date + 'T00:00:00Z'))}</td><td>${esc(c.book)}</td>
+        <td>${c.paid ? `<span class="badge badge-done">${window.t('teacher.salPaid')}</span>` : `<span class="badge badge-closed">${window.t('teacher.salUnpaid')}</span>`}</td></tr>`).join('')}
+        </tbody></table>` : `<p class="muted">${window.t('teacher.salNoClasses')}</p>`}`;
+    const history = `<h3>${window.t('teacher.salHistory')}</h3>` + (d.payments.length ? d.payments.map((p) => `<div class="card">
+      <div class="row between"><div><b>${esc(window.fmtDay(p.period_start + 'T00:00:00Z'))} — ${esc(window.fmtDay(p.period_end + 'T00:00:00Z'))}</b></div><b>${bn(p.total)}</b></div>
+      <p class="muted">${bn(p.class_count)} ${window.t('teacher.salClasses')} × ${bn(p.rate)} · ${esc(window.fmtDay(p.paid_at))}</p></div>`).join('') : `<p class="muted">${window.t('teacher.salNoHistory')}</p>`);
+    const form = `<div class="card"><div class="grid2">
+      <div class="field"><label>${window.t('teacher.salFrom')}</label><input id="salTFrom" type="date" value="${salaryFrom}"></div>
+      <div class="field"><label>${window.t('teacher.salTo')}</label><input id="salTTo" type="date" value="${salaryTo}"></div>
+      </div><button class="btn btn-em btn-sm" id="salTShow">${window.t('teacher.salShow')}</button></div>`;
+    host.innerHTML = curCard + unpaid + form + rangeHtml + history;
+    document.getElementById('salTShow').addEventListener('click', async () => {
+      salaryFrom = document.getElementById('salTFrom').value;
+      salaryTo = document.getElementById('salTTo').value;
+      await loadSalary(true);
+    });
+  }
+
+  async function loadSalary(force) {
+    const host = document.getElementById('salaryWrap');
+    if (!host) return;
+    if (salaryData && !force) { renderSalary(salaryData); return; }
+    try {
+      const q = (salaryFrom && salaryTo) ? `?from=${encodeURIComponent(salaryFrom)}&to=${encodeURIComponent(salaryTo)}` : '';
+      const d = await window.api('/api/teacher/salary' + q);
+      salaryData = d;
+      salaryFrom = d.range.from; salaryTo = d.range.to;
+      renderSalary(d);
+      salaryLoaded = true;
+    } catch (ex) {
+      host.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
+    }
+  }
+
+  function refreshSalary() {
+    if (!salaryData) { loadSalary(); return; }
+    renderSalary(salaryData);
+    const q = (salaryFrom && salaryTo) ? `?from=${encodeURIComponent(salaryFrom)}&to=${encodeURIComponent(salaryTo)}` : '';
+    window.api('/api/teacher/salary' + q).then((d) => { salaryData = d; renderSalary(d); }).catch(() => { /* keep cache */ });
+  }
+
   if (window.onExamLangChange) window.onExamLangChange(() => {
     load();
     if (liveLoaded) refreshLiveClass();
     if (lastRoutineExams) renderRoutine(lastRoutineExams, lastRoutineTeacher);
     loadMyQuestions();
     if (ratingsLoaded) refreshRatings();
+    if (salaryLoaded) refreshSalary();
   });
 
-  window.guard(['teacher']).then((user) => { me = user; load(); loadSyllabus(user); initQuestionForm(user); loadMyQuestions(); loadLiveClass(); loadRatings(); }).catch(() => { /* redirect handled in guard */ });
+  window.guard(['teacher']).then((user) => { me = user; load(); loadSyllabus(user); initQuestionForm(user); loadMyQuestions(); loadLiveClass(); loadRatings(); loadSalary(); }).catch(() => { /* redirect handled in guard */ });
 })();

@@ -30,7 +30,7 @@
   function showTab(name) {
     currentTab = name;
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-    ['exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'recordings', 'ratings', 'live'].forEach((t) => {
+    ['exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'recordings', 'ratings', 'salary', 'live'].forEach((t) => {
       document.getElementById('tab-' + t).hidden = t !== name;
     });
     if (name === 'bank') loadBank();
@@ -41,6 +41,7 @@
     if (name === 'books') loadBooksTab();
     if (name === 'recordings') loadRecordingsTab();
     if (name === 'ratings') loadRatingsTab();
+    if (name === 'salary') loadSalaryTab();
     if (name === 'live') loadLiveTab();
   }
   document.getElementById('tabs').addEventListener('click', (e) => {
@@ -403,9 +404,10 @@
             ${examSubjects.length ? '' : `<p class="muted" data-i18n="admin.noExamSubjects">এখনো কোনো পরীক্ষা তৈরি হয়নি — নিচে নতুন বিষয় লিখে যোগ করুন।</p>`}
             <span class="row"><input id="uSubjCustom" data-i18n-ph="admin.subjectAddPh" placeholder="নতুন বিষয় লিখুন…"> <button type="button" class="btn btn-ghost btn-sm" id="uSubjAdd" data-i18n="admin.subjectAdd">যোগ করুন</button></span></div>
         </div>
+        <div class="field" id="uRateWrap" hidden><label data-i18n="admin.rateLabel">প্রতি ক্লাস বেতন (টাকা)</label><input name="per_class_rate" type="number" min="0" step="1" value="200"></div>
         <button class="btn btn-em" type="submit">ব্যবহারকারী বানান</button>
       </form></div>
-      <table class="tbl card"><thead><tr><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
+      <table class="tbl card"><thead><tr><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th data-i18n="admin.rateCol">বেতন/ক্লাস</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
       ${d.users.map((u) => `<tr><td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td>
         <td>${u.role === 'admin' ? 'অ্যাডমিন' : u.role === 'teacher' ? 'শিক্ষক' : 'শিক্ষার্থী'}</td>
         <td>${esc(u.year || u.subject || '—')}</td>
@@ -417,6 +419,9 @@
         <td>${u.role === 'teacher'
           ? `<span class="tyBox" data-ty-user="${esc(u.id)}">${[1, 2, 3, 4, 5].map((y) => `<label style="white-space:nowrap"><input type="checkbox" data-ty-year="${y}" ${((u.teaching_years || []).includes(y)) ? 'checked' : ''}> ${window.yearName(y)}</label>`).join(' ')}</span> <span class="muted" data-ty-saved></span>`
           : '—'}</td>
+        <td>${u.role === 'teacher'
+          ? `<span class="row"><input type="number" min="0" step="1" value="${u.per_class_rate ?? 200}" data-rate-user="${esc(u.id)}" style="width:6.5em"> <span class="muted" data-rate-saved></span></span>`
+          : '—'}</td>
         <td>${u.has_password ? '<span class="badge badge-done">আছে ✓</span>' : '<span class="badge badge-closed">তৈরি হয়নি</span>'}</td>
         <td><button class="btn btn-ghost btn-sm" data-clear="${u.id}">পাসওয়ার্ড মুছুন</button>
         <button class="btn btn-ghost btn-sm" data-reset="${u.id}">অস্থায়ী পাসওয়ার্ড</button>
@@ -426,6 +431,7 @@
       const r = e.target.value;
       document.getElementById('uYearWrap').hidden = r !== 'student';
       document.getElementById('uSubjectWrap').hidden = r !== 'teacher';
+      document.getElementById('uRateWrap').hidden = r !== 'teacher';
     });
     // Custom subject for the create form: adds a ticked checkbox to the
     // picker (so it is sent with the form); duplicates just tick the box.
@@ -452,6 +458,10 @@
       const payload = { id: f.get('id'), name: f.get('name'), role: f.get('role'), password: f.get('password') };
       if (payload.role === 'student') payload.year = f.get('year');
       if (payload.role === 'teacher') payload.subjects = f.getAll('subjects');
+      if (payload.role === 'teacher') {
+        const r = f.get('per_class_rate');
+        if (r !== '' && r !== null && r !== undefined) payload.per_class_rate = Number(r);
+      }
       try {
         await window.api('/api/admin/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
         window.toast('ব্যবহারকারী বানানো হয়েছে।'); loadUsers();
@@ -470,6 +480,27 @@
         await window.api(`/api/admin/users/${encodeURIComponent(uid)}/teaching-years`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ teaching_years: years }) });
         if (saved) {
           saved.textContent = window.t('admin.teachYearsSaved');
+          setTimeout(() => { if (saved.isConnected) saved.textContent = ''; }, 2500);
+        }
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
+    // Per-class rate (teachers only): a number input per row, saved on
+    // change (PUT /api/admin/users/:id). This is THE way the teacher's
+    // stored rate is set — the salary tab only uses the rate for one
+    // payment and never changes the stored rate. The tiny "সেভ হয়েছে"
+    // note confirms each save — no page reload, no toast spam.
+    host.querySelectorAll('[data-rate-user]').forEach((input) => input.addEventListener('change', async () => {
+      const uid = input.dataset.rateUser;
+      const n = Number(input.value);
+      const saved = input.closest('tr').querySelector('[data-rate-saved]');
+      if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n)) {
+        window.toast(window.t('admin.rateInvalid'), true);
+        return;
+      }
+      try {
+        await window.api(`/api/admin/users/${encodeURIComponent(uid)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ per_class_rate: n }) });
+        if (saved) {
+          saved.textContent = window.t('admin.salRateSaved');
           setTimeout(() => { if (saved.isConnected) saved.textContent = ''; }, 2500);
         }
       } catch (ex) { window.toast(ex.message, true); }
@@ -1145,6 +1176,154 @@
     if (window.applyExamLang) window.applyExamLang();
   }
 
+  // ---------- salary tab (teacher pay per class) ----------
+  // Pay = (the teacher's class recordings in the period) x (their
+  // per-class rate). The office picks a teacher + a date range, sees the
+  // classes (each marked paid/unpaid), the unpaid count + total, and the
+  // unpaid summary by month; "Paid করুন" creates the payment record, and
+  // those classes stop showing as unpaid. The rate shown is the teacher's
+  // stored rate; changing it here changes ONLY this payment's rate — the
+  // teacher's stored rate is set in the Users tab. Paid history (all
+  // teachers, newest first) is at the bottom.
+  // State lives in JS variables (not just the inputs) so a language toggle
+  // re-render never loses what the office typed.
+  let salaryTeachers = null;
+  let salaryTeacherId = '';
+  let salaryFrom = '';
+  let salaryTo = '';
+  let salaryRate = 200;
+  let salaryDetailData = null;
+  let salaryAllPayments = null;
+
+  function salaryMonthRange() {
+    const today = window.todayKey(); // Dhaka 'YYYY-MM-DD'
+    const y = today.slice(0, 4), m = today.slice(5, 7);
+    const last = new Date(Date.UTC(Number(y), Number(m), 0)).getUTCDate();
+    return { start: `${y}-${m}-01`, end: `${y}-${m}-${String(last).padStart(2, '0')}` };
+  }
+  function salaryMonthLabel(monthKey) {
+    try {
+      return new Date(monthKey + '-01T00:00:00Z').toLocaleDateString('bn-BD', { timeZone: 'Asia/Dhaka', month: 'long', year: 'numeric' });
+    } catch { return monthKey; }
+  }
+  function salaryPayRow(p) {
+    return `<tr><td><b>${esc(p.teacher_name || p.teacher_id || '—')}</b>${p.teacher_id ? `<br><span class="muted">${esc(p.teacher_id)}</span>` : ''}</td>
+      <td>${esc(window.fmtDay(p.period_start + 'T00:00:00Z'))} — ${esc(window.fmtDay(p.period_end + 'T00:00:00Z'))}</td>
+      <td>${bn(p.class_count)}</td><td>${bn(p.rate)}</td><td><b>${bn(p.total)}</b></td>
+      <td>${esc(window.fmtDay(p.paid_at))}</td></tr>`;
+  }
+  function renderSalaryDetail() {
+    const d = salaryDetailData;
+    const box = document.getElementById('salDetail');
+    if (!box) return;
+    if (!d) {
+      box.innerHTML = salaryTeacherId ? `<p class="empty">${window.t('common.loading')}</p>` : '';
+      return;
+    }
+    const total = d.unpaid_count * salaryRate;
+    const unpaidMonths = d.unpaid_by_month.length
+      ? `<h3>${window.t('admin.salUnpaidSummary')}</h3><table class="tbl card"><thead><tr><th>${window.t('admin.salMonth')}</th><th>${window.t('admin.salClassCount')}</th><th>${window.t('admin.salTotal')}</th></tr></thead><tbody>
+        ${d.unpaid_by_month.map((m) => `<tr><td><b>${esc(salaryMonthLabel(m.month))}</b></td><td>${bn(m.count)}</td><td><b>${bn(m.amount)}</b></td></tr>`).join('')}
+        </tbody></table><p><b>${window.t('admin.salUnpaid')}: ${bn(d.unpaid_total.count)} ${window.t('admin.salClassCount')} · ${bn(d.unpaid_total.amount)} ${window.t('admin.salTotalCol')}</b></p>`
+      : `<p class="muted">${window.t('admin.salNoUnpaid')}</p>`;
+    box.innerHTML = `<div class="card"><p style="font-size:1.25rem">${esc(d.teacher.name)} · ${window.t('admin.salClassCount')}: <b>${bn(d.classes.length)}</b> · ${window.t('admin.salUnpaid')}: <b>${bn(d.unpaid_count)}</b> · ${window.t('admin.salPaid')}: <b>${bn(d.paid_count)}</b></p>
+      <p style="font-size:1.25rem">${window.t('admin.salTotal')}: <b>${bn(total)}</b> (${bn(d.unpaid_count)} × ${bn(salaryRate)})</p>
+      ${d.unpaid_count ? `<button class="btn btn-em" id="salPayBtn">${window.t('admin.salPayBtn')}</button>` : ''}</div>
+      <h3>${window.t('admin.salClasses')}</h3>
+      ${d.classes.length ? `<table class="tbl card"><thead><tr><th>${window.t('admin.salDateCol')}</th><th>${window.t('admin.salBookCol')}</th><th></th></tr></thead><tbody>
+        ${d.classes.map((c) => `<tr><td>${esc(window.fmtDay(c.class_date + 'T00:00:00Z'))}</td><td>${esc(c.book)}</td>
+        <td>${c.paid ? `<span class="badge badge-done">${window.t('admin.salPaid')}</span>` : `<span class="badge badge-closed">${window.t('admin.salUnpaid')}</span>`}</td></tr>`).join('')}
+        </tbody></table>` : `<p class="muted">${window.t('admin.salNoClasses')}</p>`}
+      ${unpaidMonths}`;
+    const payBtn = document.getElementById('salPayBtn');
+    if (payBtn) payBtn.addEventListener('click', async () => {
+      if (!confirm(`${window.t('admin.salPayConfirm')}\n${esc(d.teacher.name)} · ${salaryFrom} — ${salaryTo} · ${bn(d.unpaid_count)} ${window.t('admin.salClassCount')} · ${bn(total)}`)) return;
+      try {
+        await window.api('/api/admin/salary/pay', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ teacher_id: salaryTeacherId, period_start: salaryFrom, period_end: salaryTo, rate: salaryRate }) });
+        window.toast(window.t('admin.salPaidOk'));
+        salaryDetailData = null;
+        await loadSalaryDetail();
+        salaryAllPayments = null;
+        await renderSalaryHistory();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+  }
+  async function renderSalaryHistory() {
+    const box = document.getElementById('salHistory');
+    if (!box) return;
+    if (!salaryAllPayments) {
+      try { salaryAllPayments = (await window.api('/api/admin/salary/payments')).payments || []; }
+      catch (ex) { box.innerHTML = `<p class="empty">${esc(ex.message)}</p>`; return; }
+    }
+    box.innerHTML = `<h3>${window.t('admin.salHistory')}</h3>
+      ${salaryAllPayments.length ? `<table class="tbl card"><thead><tr><th>${window.t('admin.salTeacher')}</th><th>${window.t('admin.salPeriodCol')}</th><th>${window.t('admin.salClassCount')}</th><th>${window.t('admin.salRateCol')}</th><th>${window.t('admin.salTotalCol')}</th><th>${window.t('admin.salPaidAtCol')}</th></tr></thead><tbody>
+      ${salaryAllPayments.map(salaryPayRow).join('')}</tbody></table>` : `<p class="muted">${window.t('admin.salNoHistory')}</p>`}`;
+  }
+  async function loadSalaryDetail() {
+    if (!salaryTeacherId) { salaryDetailData = null; renderSalaryDetail(); return; }
+    try {
+      const d = await window.api(`/api/admin/salary?teacher_id=${encodeURIComponent(salaryTeacherId)}&from=${encodeURIComponent(salaryFrom)}&to=${encodeURIComponent(salaryTo)}`);
+      salaryDetailData = d;
+      // The rate input follows the teacher's stored rate when the teacher
+      // changes; a rate the office typed for this payment is kept on a
+      // plain reload (only the teacher change resets it — see the select
+      // handler below).
+      renderSalaryDetail();
+    } catch (ex) {
+      salaryDetailData = null;
+      const box = document.getElementById('salDetail');
+      if (box) box.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
+    }
+  }
+  async function loadSalaryTab() {
+    const host = document.getElementById('tab-salary');
+    if (!salaryFrom || !salaryTo) { const r = salaryMonthRange(); salaryFrom = r.start; salaryTo = r.end; }
+    if (!salaryTeachers) {
+      try { salaryTeachers = (await window.api('/api/admin/users?role=teacher')).users || []; }
+      catch (ex) { host.innerHTML = `<p class="empty">${esc(ex.message)}</p>`; return; }
+    }
+    host.innerHTML = `<h2>${window.t('admin.salTitle')}</h2>
+      <div class="card"><p class="muted">${window.t('admin.salNote')}</p>
+      <div class="grid2">
+        <div class="field"><label>${window.t('admin.salTeacher')}</label>
+          <select id="salTeacher"><option value="">${window.t('admin.salPickTeacher')}</option>
+          ${salaryTeachers.map((t) => `<option value="${esc(t.id)}" ${t.id === salaryTeacherId ? 'selected' : ''}>${esc(t.name)} (${esc(t.id)})</option>`).join('')}</select></div>
+        <div class="field"><label>${window.t('admin.salRate')}</label>
+          <input id="salRate" type="number" min="0" step="1" value="${salaryRate}">
+          <p class="muted">${window.t('admin.salRateHint')}</p></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>${window.t('admin.salFrom')}</label><input id="salFrom" type="date" value="${salaryFrom}"></div>
+        <div class="field"><label>${window.t('admin.salTo')}</label><input id="salTo" type="date" value="${salaryTo}"></div>
+      </div>
+      <button class="btn btn-em" id="salShow">${window.t('admin.salShow')}</button></div>
+      <div id="salDetail"></div>
+      <div id="salHistory"></div>`;
+    document.getElementById('salTeacher').addEventListener('change', async (e) => {
+      salaryTeacherId = e.target.value;
+      salaryDetailData = null;
+      if (salaryTeacherId) {
+        const t = salaryTeachers.find((x) => x.id === salaryTeacherId);
+        salaryRate = t && t.per_class_rate !== undefined && t.per_class_rate !== null ? t.per_class_rate : 200;
+        const rateInput = document.getElementById('salRate');
+        if (rateInput) rateInput.value = salaryRate;
+      }
+      renderSalaryDetail();
+      await loadSalaryDetail();
+    });
+    document.getElementById('salFrom').addEventListener('change', (e) => { salaryFrom = e.target.value; });
+    document.getElementById('salTo').addEventListener('change', (e) => { salaryTo = e.target.value; });
+    document.getElementById('salRate').addEventListener('input', (e) => {
+      const n = Number(e.target.value);
+      if (Number.isFinite(n) && n >= 0) { salaryRate = Math.floor(n); renderSalaryDetail(); }
+    });
+    document.getElementById('salShow').addEventListener('click', async () => { await loadSalaryDetail(); });
+    renderSalaryDetail();
+    if (salaryTeacherId && !salaryDetailData) await loadSalaryDetail();
+    await renderSalaryHistory();
+    if (window.applyExamLang) window.applyExamLang();
+  }
+
   // ---------- live class links tab (Google Meet, one link per year) ----------
   // The office sets one Meet link per year. Students see only their own
   // year's link (a join button in their panel); teachers see only the
@@ -1205,7 +1384,9 @@
       // A checkbox's value is its preset label, not something the admin
       // typed — a ticked subjects checkbox must not block re-rendering.
       if (el.type === 'checkbox' || el.type === 'radio') return false;
-      if (el.type === 'number') return el.value !== '' && el.value !== '0';
+      // A number input still holding its default value (e.g. the teacher
+      // rate 200 in the create form) is not something the admin typed.
+      if (el.type === 'number') return el.value !== '' && el.value !== '0' && el.value !== el.defaultValue;
       return el.value.trim() !== '';
     });
   }
@@ -1228,6 +1409,7 @@
     if (currentTab === 'books' && !adminFormHasInput(document.getElementById('bookForm'))) { loadBooksTab(); return; }
     if (currentTab === 'recordings' && !adminFormHasInput(document.getElementById('recForm'))) { loadRecordingsTab(); return; }
     if (currentTab === 'ratings') { loadRatingsTab(); return; }
+    if (currentTab === 'salary') { loadSalaryTab(); return; }
     if (currentTab === 'live' && ![...document.querySelectorAll('#tab-live .liveForm')].some((f) => adminFormHasInput(f))) { loadLiveTab(); return; }
   });
 

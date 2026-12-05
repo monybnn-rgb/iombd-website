@@ -22,6 +22,13 @@ PRAGMA foreign_keys = ON;
 -- e.g. '[2,3]'. NULL / '' / invalid JSON = the teacher teaches no year =
 -- they see no live-class links. Set ONLY by the admin (PUT
 -- /api/admin/users/:id/teaching-years); a teacher can never set their own.
+-- per_class_rate: for teachers, the pay per class in BDT (e.g. 200, 1500,
+-- 2500). The teacher's salary = (number of their class recordings) x
+-- per_class_rate. Set ONLY by the admin (teacher create form / the users
+-- tab rate field, PUT /api/admin/users/:id). A payment record stores the
+-- rate used AT THE TIME of payment, so a later rate change never rewrites
+-- an old payment. Live migration:
+--   ALTER TABLE users ADD COLUMN per_class_rate INTEGER NOT NULL DEFAULT 200;
 -- password_hash = '' (empty) means NO password set yet — an imported student
 -- (Excel import) or an account whose password the office cleared. The student
 -- sets their own password on first login (POST /api/auth/setup-password);
@@ -36,6 +43,7 @@ CREATE TABLE IF NOT EXISTS users (
   subject        TEXT,
   subjects       TEXT,
   teaching_years TEXT,
+  per_class_rate INTEGER NOT NULL DEFAULT 200,
   password_hash  TEXT NOT NULL,
   salt           TEXT NOT NULL,
   created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
@@ -208,6 +216,32 @@ CREATE TABLE IF NOT EXISTS class_ratings (
 );
 CREATE INDEX IF NOT EXISTS idx_ratings_recording ON class_ratings(recording_id);
 CREATE INDEX IF NOT EXISTS idx_ratings_student ON class_ratings(student_id);
+
+-- Teacher payments (salary: pay per class, counted from class recordings).
+-- A teacher's pay for a period = (their recordings in that period) x
+-- (their per_class_rate). A recording is "paid" for a teacher when its
+-- class_date falls inside one of that teacher's payment periods; it is
+-- "unpaid" when it falls in NO payment period for that teacher. There is
+-- NO paid flag on recordings — the payment periods decide it, so a payment
+-- can never be recorded twice for the same classes: the pay endpoint
+-- rejects a period that overlaps an existing payment for that teacher
+-- (400). A payment stores class_count, rate and total AT THE TIME of
+-- payment, so a later rate change never rewrites an old payment. paid_by
+-- is the admin user id who marked it paid. Live migration:
+--   CREATE TABLE IF NOT EXISTS teacher_payments (...);
+CREATE TABLE IF NOT EXISTS teacher_payments (
+  id           TEXT PRIMARY KEY,
+  teacher_id   TEXT NOT NULL REFERENCES users(id),
+  period_start TEXT NOT NULL,
+  period_end   TEXT NOT NULL,
+  class_count  INTEGER NOT NULL,
+  rate         INTEGER NOT NULL,
+  total        INTEGER NOT NULL,
+  paid_at      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  paid_by      TEXT,
+  note         TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_payments_teacher ON teacher_payments(teacher_id);
 
 -- Live class links (Google Meet, one link per year, 1–5).
 -- The office sets one Meet link per year from the admin panel; students see
