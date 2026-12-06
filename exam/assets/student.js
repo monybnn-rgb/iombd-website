@@ -360,7 +360,7 @@
     const host = document.getElementById('liveClassCard');
     if (!host) return;
     const links = d.links || [];
-    let inner = `<h2>${window.t('student.liveTitle')}</h2>`;
+    let inner = `<h2>${window.t('student.liveTitle')}</h2><p class="muted">${window.t('student.liveTime')}</p>`;
     if (!d.year) {
       inner += `<div class="card"><p class="muted">${window.t('student.liveNoYear')}</p></div>`;
     } else if (!links.length || !links[0].meet_link) {

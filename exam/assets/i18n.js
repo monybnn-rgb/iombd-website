@@ -146,6 +146,7 @@
     'student.liveJoinBtn': { bn: '🔴 লাইভ ক্লাসে যোগ দিন', en: '🔴 Join Live Class' },
     'student.liveNoLink': { bn: 'এই বর্ষের লাইভ ক্লাসের লিংক এখনো দেওয়া হয়নি — অফিসে যোগাযোগ করুন।', en: 'This year’s live class link has not been given yet — contact the office.' },
     'student.liveNoYear': { bn: 'আপনার বর্ষ এখনো ঠিক করা হয়নি — অফিসে যোগাযোগ করুন।', en: 'Your year is not set yet — contact the office.' },
+    'student.liveTime': { bn: 'লাইভ ক্লাসের সময়: রাত ৯টা থেকে ১০টা। এই সময়ের মধ্যে ঢুকলে লাইভ ক্লাস পাবেন।', en: 'Live class time: 9 PM to 10 PM. Join within this time to attend the live class.' },
 
     // ---------- teacher page ----------
     'teacher.title': { bn: 'খাতা দেখুন', en: 'Mark Scripts' },

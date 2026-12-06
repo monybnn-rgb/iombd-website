@@ -14,20 +14,39 @@
 <main class="exam-main">
   <h1 data-i18n="teacher.title">খাতা দেখুন</h1>
   <p class="lede" data-i18n="teacher.lede">শুধু আপনার বিষয়ের জমা দেওয়া খাতাগুলো এখানে দেখা যাবে। টিক-মার্কের নম্বর আপনা-আপনি হয়ে গেছে — লিখিত উত্তরে নম্বর আর মতামত দিন।</p>
+  <div class="tabs" id="teacherTabs">
+    <button type="button" class="on" data-view="scripts" data-i18n="teacher.title">খাতা দেখুন</button>
+    <button type="button" data-view="live" data-i18n="teacher.liveTitle">🔴 লাইভ ক্লাস</button>
+    <button type="button" data-view="routine" data-i18n="teacher.routineTitle">পরীক্ষার রুটিন</button>
+    <button type="button" data-view="syllabus" data-i18n="teacher.sylTitle">পরীক্ষার সিলেবাস</button>
+    <button type="button" data-view="questions" data-i18n="teacher.qTitle">প্রশ্ন তৈরি করুন</button>
+    <button type="button" data-view="bank" data-i18n="teacher.qBankTitle">আমার প্রশ্ন (ব্যাংক)</button>
+    <button type="button" data-view="ratings" data-i18n="teacher.rateTitle">⭐ ক্লাস রেটিং</button>
+    <button type="button" data-view="salary" data-i18n="teacher.salTitle">💰 আমার বেতন</button>
+  </div>
+  <section id="tv-scripts">
+  <div id="scriptList"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  </section>
+
+  <section id="tv-live" hidden>
   <h2 data-i18n="teacher.liveTitle">🔴 লাইভ ক্লাস</h2>
   <p class="muted" data-i18n="teacher.liveNote">আপনি যে বর্ষগুলোতে ক্লাস করেন, সেই বর্ষগুলোর লাইভ ক্লাসের লিংক এখানে পাবেন।</p>
   <div id="liveClassCard"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  </section>
 
-  <div id="scriptList"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
-
+  <section id="tv-routine" hidden>
   <h2 data-i18n="teacher.routineTitle">পরীক্ষার রুটিন</h2>
   <p class="muted" data-i18n="teacher.routineNote">আপনার বিষয়ের পরীক্ষা কোন দিন — আজকের পরীক্ষা, আগামী পরীক্ষা। সিলেবাস সবসময় দেখা যায়; প্রশ্ন পরীক্ষার সময় হলেই আসে।</p>
   <div id="routineList"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  </section>
 
+  <section id="tv-syllabus" hidden>
   <h2 data-i18n="teacher.sylTitle">পরীক্ষার সিলেবাস</h2>
   <p class="muted" data-i18n="teacher.sylNote">আপনার বিষয়ের পরীক্ষাগুলোর সিলেবাস এখানে দিন — অধ্যায় (থেকে–পর্যন্ত + নাম), পৃষ্ঠা (থেকে–পর্যন্ত) আর পড়ার মতামত (ঐচ্ছিক)। শিক্ষার্থীরা পরীক্ষার আগেই সিলেবাস দেখতে পাবে; প্রশ্ন অফিস প্রকাশ করলেই পাবে।</p>
   <div id="sylList"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  </section>
 
+  <section id="tv-questions" hidden>
   <h2 data-i18n="teacher.qTitle">প্রশ্ন তৈরি করুন</h2>
   <div class="card">
     <p class="muted"><span data-i18n="teacher.mySubjects">আমার বিষয়সমূহ</span>: <b id="tqSubject">…</b> — শুধু এই বিষয়গুলোর প্রশ্নই তৈরি হবে। প্রশ্ন ব্যাংকে জমা হবে, অফিস সেখান থেকে পরীক্ষায় বসাবে।</p>
@@ -51,17 +70,24 @@
       <button class="btn btn-em" type="submit" data-i18n="teacher.qAdd">প্রশ্ন ব্যাংকে যোগ করুন</button>
     </form>
   </div>
+  </section>
 
+  <section id="tv-bank" hidden>
   <h2 data-i18n="teacher.qBankTitle">আমার প্রশ্ন (ব্যাংক)</h2>
   <div id="tqList"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  </section>
 
+  <section id="tv-ratings" hidden>
   <h2 data-i18n="teacher.rateTitle">⭐ ক্লাস রেটিং</h2>
   <p class="muted" data-i18n="teacher.rateNote">আপনার ক্লাসগুলোতে শিক্ষার্থীরা যে রেটিং ও মন্তব্য দিয়েছে, শুধু তা-ই এখানে দেখবেন।</p>
   <div id="ratingsWrap"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  </section>
 
+  <section id="tv-salary" hidden>
   <h2 data-i18n="teacher.salTitle">💰 আমার বেতন</h2>
   <p class="muted" data-i18n="teacher.salNote">আপনার বেতন ক্লাসের সংখ্যা দিয়ে হিসাব হয় — প্রতি ক্লাসে আপনার নির্ধারিত হার। চলতি মাসের বকেয়া উপরে দেখাবে; তারিখ বেছে যেকোনো মাস দেখতে পারবেন। পরিশোধিত মাসগুলো শুধু “আগের পেমেন্ট”-এ থাকবে।</p>
   <div id="salaryWrap"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  </section>
 </main>
 <div id="examFooter"></div>
 <script src="/exam/assets/exam.js"></script>

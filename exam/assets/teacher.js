@@ -419,6 +419,32 @@
     window.api('/api/teacher/salary' + q).then((d) => { salaryData = d; renderSalary(d); }).catch(() => { /* keep cache */ });
   }
 
+  // ---------- tabs (same pattern as the student panel) ----------
+  // One section visible at a time; the rest are hidden. All sections
+  // still load at login, so switching tabs is instant. Exposed on
+  // window so the test harness can drive it.
+  const TEACHER_VIEWS = ['scripts', 'live', 'routine', 'syllabus', 'questions', 'bank', 'ratings', 'salary'];
+  window.setTeacherView = function (v) {
+    if (!TEACHER_VIEWS.includes(v)) return;
+    document.querySelectorAll('#teacherTabs button').forEach((b) => {
+      b.classList.toggle('on', b.dataset.view === v);
+    });
+    TEACHER_VIEWS.forEach((x) => {
+      const el = document.getElementById('tv-' + x);
+      if (el) el.hidden = x !== v;
+    });
+  };
+  function bindTeacherTabs() {
+    const tabs = document.getElementById('teacherTabs');
+    if (tabs) {
+      tabs.addEventListener('click', (ev) => {
+        const b = ev.target.closest('button[data-view]');
+        if (b) window.setTeacherView(b.dataset.view);
+      });
+    }
+  }
+  bindTeacherTabs();
+
   if (window.onExamLangChange) window.onExamLangChange(() => {
     load();
     if (liveLoaded) refreshLiveClass();
