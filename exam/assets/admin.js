@@ -130,7 +130,7 @@
     el.innerHTML = d.exams.length ? `<table class="tbl card"><thead><tr>
       <th>পরীক্ষা</th><th>ধরণ</th><th>বিষয়</th><th>সময়</th><th>প্রশ্ন</th><th>সিলেবাস</th><th>জমা</th><th>ফলাফল</th><th></th>
     </tr></thead><tbody>` + d.exams.map((e) => `<tr>
-      <td><b>${esc(e.title)}</b></td><td>${esc(e.type)}</td><td>${esc(e.subject)}</td>
+      <td><b>${esc(e.title)}</b>${e.marks_locked ? ' <span class="badge badge-closed">🔒 লক</span>' : ''}</td><td>${esc(e.type)}</td><td>${esc(e.subject)}</td>
       <td>${fmtDT(e.start_at)}<br><span class="muted">— ${fmtDT(e.end_at)}</span></td>
       <td>টিক ${bn(e.n_mcq)} · টাইপ ${bn(e.n_typed)} · খাতা ${bn(e.n_khata)}</td>
       <td>${parseSyllabus(e.syllabus) ? '<span class="badge badge-done">আছে ✓</span>' : '<span class="badge badge-closed">নেই</span>'}</td>
@@ -173,6 +173,10 @@
         <button class="btn btn-ghost btn-sm" id="delExam" style="color:#8c1d1d">পরীক্ষা মুছুন</button>
       </div>
       <p class="muted" id="pubMsg">${e.published ? 'ফলাফল প্রকাশিত।' : (e.publish_at ? 'প্রকাশের সময় ঠিক করা আছে: ' + fmtDT(e.publish_at) : 'ফলাফল এখনো প্রকাশ হয়নি।')}</p>
+      <div class="row">
+        <button class="btn btn-ghost btn-sm" id="lockBtn">${e.marks_locked ? '🔓 নম্বর পরিবর্তনের লক খুলুন' : '🔒 নম্বর পরিবর্তন বন্ধ করুন (লক)'}</button>
+      </div>
+      <p class="muted" id="lockMsg">${e.marks_locked ? '🔒 নম্বর লক করা আছে — হুজুররা খাতা দেখতে পারবেন, কিন্তু নম্বর বদলাতে পারবেন না। শুধু অফিস (অ্যাডমিন) বদলাতে পারবে।' : 'নম্বর এখনো খোলা আছে — হুজুররা নম্বর দিতে ও বদলাতে পারবেন। সব খাতা দেখা হয়ে গেলে আর ফলাফল প্রকাশের পর এখানে লক করুন।'}</p>
       <h2>পরীক্ষার তথ্য বদলান (রুটিন)</h2>
       <p class="muted">তারিখ, সময়, বিষয়, ধরণ বদলানো যাবে। পরীক্ষা শুরু হয়ে গেলে বিষয়/ধরণ আর বদলানো যাবে না — শুধু সময় বদলানো যাবে।</p>
       <form id="editForm">
@@ -250,6 +254,11 @@
       if (!v) { window.toast('প্রকাশের সময় দিন।', true); return; }
       await window.api(`/api/admin/exams/${id}/publish`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ publish_at: toISO(v) }) });
       window.toast('প্রকাশের সময় ঠিক হয়েছে।'); openExamDetail(id); loadExams();
+    });
+    document.getElementById('lockBtn').addEventListener('click', async () => {
+      const locked = !e.marks_locked;
+      await window.api(`/api/admin/exams/${id}/lock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ locked }) });
+      window.toast(locked ? 'নম্বর লক করা হয়েছে — হুজুররা আর বদলাতে পারবেন না।' : 'নম্বরের লক খোলা হয়েছে।'); openExamDetail(id); loadExams();
     });
     document.getElementById('delExam').addEventListener('click', async () => {
       if (!confirm('এই পরীক্ষা, এর প্রশ্ন ও জমা দেওয়া খাতা — সব মুছে যাবে। নিশ্চিত তো?')) return;
@@ -760,15 +769,65 @@
       const d = await window.api(`/api/admin/results?examId=${encodeURIComponent(id)}`);
       const sheet = d.sheet;
       document.getElementById('resSheet').innerHTML = sheet.length
-        ? `<p class="muted">${esc(d.exam.title)} · সর্বোচ্চ ${bn(d.exam.max_marks)} নম্বর · ${d.exam.published ? 'ফলাফল প্রকাশিত' : 'ফলাফল এখনো প্রকাশ হয়নি'}</p>
-        <table class="tbl card"><thead><tr><th>শিক্ষার্থী</th><th>অবস্থা</th><th>টিক</th><th>টাইপ</th><th>খাতা</th><th>মোট</th><th>জমা</th></tr></thead><tbody>
+        ? `<p class="muted">${esc(d.exam.title)} · সর্বোচ্চ ${bn(d.exam.max_marks)} নম্বর · ${d.exam.published ? 'ফলাফল প্রকাশিত' : 'ফলাফল এখনো প্রকাশ হয়নি'}${d.exam.marks_locked ? ' · 🔒 নম্বর লক করা আছে' : ''}</p>
+        <table class="tbl card"><thead><tr><th>শিক্ষার্থী</th><th>অবস্থা</th><th>টিক</th><th>টাইপ</th><th>খাতা</th><th>মোট</th><th>জমা</th><th>খাতা দেখুন</th></tr></thead><tbody>
         ${sheet.map((r) => `<tr><td><b>${esc(r.student_name)}</b><br><span class="muted">${esc(r.student_id)}</span></td>
           <td>${r.status === 'marked' ? 'চিহ্নিত ✓' : r.status === 'submitted' ? 'জমা ✓' : 'পরীক্ষা দিচ্ছে'}</td>
           <td>${bn(r.mcq_got)}</td><td>${bn(r.typed_got)}</td><td>${bn(r.khata_got)}</td>
-          <td><b>${bn(r.total_marks)} / ${bn(r.max_marks)}</b></td><td>${fmtDT(r.submitted_at)}</td></tr>`).join('')}
-        </tbody></table>`
+          <td><b>${bn(r.total_marks)} / ${bn(r.max_marks)}</b></td><td>${fmtDT(r.submitted_at)}</td><td><button class="btn btn-ghost btn-sm" data-script="${esc(r.attempt_id)}">দেখুন</button></td></tr>`).join('')}
+        </tbody></table><div id="resDetail"></div>`
         : '<p class="empty">এই পরীক্ষায় এখনো কেউ জমা দেয়নি।</p>';
+      document.querySelectorAll('#resSheet [data-script]').forEach((b) => b.addEventListener('click', () => openScript(b.dataset.script)));
     };
+    // One student's full script for the admin (read-only): every answer, the
+    // khata photos, and the marks + comments the teacher gave.
+    const statusText = (s) => (s === 'marked' ? 'চিহ্নিত ✓' : s === 'submitted' ? 'জমা ✓' : 'পরীক্ষা দিচ্ছে');
+    const typeLabel = (t) => (t === 'mcq' ? 'টিক-মার্ক' : t === 'typed' ? 'টাইপ' : 'খাতা');
+    async function openScript(attemptId) {
+      const box = document.getElementById('resDetail');
+      if (!box) return;
+      box.innerHTML = '<p class="muted">খাতা খুলছে…</p>';
+      try {
+        const d = await window.api(`/api/admin/results/${encodeURIComponent(attemptId)}`);
+        const num = (v) => bn(v ?? 0);
+        const got = (v) => (v === null || v === undefined ? '—' : num(v));
+        box.innerHTML = `<div class="card"><div class="row between"><h3>${esc(d.student.name)} <span class="muted">(${esc(d.student.id)})</span></h3><button class="btn btn-ghost btn-sm" id="resDetailClose">বন্ধ করুন</button></div>
+          <p class="muted">${esc(d.exam.title)} · ${statusText(d.attempt.status)} · মোট ${num(d.attempt.total_marks)} নম্বর · জমা ${fmtDT(d.attempt.submitted_at)}${d.exam.marks_locked ? ' · 🔒 নম্বর লক করা আছে (অফিস বদলাতে পারবে)' : ''}</p>
+          ${d.detail.map((q, i) => `<div class="qcard"><div class="qhead"><span class="qno">প্রশ্ন ${bn(i + 1)} (${typeLabel(q.type)})</span><span class="qmarks">পেয়েছে ${got(q.got)} / সর্বোচ্চ ${num(q.max_marks)}</span></div>
+          <p><b>${esc(q.question)}</b></p>
+          ${q.type === 'mcq'
+            ? `<p>শিক্ষার্থীর উত্তর: ${esc(q.my_answer)}</p><p class="muted">সঠিক উত্তর: ${esc(q.correct_answer)}</p>`
+            : q.type === 'typed'
+              ? `<p style="white-space:pre-wrap">${esc(q.my_answer)}</p>`
+              : q.photo_url
+                ? `<a href="${esc(q.photo_url)}" target="_blank" rel="noopener"><img class="photo-prev" src="${esc(q.photo_url)}" alt="খাতার ছবি"></a>`
+                : '<p class="muted">খাতার ছবি দেওয়া হয়নি।</p>'}
+          ${q.comment ? `<p class="muted">হুজুরের মন্তব্য: ${esc(q.comment)}</p>` : ''}
+          ${q.type !== 'mcq' ? `<div class="grid2">
+            <div class="field"><label>নম্বর বদলান (০–${num(q.max_marks)}) — অফিস</label>
+              <input type="number" class="adm-marks-in" min="0" max="${q.max_marks}" step="0.5" value="${q.got === null || q.got === undefined ? '' : q.got}" data-aid="${q.answer_id}" data-max="${q.max_marks}"></div>
+            <div class="field"><label>মন্তব্য</label>
+              <input type="text" class="adm-comment-in" data-aid="${q.answer_id}" value="${esc(q.comment || '')}"></div>
+          </div>` : ''}</div>`).join('')}
+          <div class="card" style="text-align:center"><button class="btn btn-em" id="resMarksSave" style="width:100%;min-height:52px">নম্বর জমা দিন</button>
+          <p class="muted">লক করা পরীক্ষাতেও অফিস নম্বর বদলাতে পারবে। টিক-মার্ক আপনা-আপনি হয়, ওটা এখানে বদলানো যায় না।</p></div>
+        </div>`;
+        document.getElementById('resDetailClose').addEventListener('click', () => { box.innerHTML = ''; });
+        document.getElementById('resMarksSave').addEventListener('click', async () => {
+          const marks = [];
+          box.querySelectorAll('input.adm-marks-in').forEach((inp) => {
+            const commentEl = box.querySelector(`input.adm-comment-in[data-aid="${inp.dataset.aid}"]`);
+            marks.push({ answerId: inp.dataset.aid, marks: inp.value === '' ? 0 : Number(inp.value), comment: commentEl ? commentEl.value : '' });
+          });
+          try {
+            const r = await window.api(`/api/admin/results/${encodeURIComponent(attemptId)}/mark`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ marks }) });
+            window.toast('নম্বর জমা হয়েছে — মোট ' + bn(r.total_marks) + '।');
+            openScript(attemptId); load();
+          } catch (ex) { window.toast('জমা হয়নি: ' + ex.message, true); }
+        });
+        box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (ex) { box.innerHTML = `<p class="empty">${esc(ex.message)}</p>`; }
+    }
     document.getElementById('resLoad').addEventListener('click', load);
     if (exams.exams.length) load();
     if (window.applyExamLang) window.applyExamLang();
@@ -806,7 +865,7 @@
   // column is never coloured — there is no total pass mark. No pass/fail
   // column anywhere: the colour alone conveys below-pass-mark.
   function sheetTableHtml(d) {
-    const head = `<tr><th>ক্রমিক</th><th>শিক্ষার্থী</th>${d.exams.map((e) => `<th>${esc(e.subject)}<br><span class="muted">(${bn(e.max_marks)})</span></th>`).join('')}<th>মোট</th></tr>`;
+    const head = `<tr><th>ক্রমিক</th><th>শিক্ষার্থী</th>${d.exams.map((e) => `<th>${esc(e.subject)}<br><span class="muted">(${bn(e.max_marks)})</span>${e.marks_locked ? '<br><span class="badge badge-closed">🔒 লক</span>' : ''}</th>`).join('')}<th>মোট</th></tr>`;
     const body = d.rows.map((r, i) => `<tr><td>${bn(i + 1)}</td><td><b>${esc(r.student_name)}</b><br><span class="muted">${esc(r.student_id)}</span></td>${r.marks.map((m, j) => {
       const ex = d.exams[j];
       const fail = m !== null && m < ex.pass_marks;
@@ -920,12 +979,23 @@
             <button class="btn btn-em btn-sm" id="sheetCsvBtn">Excel ডাউনলোড (CSV)</button>
             <button class="btn btn-ghost btn-sm" id="sheetPdfBtn">PDF ডাউনলোড (প্রিন্ট)</button>
             <button class="btn btn-ghost btn-sm" id="sheetDocBtn">Word ডাউনলোড (.doc)</button>
+            <button class="btn btn-ghost btn-sm" id="sheetLockBtn">🔒 এই পর্বের সব পরীক্ষা লক করুন</button>
+            <button class="btn btn-ghost btn-sm" id="sheetUnlockBtn">🔓 সব লক খুলুন</button>
           </div>
-          <p class="muted">CSV-তে রঙ থাকে না (শুধু নম্বর); PDF আর Word-এ লাল নম্বর লালই থাকবে।</p>
+          <p class="muted">CSV-তে রঙ থাকে না (শুধু নম্বর); PDF আর Word-এ লাল নম্বর লালই থাকবে। লক করলে হুজুররা নম্বর দেখতে পারবেন, কিন্তু বদলাতে পারবেন না — শুধু অফিস বদলাতে পারবে।</p>
         </div>`;
         document.getElementById('sheetCsvBtn').addEventListener('click', downloadSheetCsv);
         document.getElementById('sheetPdfBtn').addEventListener('click', printSheet);
         document.getElementById('sheetDocBtn').addEventListener('click', downloadSheetDoc);
+        const lockRound = async (locked) => {
+          for (const ex of d.exams) {
+            await window.api(`/api/admin/exams/${encodeURIComponent(ex.id)}/lock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ locked }) });
+          }
+          window.toast(locked ? 'এই পর্বের সব পরীক্ষার নম্বর লক করা হয়েছে।' : 'এই পর্বের সব পরীক্ষার লক খোলা হয়েছে।');
+          document.getElementById('sheetLoad').click();
+        };
+        document.getElementById('sheetLockBtn').addEventListener('click', () => lockRound(true));
+        document.getElementById('sheetUnlockBtn').addEventListener('click', () => lockRound(false));
       } catch (ex) { window.toast(ex.message, true); }
     });
     if (window.applyExamLang) window.applyExamLang();

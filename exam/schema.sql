@@ -80,9 +80,18 @@ CREATE TABLE IF NOT EXISTS exams (
   published    INTEGER NOT NULL DEFAULT 0,
   publish_at   TEXT,
   syllabus     TEXT,
+  marks_locked INTEGER NOT NULL DEFAULT 0,
   created_by   TEXT,
   created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
+-- marks_locked: 1 = teachers can no longer change marks for this exam (they
+-- can still see the scripts and the marks). Only the admin can change marks
+-- on a locked exam (POST /api/admin/results/:attemptId/mark), and only the
+-- admin can lock/unlock (POST /api/admin/exams/:id/lock). The admin locks an
+-- exam (or a whole term, from the class-results sheet) after all marking is
+-- done and the result is published — like Edufy's editing lock.
+-- Live migration:
+--   ALTER TABLE exams ADD COLUMN marks_locked INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_exams_subject ON exams(subject);
 
 -- Questions. exam_id NULL + bank=1 means "question bank only" (not in any exam).

@@ -13,6 +13,7 @@ export async function onRequestPost(context) {
   const attempt = await env.EXAM_DB.prepare('SELECT * FROM attempts WHERE id = ?').bind(params.id).first();
   if (!attempt) return error('খাতা পাওয়া যায়নি।', 404);
   const exam = await env.EXAM_DB.prepare('SELECT * FROM exams WHERE id = ?').bind(attempt.exam_id).first();
+  if (exam.marks_locked) return error('এই পরীক্ষার নম্বর পরিবর্তন বন্ধ (লক) করা আছে — শুধু অফিস বদলাতে পারবে।', 403);
   if (!teacherSubjects(a.user).includes(exam.subject)) return error('এই খাতা আপনার বিষয়ের নয়।', 403);
   if (attempt.status === 'in_progress') return error('শিক্ষার্থী এখনো পরীক্ষা দিচ্ছে।', 403);
   const maxByType = { typed: exam.marks_typed, khata: exam.marks_khata };

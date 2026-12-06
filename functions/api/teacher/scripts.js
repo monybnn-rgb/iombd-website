@@ -16,7 +16,7 @@ export async function onRequestGet(context) {
     `SELECT at.id AS attempt_id, at.status, at.total_marks, at.submitted_at,
             u.id AS student_id, u.name AS student_name,
             e.id AS exam_id, e.title AS exam_title, e.type AS exam_type, e.subject AS exam_subject,
-            e.marks_typed, e.marks_khata,
+            e.marks_typed, e.marks_khata, e.marks_locked,
             (SELECT COUNT(*) FROM answers an JOIN questions q ON q.id = an.question_id
               WHERE an.attempt_id = at.id AND q.type IN ('typed','khata')) AS written_total,
             (SELECT COUNT(*) FROM answers an JOIN questions q ON q.id = an.question_id

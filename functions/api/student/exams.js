@@ -30,15 +30,24 @@ export async function onRequestGet(context) {
     const avail = { mcq: 0, typed: 0, khata: 0 };
     for (const r of qs.results || []) avail[r.type] = r.n;
     const t = examTotal(e, avail);
+    const pub = isPublished(e, now);
     out.push({
       id: e.id, title: e.title, type: e.type, subject: e.subject,
       teacher: teacherBySubject[e.subject] || null,
       start_at: e.start_at, end_at: e.end_at, duration_min: e.duration_min,
       total_marks: t.total, counts: t.counts,
       status: now < new Date(e.start_at) ? 'upcoming' : isExamOpen(e, now) ? 'open' : 'closed',
-      result_published: isPublished(e, now),
+      result_published: pub,
       syllabus: parseSyllabus(e.syllabus),
-      attempt: e.attempt_id ? { id: e.attempt_id, status: e.attempt_status, total_marks: e.attempt_total } : null,
+      // Marks stay hidden until the result is published: before that the
+      // student sees only that the script was submitted — no total, and no
+      // hint whether the teacher has finished marking. The panel only needs
+      // in_progress vs done, so 'submitted' covers both unpublished states.
+      attempt: e.attempt_id ? {
+        id: e.attempt_id,
+        status: pub ? e.attempt_status : (e.attempt_status === 'in_progress' ? 'in_progress' : 'submitted'),
+        total_marks: pub ? e.attempt_total : null,
+      } : null,
     });
   }
   return json({ exams: out });

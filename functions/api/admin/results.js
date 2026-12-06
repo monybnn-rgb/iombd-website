@@ -51,5 +51,5 @@ export async function onRequestGet(context) {
       },
     });
   }
-  return json({ exam: { id: exam.id, title: exam.title, type: exam.type, subject: exam.subject, published: exam.published, publish_at: exam.publish_at, max_marks: max }, sheet });
+  return json({ exam: { id: exam.id, title: exam.title, type: exam.type, subject: exam.subject, published: exam.published, publish_at: exam.publish_at, marks_locked: exam.marks_locked ? 1 : 0, max_marks: max }, sheet });
 }

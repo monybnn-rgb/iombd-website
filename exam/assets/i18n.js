@@ -192,6 +192,7 @@
     'teacher.salNoHistory': { bn: 'এখনো কোনো পেমেন্ট হয়নি।', en: 'No payments yet.' },
     'teacher.salMonth': { bn: 'মাস', en: 'Month' },
     'teacher.noScripts': { bn: 'এখন কোনো জমা দেওয়া খাতা নেই। শিক্ষার্থীরা পরীক্ষা জমা দিলে এখানে আসবে।', en: 'No submitted scripts yet. They will appear here once students submit.' },
+    'teacher.locked': { bn: '🔒 লক', en: '🔒 Locked' },
     'teacher.noRoutine': { bn: 'আপনার বিষয়গুলোর কোনো পরীক্ষা এখনো তৈরি হয়নি — অফিস পরীক্ষা বানালে এখানে আসবে।', en: 'No exam for your subjects yet — it will appear here once the office creates one.' },
     'teacher.noBank': { bn: 'আপনার বিষয়গুলোর ব্যাংকে এখনো কোনো প্রশ্ন নেই — উপরে প্রথম প্রশ্ন লিখুন।', en: 'No questions in your subjects’ bank yet — write the first one above.' },
     'teacher.sylNone2': { bn: 'সিলেবাস এখনো দেওয়া হয়নি — নিচে সিলেবাস দিন।', en: 'Syllabus not given yet — give it below.' },
@@ -428,6 +429,7 @@
     'mark.allDone': { bn: 'সব চিহ্নিত হয়েছে ✓', en: 'All marked ✓' },
     'mark.photoAlt': { bn: 'খাতার ছবি', en: 'Khata photo' },
     'mark.photoNone': { bn: 'ছবি জমা দেওয়া হয়নি।', en: 'No photo submitted.' },
+    'mark.lockedNote': { bn: '🔒 এই পরীক্ষার নম্বর লক করা আছে — আপনি শুধু দেখতে পারবেন, বদলাতে পারবেন না। নম্বর বদলাতে হলে অফিসকে জানান।', en: '🔒 Marks for this exam are locked — you can view only, not change. Tell the office if a mark needs changing.' },
 
     // ---------- result page ----------
     'result.loading': { bn: 'ফলাফল লোড হচ্ছে…', en: 'Loading result…' },

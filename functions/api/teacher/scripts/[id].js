@@ -46,7 +46,7 @@ export async function onRequestGet(context) {
   ].filter(Boolean);
   return json({
     attempt: { id: attempt.id, status: attempt.status, total_marks: attempt.total_marks, submitted_at: attempt.submitted_at },
-    exam: { id: exam.id, title: exam.title, type: exam.type, subject: exam.subject },
+    exam: { id: exam.id, title: exam.title, type: exam.type, subject: exam.subject, marks_locked: exam.marks_locked ? 1 : 0 },
     student: { id: student.id, name: student.name },
     detail,
   });

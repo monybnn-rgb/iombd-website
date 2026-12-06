@@ -46,7 +46,7 @@ export async function onRequestGet(context) {
     const avail = { mcq: 0, typed: 0, khata: 0 };
     for (const row of qs.results || []) avail[row.type] = row.n;
     const max = examTotal(e, avail).total;
-    examData.push({ id: e.id, subject: e.subject, title: e.title, max_marks: max, pass_marks: passMark(max) });
+    examData.push({ id: e.id, subject: e.subject, title: e.title, max_marks: max, pass_marks: passMark(max), marks_locked: e.marks_locked ? 1 : 0 });
   }
 
   const students = await env.EXAM_DB.prepare(

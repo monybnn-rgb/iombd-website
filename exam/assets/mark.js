@@ -55,6 +55,7 @@
         <div>${t('mark.currentTotal')}<b id="totalNow">${bn(d.attempt.total_marks)}</b></div>
         <div>${d.attempt.status === 'marked' ? '<span class="badge badge-open">' + t('mark.allMarked') + '</span>' : '<span class="badge badge-soon">' + t('mark.markingLeft') + '</span>'}</div>
       </div></div>
+      ${d.exam.marks_locked ? `<div class="card"><p><b>${t('mark.lockedNote')}</b></p></div>` : ''}
       ${sec(t('mark.mcqSection'), byType.mcq)}
       ${sec(t('mark.typedSection'), byType.typed)}
       ${sec(t('mark.khataSection'), byType.khata)}
@@ -86,6 +87,11 @@
         window.toast('জমা হয়নি: ' + ex.message, true);
       }
     });
+    if (d.exam.marks_locked) {
+      wrap.querySelectorAll('input.marks-in, input.comment-in').forEach((inp) => { inp.disabled = true; });
+      const sb = document.getElementById('saveBtn');
+      if (sb) sb.disabled = true;
+    }
   }
 
   // Re-render on language change, preserving anything the teacher has

@@ -42,7 +42,7 @@
       const done = s.written_marked >= s.written_total;
       return `<tr>
         <td><b>${esc(s.student_name)}</b><br><span class="muted">${esc(s.student_id)}</span></td>
-        <td>${esc(s.exam_title)}<br><span class="muted">${s.exam_subject ? esc(s.exam_subject) + ' · ' : ''}${esc(s.exam_type)}</span></td>
+        <td>${esc(s.exam_title)}${s.marks_locked ? ' <span class="badge badge-closed">' + window.t('teacher.locked') + '</span>' : ''}<br><span class="muted">${s.exam_subject ? esc(s.exam_subject) + ' · ' : ''}${esc(s.exam_type)}</span></td>
         <td>${fmtDT(s.submitted_at)}</td>
         <td>${bn(s.written_marked)} / ${bn(s.written_total)} ${done ? '<span class="badge badge-open">' + window.t('teacher.markingDone') + '</span>' : '<span class="badge badge-soon">' + window.t('teacher.markingLeft') + '</span>'}</td>
         <td><b>${bn(s.total_marks)}</b></td>

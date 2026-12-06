@@ -14,6 +14,8 @@ export async function onRequestPost(context) {
   await env.EXAM_DB.prepare(
     `UPDATE attempts SET status = 'submitted', submitted_at = ? WHERE id = ?`
   ).bind(new Date().toISOString(), attempt.id).run();
-  const total = await autoMarkAttempt(env, attempt, exam);
-  return json({ ok: true, status: 'submitted', total_marks: total, note: 'টিক-মার্কের নম্বর এখনই হিসাব হয়েছে; লিখিত উত্তরের নম্বর শিক্ষক দেবেন।' });
+  // The MCQ total is calculated here for the office, but it is NOT returned:
+  // the student must not see any marks until the office publishes the result.
+  await autoMarkAttempt(env, attempt, exam);
+  return json({ ok: true, status: 'submitted' });
 }
