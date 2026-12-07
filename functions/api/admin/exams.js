@@ -1,13 +1,16 @@
 // /api/admin/exams — GET list (with question + attempt counts), POST create.
 import { json, error, auth, body, uid, checkOrigin } from '../_lib/util.js';
 
-const TYPES = ['মাসিক', 'প্রথম সাময়িক', 'দ্বিতীয় সাময়িক', 'তৃতীয় সাময়িক'];
-const DEFAULTS = {
+const TYPES = ['মাসিক', 'প্রথম সাময়িক', 'দ্বিতীয় সাময়িক', 'বার্ষিক পরীক্ষা'];
+// Shared with POST /api/teacher/paper (full question-paper flow): a draft
+// paper's marks / required counts / duration come from these defaults.
+export const EXAM_DEFAULTS = {
   'মাসিক': { marks_mcq: 3, marks_typed: 6, marks_khata: 14, req_mcq: 8, req_typed: 2, req_khata: 1, duration_min: 60 },
   'প্রথম সাময়িক': { marks_mcq: 4, marks_typed: 5, marks_khata: 10, req_mcq: 10, req_typed: 4, req_khata: 4, duration_min: 120 },
   'দ্বিতীয় সাময়িক': { marks_mcq: 4, marks_typed: 5, marks_khata: 10, req_mcq: 10, req_typed: 4, req_khata: 4, duration_min: 120 },
-  'তৃতীয় সাময়িক': { marks_mcq: 4, marks_typed: 5, marks_khata: 10, req_mcq: 10, req_typed: 4, req_khata: 4, duration_min: 120 },
+  'বার্ষিক পরীক্ষা': { marks_mcq: 4, marks_typed: 5, marks_khata: 10, req_mcq: 10, req_typed: 4, req_khata: 4, duration_min: 120 },
 };
+const DEFAULTS = EXAM_DEFAULTS;
 
 export async function onRequestGet(context) {
   const { env, request } = context;

@@ -10,6 +10,9 @@ export async function onRequestPost(context) {
   const user = a.user;
   const exam = await env.EXAM_DB.prepare('SELECT * FROM exams WHERE id = ?').bind(params.id).first();
   if (!exam) return error('পরীক্ষা পাওয়া যায়নি।', 404);
+  // A draft (a teacher's paper the office has not published yet) can never
+  // be started — even by guessing its id.
+  if (exam.status === 'draft') return error('এই পরীক্ষা এখনো প্রকাশ হয়নি — অফিস প্রকাশ করলে আসবে।', 403);
   if (!isExamOpen(exam)) return error('এই পরীক্ষার সময় এখন নয়। সময় দেখে আবার আসুন।', 403);
 
   // One attempt only — resume if it exists.

@@ -19,7 +19,7 @@ export async function onRequestGet(context) {
     `SELECT e.*, at.id AS attempt_id, at.status AS attempt_status, at.total_marks AS attempt_total
      FROM exams e
      LEFT JOIN attempts at ON at.exam_id = e.id AND at.student_id = ?
-     WHERE e.year = ? ORDER BY e.start_at DESC`
+     WHERE e.year = ? AND e.status = 'published' ORDER BY e.start_at DESC`
   ).bind(user.id, user.year || '১ম বর্ষ').all();
   const out = [];
   for (const e of rows.results || []) {

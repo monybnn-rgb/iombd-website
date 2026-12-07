@@ -17,7 +17,7 @@ export async function onRequestGet(context) {
   const ph = subjects.map(() => '?').join(',');
   const rows = await env.EXAM_DB.prepare(
     `SELECT id, title, type, subject, start_at, end_at, published, publish_at, syllabus
-     FROM exams WHERE subject IN (${ph}) ORDER BY start_at DESC LIMIT 30`
+     FROM exams WHERE subject IN (${ph}) AND status = 'published' ORDER BY start_at DESC LIMIT 30`
   ).bind(...subjects).all();
   const exams = (rows.results || []).map((e) => ({
     id: e.id, title: e.title, type: e.type, subject: e.subject,

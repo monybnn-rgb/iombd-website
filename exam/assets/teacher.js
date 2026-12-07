@@ -23,6 +23,93 @@
   let lastRoutineExams = null; // last routine data, for the language listener
   let lastRoutineTeacher = '';
 
+  // ---------- scripts, grouped by exam ----------
+  // The list used to show every subject's scripts in one long table.
+  // Now the default view is one row per EXAM; opening an exam shows
+  // only that exam's students (the same table as before). Grouping is
+  // client-side — each script row already carries its exam.
+  let scriptsData = null;   // last fetched scripts array
+  let scriptsExam = null;   // exam_id open now, or null = exam list
+
+  function groupScripts(scripts) {
+    const byId = {};
+    const groups = [];
+    scripts.forEach((s) => {
+      let g = byId[s.exam_id];
+      if (!g) {
+        g = byId[s.exam_id] = {
+          exam_id: s.exam_id, exam_title: s.exam_title, exam_type: s.exam_type,
+          exam_subject: s.exam_subject, marks_locked: !!s.marks_locked,
+          scripts: [], marked: 0, total: 0, latest: '',
+        };
+        groups.push(g);
+      }
+      g.scripts.push(s);
+      g.marked += Number(s.written_marked) || 0;
+      g.total += Number(s.written_total) || 0;
+      if (String(s.submitted_at || '') > String(g.latest)) g.latest = s.submitted_at;
+    });
+    // Most recent submission first.
+    groups.sort((a, b) => String(b.latest).localeCompare(String(a.latest)));
+    return groups;
+  }
+
+  function scriptRowHtml(s) {
+    const done = s.written_marked >= s.written_total;
+    return `<tr>
+        <td><b>${esc(s.student_name)}</b><br><span class="muted">${esc(s.student_id)}</span></td>
+        <td>${esc(s.exam_title)}${s.marks_locked ? ' <span class="badge badge-closed">' + window.t('teacher.locked') + '</span>' : ''}<br><span class="muted">${s.exam_subject ? esc(s.exam_subject) + ' · ' : ''}${esc(s.exam_type)}</span></td>
+        <td>${fmtDT(s.submitted_at)}</td>
+        <td>${bn(s.written_marked)} / ${bn(s.written_total)} ${done ? '<span class="badge badge-open">' + window.t('teacher.markingDone') + '</span>' : '<span class="badge badge-soon">' + window.t('teacher.markingLeft') + '</span>'}</td>
+        <td><b>${bn(s.total_marks)}</b></td>
+        <td><a class="btn btn-em btn-sm" href="/exam/mark.html?attempt=${encodeURIComponent(s.attempt_id)}">${window.t('teacher.viewScript')}</a></td>
+      </tr>`;
+  }
+
+  function scriptsTableHtml(scripts) {
+    return `<div class="tbl-wrap"><table class="tbl card"><thead><tr>
+      <th>${window.t('teacher.studentCol')}</th><th>${window.t('teacher.examCol')}</th><th>${window.t('teacher.submittedCol')}</th><th>${window.t('teacher.markedCol')}</th><th>${window.t('teacher.totalCol')}</th><th></th>
+    </tr></thead><tbody>` + scripts.map(scriptRowHtml).join('') + '</tbody></table></div>';
+  }
+
+  function renderScripts() {
+    const el = document.getElementById('scriptList');
+    if (!el) return;
+    if (!scriptsData || !scriptsData.length) {
+      el.innerHTML = '<p class="empty">' + window.t('teacher.noScripts') + '</p>';
+      return;
+    }
+    if (scriptsExam) {
+      const g = groupScripts(scriptsData).find((x) => x.exam_id === scriptsExam);
+      if (!g) { scriptsExam = null; renderScripts(); return; }
+      el.innerHTML = `<div class="row"><button class="btn btn-ghost btn-sm" data-scripts-back>${window.t('teacher.backToExams')}</button></div>
+      <h3>${esc(g.exam_title)}${g.marks_locked ? ' <span class="badge badge-closed">' + window.t('teacher.locked') + '</span>' : ''}</h3>
+      <p class="muted">${g.exam_subject ? esc(g.exam_subject) + ' · ' : ''}${esc(g.exam_type)} · ${window.t('teacher.submittedWord')} ${bn(g.scripts.length)} ${window.t('teacher.studentsUnit')} · ${window.t('teacher.markedCol')}: ${bn(g.marked)} / ${bn(g.total)}</p>`
+        + scriptsTableHtml(g.scripts);
+      const back = el.querySelector('[data-scripts-back]');
+      if (back) back.addEventListener('click', () => { scriptsExam = null; renderScripts(); });
+      return;
+    }
+    const groups = groupScripts(scriptsData);
+    el.innerHTML = `<h3>${window.t('teacher.examListTitle')}</h3>` + groups.map((g) => {
+      const done = g.marked >= g.total;
+      return `<div class="card"><div class="row between"><div>
+        <h3>${esc(g.exam_title)}${g.marks_locked ? ' <span class="badge badge-closed">' + window.t('teacher.locked') + '</span>' : ''}</h3>
+        <p class="muted">${g.exam_subject ? esc(g.exam_subject) + ' · ' : ''}${esc(g.exam_type)}</p>
+        <p>${window.t('teacher.submittedWord')} ${bn(g.scripts.length)} ${window.t('teacher.studentsUnit')} · ${window.t('teacher.markedCol')}: ${bn(g.marked)} / ${bn(g.total)}${done ? ' <span class="badge badge-open">' + window.t('teacher.markingDone') + '</span>' : ''}</p>
+      </div><button class="btn btn-em btn-sm" data-exam-open="${esc(g.exam_id)}">${window.t('teacher.viewScript')}</button></div></div>`;
+    }).join('');
+    el.querySelectorAll('[data-exam-open]').forEach((b) => b.addEventListener('click', () => {
+      scriptsExam = b.dataset.examOpen;
+      renderScripts();
+    }));
+  }
+
+  // Exposed on window so the test harness can drive the views.
+  window.showScriptsExam = function (id) { scriptsExam = id; renderScripts(); };
+  window.showScriptsExams = function () { scriptsExam = null; renderScripts(); };
+  window.renderScripts = renderScripts;
+
   async function load() {
     const el = document.getElementById('scriptList');
     let d;
@@ -32,23 +119,14 @@
       el.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
       return;
     }
-    if (!d.scripts.length) {
+    scriptsData = d.scripts || [];
+    if (!scriptsData.length) {
       el.innerHTML = '<p class="empty">' + window.t('teacher.noScripts') + '</p>';
       return;
     }
-    el.innerHTML = `<table class="tbl card"><thead><tr>
-      <th>${window.t('teacher.studentCol')}</th><th>${window.t('teacher.examCol')}</th><th>${window.t('teacher.submittedCol')}</th><th>${window.t('teacher.markedCol')}</th><th>${window.t('teacher.totalCol')}</th><th></th>
-    </tr></thead><tbody>` + d.scripts.map((s) => {
-      const done = s.written_marked >= s.written_total;
-      return `<tr>
-        <td><b>${esc(s.student_name)}</b><br><span class="muted">${esc(s.student_id)}</span></td>
-        <td>${esc(s.exam_title)}${s.marks_locked ? ' <span class="badge badge-closed">' + window.t('teacher.locked') + '</span>' : ''}<br><span class="muted">${s.exam_subject ? esc(s.exam_subject) + ' · ' : ''}${esc(s.exam_type)}</span></td>
-        <td>${fmtDT(s.submitted_at)}</td>
-        <td>${bn(s.written_marked)} / ${bn(s.written_total)} ${done ? '<span class="badge badge-open">' + window.t('teacher.markingDone') + '</span>' : '<span class="badge badge-soon">' + window.t('teacher.markingLeft') + '</span>'}</td>
-        <td><b>${bn(s.total_marks)}</b></td>
-        <td><a class="btn btn-em btn-sm" href="/exam/mark.html?attempt=${encodeURIComponent(s.attempt_id)}">${window.t('teacher.viewScript')}</a></td>
-      </tr>`;
-    }).join('') + '</tbody></table>';
+    // If the open exam has no scripts any more, fall back to the list.
+    if (scriptsExam && !scriptsData.some((s) => s.exam_id === scriptsExam)) scriptsExam = null;
+    renderScripts();
   }
 
   // ---------- exam routine (my subject's exams, grouped by date) ----------
@@ -217,11 +295,11 @@
       }
       return `<tr><td>${esc(q.question)}${extra}</td><td>${typeBn(q.type)}</td><td>${bn(q.marks)}</td></tr>`;
     };
-    el.innerHTML = `<table class="tbl card"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th></tr></thead><tbody>
+    el.innerHTML = `<div class="tbl-wrap"><table class="tbl card"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th></tr></thead><tbody>
       ${d.questions.filter((q) => q.type === 'mcq').map(qRow).join('')}
       ${d.questions.filter((q) => q.type === 'typed').map(qRow).join('')}
       ${d.questions.filter((q) => q.type === 'khata').map(qRow).join('')}
-    </tbody></table>`;
+    </tbody></table></div>`;
   }
 
   // ---------- question creation form (same design as the office manual form) ----------
@@ -255,6 +333,158 @@
         loadMyQuestions();
       } catch (ex) { window.toast(ex.message, true); }
     });
+  }
+
+  // ---------- full question paper (one page: type + year + subject) ----------
+  // The teacher picks 3 dropdowns; the full pattern form appears directly
+  // below on the SAME page, all questions serially together. Counts and
+  // marks are FIXED (shown as text, never inputs) — only the office can
+  // change marks, at publish time. Submit sends the paper to the office
+  // as a draft; students never see it before the office publishes it.
+  // Year -> subjects mirrors admin.js SUBJECTS_BY_YEAR (same routine data).
+  const PAPER_SUBJECTS_BY_YEAR = {
+    '১ম বর্ষ': ['এসো আরবী শিখি', 'ছফওয়াতুল মাছাদির', 'মীযান ও মুনশাইব', 'এসো উর্দূ শিখি', 'এসো ফিক্বহ শিখি', 'আল ফিকহুল মুয়াস্সার', 'শরহে মিয়াতে আমেল', 'এসো নাহব শিখি', 'আত তামরীন আল কিতাবী', 'তালীমুল ইসলাম ১ম খণ্ড', 'আদাবুল মুতাল্লিমিন', 'এসো নাহব শিখি ও শরহে মিয়াতে আমেল', 'আত-তামরীনুল কিতাবী'],
+    '২য় বর্ষ': ['সহজ নাহ্-বেমীর', 'কুদুরী', 'হেদায়াতুন নাহু', 'এসো ছরফ শিখি', 'এসো আরবী শিখি ৩য় খণ্ড', 'কাসাসুন নাবিয়্যিন', 'তারিখুল ইসলাম', 'আল ফিকহুল মুয়াস্সার', 'তারিখুল ইসলাম ও আল ফিকহুল মুয়াস্সার'],
+    '৩য় বর্ষ': ['শরহে বেকায়া', 'কাফিয়া', 'হেদায়া', 'কুরআন তরজমা', 'উসূলুশ শাশী', 'মাবাদীউল উসুল', 'এসো বালাগাত শিখি', 'যাদুত তালেবীন', 'এসো বালাগাত শিখি ও যাদুত তালিবিন', 'এসো ছরফ শিখি'],
+  };
+  // Pattern per exam type: how many questions to write, fixed marks per
+  // question, and how many the student must answer. Matches the server
+  // defaults (functions/api/admin/exams.js EXAM_DEFAULTS + paper.js
+  // PAPER_COUNTS) — the teacher's form never invents numbers.
+  const PAPER_PATTERNS = {
+    'মাসিক': { counts: { mcq: 10, typed: 3, khata: 2 }, marks: { mcq: 3, typed: 6, khata: 14 }, req: { mcq: 8, typed: 2, khata: 1 } },
+    'প্রথম সাময়িক': { counts: { mcq: 15, typed: 6, khata: 6 }, marks: { mcq: 4, typed: 5, khata: 10 }, req: { mcq: 10, typed: 4, khata: 4 } },
+    'দ্বিতীয় সাময়িক': { counts: { mcq: 15, typed: 6, khata: 6 }, marks: { mcq: 4, typed: 5, khata: 10 }, req: { mcq: 10, typed: 4, khata: 4 } },
+    'বার্ষিক পরীক্ষা': { counts: { mcq: 15, typed: 6, khata: 6 }, marks: { mcq: 4, typed: 5, khata: 10 }, req: { mcq: 10, typed: 4, khata: 4 } },
+  };
+  // The teacher's subjects for one year: subjects the routine teaches in
+  // that year, plus any of their subjects that belong to NO year in the
+  // routine (e.g. a combined subject) — offered under every year, so a
+  // subject is never hidden from the paper form.
+  function paperSubjectsForYear(subjects, year) {
+    const inYear = PAPER_SUBJECTS_BY_YEAR[year] || [];
+    const unlisted = subjects.filter((s) => !Object.values(PAPER_SUBJECTS_BY_YEAR).some((list) => list.includes(s)));
+    return [...new Set([...subjects.filter((s) => inYear.includes(s)), ...unlisted])];
+  }
+  function paperYears(subjects) {
+    // Only years where the teacher has a subject the routine teaches in
+    // that year. (A subject that belongs to no year is offered under the
+    // years that do qualify — it never opens a year on its own.)
+    const inYear = (y) => subjects.some((s) => (PAPER_SUBJECTS_BY_YEAR[y] || []).includes(s));
+    const years = window.YEAR_NAMES.filter(inYear);
+    // A teacher whose subjects are ALL unlisted still needs somewhere to
+    // write: fall back to all years.
+    return years.length ? years : window.YEAR_NAMES.slice();
+  }
+  function paperSectionHtml(typeKey, type, n) {
+    const pat = PAPER_PATTERNS[typeKey];
+    const mark = pat.marks[type];
+    let slots = '';
+    for (let i = 0; i < n; i++) {
+      const label = `${bn(i + 1)} — ${bn(mark)} ${window.t('teacher.paperMarksWord')}`;
+      if (type === 'mcq') {
+        slots += `<div class="field"><label>${label}</label><textarea name="mcq_q_${i}" required placeholder="${window.t('teacher.qPh')}"></textarea>
+          <div class="grid2">
+            <div class="field"><label>${window.t('teacher.qOptA')}</label><input name="mcq_ok_${i}" required></div>
+            <div class="field"><label>${window.t('teacher.qOptB')}</label><input name="mcq_okh_${i}" required></div>
+            <div class="field"><label>${window.t('teacher.qOptC')}</label><input name="mcq_og_${i}"></div>
+            <div class="field"><label>${window.t('teacher.qOptD')}</label><input name="mcq_ogh_${i}"></div>
+          </div>
+          <div class="field"><label>${window.t('teacher.qCorrect')}</label><select name="mcq_correct_${i}"><option value="ক">ক</option><option value="খ">খ</option><option value="গ">গ</option><option value="ঘ">ঘ</option></select></div></div>`;
+      } else {
+        slots += `<div class="field"><label>${label}</label><textarea name="${type}_q_${i}" required placeholder="${window.t('teacher.qPh')}"></textarea></div>`;
+      }
+    }
+    return `<h3>${typeBn(type)} — ${bn(n)}${window.t('teacher.paperCountSuffix')} × ${bn(mark)} ${window.t('teacher.paperMarksWord')} <span class="muted">(${window.t('teacher.paperAnswer')}: ${bn(pat.req[type])}${window.t('teacher.paperCountSuffix')})</span></h3>` + slots;
+  }
+  // Exposed on window so the test harness can check the pattern form.
+  window.paperFormHtml = function (type) {
+    const pat = PAPER_PATTERNS[type];
+    if (!pat) return '';
+    return paperSectionHtml(type, 'mcq', pat.counts.mcq)
+      + paperSectionHtml(type, 'typed', pat.counts.typed)
+      + paperSectionHtml(type, 'khata', pat.counts.khata)
+      + `<button class="btn btn-em" type="submit">${window.t('teacher.paperSend')}</button>`;
+  };
+  window.paperPatterns = PAPER_PATTERNS;
+  window.paperSubjectsForYear = paperSubjectsForYear;
+  window.paperYears = paperYears;
+
+  function initPaperForm(user) {
+    const subjects = mySubjects(user);
+    const typeEl = document.getElementById('ppType');
+    const yearEl = document.getElementById('ppYear');
+    const subjEl = document.getElementById('ppSubject');
+    const formEl = document.getElementById('ppForm');
+    const msgEl = document.getElementById('ppMsg');
+    yearEl.innerHTML = paperYears(subjects).map((y) => `<option>${esc(y)}</option>`).join('');
+    function renderPaperForm() {
+      const type = typeEl.value, year = yearEl.value, subject = subjEl.value;
+      if (!type || !year || !subject) {
+        formEl.innerHTML = `<p class="muted">${window.t('teacher.paperPickAll')}</p>`;
+        return;
+      }
+      formEl.innerHTML = window.paperFormHtml(type);
+      if (window.applyExamLang) window.applyExamLang();
+    }
+    function fillSubjects() {
+      const list = paperSubjectsForYear(subjects, yearEl.value);
+      subjEl.innerHTML = list.map((s) => `<option>${esc(s)}</option>`).join('');
+      renderPaperForm();
+    }
+    typeEl.addEventListener('change', renderPaperForm);
+    yearEl.addEventListener('change', fillSubjects);
+    subjEl.addEventListener('change', renderPaperForm);
+    formEl.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const type = typeEl.value;
+      const pat = PAPER_PATTERNS[type];
+      if (!pat) return;
+      const questions = { mcq: [], typed: [], khata: [] };
+      for (let i = 0; i < pat.counts.mcq; i++) {
+        questions.mcq.push({
+          question: f.get(`mcq_q_${i}`),
+          options: { 'ক': f.get(`mcq_ok_${i}`), 'খ': f.get(`mcq_okh_${i}`), 'গ': f.get(`mcq_og_${i}`), 'ঘ': f.get(`mcq_ogh_${i}`) },
+          correct_answer: f.get(`mcq_correct_${i}`),
+        });
+      }
+      for (const t of ['typed', 'khata']) {
+        for (let i = 0; i < pat.counts[t]; i++) questions[t].push({ question: f.get(`${t}_q_${i}`) });
+      }
+      try {
+        await window.api('/api/teacher/paper', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type, year: yearEl.value, subject: subjEl.value, questions }) });
+        msgEl.textContent = window.t('teacher.paperSent');
+        renderPaperForm();
+        loadMyPapers();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    fillSubjects();
+  }
+
+  // ---------- my submitted papers (drafts + published) ----------
+  let papersLoaded = false;
+  async function loadMyPapers() {
+    const el = document.getElementById('ppList');
+    if (!el) return;
+    let d;
+    try {
+      d = await window.api('/api/teacher/papers');
+    } catch (ex) {
+      el.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
+      return;
+    }
+    papersLoaded = true;
+    if (!d.papers.length) {
+      el.innerHTML = '<p class="empty">' + window.t('teacher.paperNoPapers') + '</p>';
+      return;
+    }
+    el.innerHTML = d.papers.map((p) => `<div class="card"><div class="row between"><div>
+      <h3>${esc(p.title)}</h3>
+      <p class="muted">${esc(p.subject)} · ${esc(p.type)} · ${esc(p.year)}</p>
+      <p class="muted">${window.t('teacher.paperQuestionsWord')}: ${typeBn('mcq')} ${bn(p.counts.mcq)} · ${typeBn('typed')} ${bn(p.counts.typed)} · ${typeBn('khata')} ${bn(p.counts.khata)} · ${fmtDT(p.created_at)}</p></div>
+      <span class="badge ${p.status === 'draft' ? 'badge-soon' : 'badge-open'}">${p.status === 'draft' ? window.t('teacher.paperDraft') : window.t('teacher.published')}</span>
+    </div></div>`).join('');
   }
 
   // ---------- live class links (my teaching years only) ----------
@@ -377,10 +607,10 @@
     const range = d.range;
     const rangeHtml = `<h3>${window.t('teacher.salPeriod')} (${esc(window.fmtDay(range.from + 'T00:00:00Z'))} — ${esc(window.fmtDay(range.to + 'T00:00:00Z'))})</h3>
       <div class="card"><p>${window.t('teacher.salClasses')}: <b>${bn(range.classes.length)}</b> · ${window.t('teacher.salUnpaid')}: <b>${bn(range.unpaid_count)}</b> · ${window.t('teacher.salTotal')}: <b>${bn(range.total)}</b> ${range.paid ? `<span class="badge badge-done">${window.t('teacher.salPaid')}</span>` : ''}</p></div>
-      ${range.classes.length ? `<table class="tbl card"><thead><tr><th>${window.t('admin.salDateCol')}</th><th>${window.t('admin.salBookCol')}</th><th></th></tr></thead><tbody>
+      ${range.classes.length ? `<div class="tbl-wrap"><table class="tbl card"><thead><tr><th>${window.t('admin.salDateCol')}</th><th>${window.t('admin.salBookCol')}</th><th></th></tr></thead><tbody>
         ${range.classes.map((c) => `<tr><td>${esc(window.fmtDay(c.class_date + 'T00:00:00Z'))}</td><td>${esc(c.book)}</td>
         <td>${c.paid ? `<span class="badge badge-done">${window.t('teacher.salPaid')}</span>` : `<span class="badge badge-closed">${window.t('teacher.salUnpaid')}</span>`}</td></tr>`).join('')}
-        </tbody></table>` : `<p class="muted">${window.t('teacher.salNoClasses')}</p>`}`;
+        </tbody></table></div>` : `<p class="muted">${window.t('teacher.salNoClasses')}</p>`}`;
     const history = `<h3>${window.t('teacher.salHistory')}</h3>` + (d.payments.length ? d.payments.map((p) => `<div class="card">
       <div class="row between"><div><b>${esc(window.fmtDay(p.period_start + 'T00:00:00Z'))} — ${esc(window.fmtDay(p.period_end + 'T00:00:00Z'))}</b></div><b>${bn(p.total)}</b></div>
       <p class="muted">${bn(p.class_count)} ${window.t('teacher.salClasses')} × ${bn(p.rate)} · ${esc(window.fmtDay(p.paid_at))}</p></div>`).join('') : `<p class="muted">${window.t('teacher.salNoHistory')}</p>`);
@@ -450,9 +680,10 @@
     if (liveLoaded) refreshLiveClass();
     if (lastRoutineExams) renderRoutine(lastRoutineExams, lastRoutineTeacher);
     loadMyQuestions();
+    if (papersLoaded) loadMyPapers();
     if (ratingsLoaded) refreshRatings();
     if (salaryLoaded) refreshSalary();
   });
 
-  window.guard(['teacher']).then((user) => { me = user; load(); loadSyllabus(user); initQuestionForm(user); loadMyQuestions(); loadLiveClass(); loadRatings(); loadSalary(); }).catch(() => { /* redirect handled in guard */ });
+  window.guard(['teacher']).then((user) => { me = user; load(); loadSyllabus(user); initQuestionForm(user); initPaperForm(user); loadMyQuestions(); loadMyPapers(); loadLiveClass(); loadRatings(); loadSalary(); }).catch(() => { /* redirect handled in guard */ });
 })();

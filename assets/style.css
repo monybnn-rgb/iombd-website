@@ -116,6 +116,7 @@ nav.main .submenu a{display:block;padding:10px 14px;border-radius:8px}
 .hero h1{font-size:clamp(1.9rem,4.6vw,3rem);color:var(--emerald);margin:16px 0 12px}
 @media (prefers-color-scheme: dark){.hero h1{color:var(--ink)}}
 .hero h1 .hl{color:var(--gold);white-space:nowrap}
+.hero-brand{font-weight:700;color:var(--emerald);margin:0 0 10px;font-size:1.05rem}
 .hero p.lead{font-size:1.13rem;color:var(--ink-2);margin:0 0 20px;max-width:34em}
 .hero-cta{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:22px}
 .hero-points{display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;max-width:520px}
@@ -314,6 +315,8 @@ footer p{color:#bccbb4;margin:0}
 @media(max-width:700px){
   header.site .wrap{gap:10px}
   header.site .btn{display:none}
+  /* keep the login button visible at the top, next to the hamburger */
+  header.site .login-btn{display:inline-flex}
   .brand{gap:10px;min-width:0}
   .brand-logo{padding:4px 8px}
   .brand-logo img{height:54px}
@@ -334,7 +337,7 @@ footer p{color:#bccbb4;margin:0}
 .photo-missing{width:100%;height:300px;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;background:var(--sand,#faf6ec);color:#5b6b5e;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:center;padding:12px;font-size:1rem;flex:0 0 auto}
 .leader .photo-missing{border-radius:12px}
 .tcard p.bio{font-size:1rem;line-height:1.8;margin:6px 0 0}
-.page-head{padding:38px 0 8px}
+.page-head{padding:38px 20px 8px}
 .page-head h1{font-size:1.9rem;line-height:1.35}
 .backlink{display:inline-block;margin:18px 0 0}
 .blog-article p{line-height:1.9;margin:0 0 14px}
@@ -430,6 +433,13 @@ body{top:0!important}
 .float-msg .ic svg{width:56px;height:56px}
 .float-msg .lbl{background:#fff;color:#1d2b25;color-scheme:light;border-radius:20px;padding:7px 12px;font-size:.9rem;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.18)}
 @media(max-width:700px){.float-wa .lbl,.float-msg .lbl{display:none}}
+/* ---- Mobile: float the contact buttons in a stack on the right edge,
+   above the sticky CTA bar, so they never cover its buttons or text ---- */
+@media(max-width:919px){
+  .float-wa{left:auto;right:12px;bottom:84px}
+  .float-msg{left:auto;right:12px;bottom:152px}
+  .float-call{left:auto;right:18px;bottom:220px}
+}
 
 /* ---- Login panel (header dropdown) ---- */
 .login-wrap{position:relative;display:inline-flex}
@@ -440,6 +450,12 @@ body{top:0!important}
 .login-menu a:hover{background:var(--emerald-soft)}
 .login-menu b{display:block;font-size:1rem}
 .login-menu small{color:var(--muted);font-size:.88rem}
+/* ---- Mobile: the header login dropdown opens full-width just under
+   the sticky header, so it always fits the screen ---- */
+@media(max-width:700px){
+  .login-wrap{position:static}
+  .login-menu{left:12px;right:12px;min-width:0;top:calc(100% + 2px)}
+}
 
 /* ---- Donors list ---- */
 .donor-stats{display:flex;gap:16px;margin:18px 0;flex-wrap:wrap}
@@ -449,6 +465,11 @@ body{top:0!important}
 .donor-table-wrap{background:#fff;color:#1d2b25;color-scheme:light;border:1px solid var(--line);border-radius:14px;overflow-x:auto}
 .donor-table{width:100%;border-collapse:collapse;min-width:520px}
 .donor-table th,.donor-table td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--line);color:#1d2b25}
+/* Mobile: donor table fits the card without sideways scrolling */
+@media(max-width:700px){
+  .donor-table{min-width:0}
+  .donor-table th,.donor-table td{padding:10px 8px;font-size:.92rem}
+}
 .donor-table th{color:#0b3d2e;background:#f7f3e6}
 .donor-table tr:last-child td{border-bottom:0}
 .donor-msg{text-align:center;color:#44544c;padding:20px 14px}

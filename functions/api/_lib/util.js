@@ -297,6 +297,21 @@ export function isPublished(exam, now = new Date()) {
   if (exam.publish_at) return now.getTime() >= Date.parse(exam.publish_at);
   return false;
 }
+
+// ---------- exam draft status (full question-paper flow, 2026-12-06) ----------
+// A teacher's submitted paper becomes an exam with status='draft'. Drafts
+// are invisible to students (and to the teacher routine/scripts lists) —
+// only the admin sees them, sets the time/marks, and publishes them.
+// start_at/end_at are NOT NULL in the schema, so a draft carries clearly
+// marked placeholder dates that the publish step MUST replace; the
+// placeholder is never shown on any student/teacher-facing page.
+// Live migration (run BEFORE the code that reads status):
+//   ALTER TABLE exams ADD COLUMN status TEXT NOT NULL DEFAULT 'published';
+export const DRAFT_DATE_PREFIX = '2099-01-01';
+export const DRAFT_START_AT = '2099-01-01T00:00:00.000Z';
+export const DRAFT_END_AT = '2099-01-01T01:00:00.000Z';
+export function isDraftExam(exam) { return exam && exam.status === 'draft'; }
+export function isDraftPlaceholder(iso) { return typeof iso === 'string' && iso.startsWith(DRAFT_DATE_PREFIX); }
 // Total marks for an exam given how many questions of each type exist.
 // Required counts are capped to the available questions (a demo exam may have
 // fewer questions than the spec — it still works, with a smaller total).

@@ -17,7 +17,7 @@
 (function () {
   'use strict';
 
-  const TYPE_BADGE = { 'মাসিক': 'badge-gold', 'প্রথম সাময়িক': 'badge-done', 'দ্বিতীয় সাময়িক': 'badge-done', 'তৃতীয় সাময়িক': 'badge-done' };
+  const TYPE_BADGE = { 'মাসিক': 'badge-gold', 'প্রথম সাময়িক': 'badge-done', 'দ্বিতীয় সাময়িক': 'badge-done', 'বার্ষিক পরীক্ষা': 'badge-done' };
 
   let examsData = [];
   let view = 'routine'; // 'routine' | 'questions' | 'books' | 'recordings'

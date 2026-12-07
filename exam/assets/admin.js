@@ -16,7 +16,7 @@
     'মাসিক': { marks_mcq: 3, marks_typed: 6, marks_khata: 14, req_mcq: 8, req_typed: 2, req_khata: 1, duration_min: 60 },
     'প্রথম সাময়িক': { marks_mcq: 4, marks_typed: 5, marks_khata: 10, req_mcq: 10, req_typed: 4, req_khata: 4, duration_min: 120 },
     'দ্বিতীয় সাময়িক': { marks_mcq: 4, marks_typed: 5, marks_khata: 10, req_mcq: 10, req_typed: 4, req_khata: 4, duration_min: 120 },
-    'তৃতীয় সাময়িক': { marks_mcq: 4, marks_typed: 5, marks_khata: 10, req_mcq: 10, req_typed: 4, req_khata: 4, duration_min: 120 },
+    'বার্ষিক পরীক্ষা': { marks_mcq: 4, marks_typed: 5, marks_khata: 10, req_mcq: 10, req_typed: 4, req_khata: 4, duration_min: 120 },
   };
   function typeBn(t) { return t === 'mcq' ? window.t('teacher.qMcq') : t === 'typed' ? window.t('teacher.qTyped') : window.t('teacher.qKhata'); }
 
@@ -60,14 +60,15 @@
 
   // ---------- exams tab ----------
   function examFormHtml() {
-    return `<div class="card"><h3 data-i18n="admin.newExam">নতুন পরীক্ষা তৈরি করুন</h3>
+    return `<div id="draftWrap"></div>
+    <div class="card"><h3 data-i18n="admin.newExam">নতুন পরীক্ষা তৈরি করুন</h3>
     <form id="examForm">
       <div class="field"><label data-i18n="admin.examName">পরীক্ষার নাম</label>
-        <input name="title" placeholder="যেমন: মাসিক পরীক্ষা — এসো আরবী শিখি (জানুয়ারি ২০২৭)" required></div>
+        <input name="title" id="f_title" placeholder="যেমন: আত-তামরীনুল কিতাবী - বার্ষিক পরীক্ষা ২০২৬" required></div>
       <div class="grid2">
         <div class="field"><label data-i18n="admin.examType">পরীক্ষার ধরণ</label>
           <select name="type" id="examType">
-            <option>মাসিক</option><option>প্রথম সাময়িক</option><option>দ্বিতীয় সাময়িক</option><option>তৃতীয় সাময়িক</option>
+            <option>মাসিক</option><option>প্রথম সাময়িক</option><option>দ্বিতীয় সাময়িক</option><option>বার্ষিক পরীক্ষা</option>
           </select></div>
         <div class="field"><label data-i18n="admin.examSubject">বিষয় (বই)</label>
           <select name="subject" id="examSubject">${subjectsForYear('১ম বর্ষ').map((s) => `<option>${s}</option>`).join('')}</select></div>
@@ -124,22 +125,167 @@
     document.getElementById('f_khata').value = d.marks_khata;
   }
 
+  // Exam title format (Nazrin 2026-12-06): term exams "<subject> - <type> <year>"
+  // (e.g. "আত-তামরীনুল কিতাবী - বার্ষিক পরীক্ষা ২০২৬"), monthly exams
+  // "<subject> <month> <year>" (e.g. "এসো আরবী শিখি (১ম খণ্ড) ডিসেম্বর ২০২৬").
+  // The title is only SUGGESTED — typing in the title box stops the
+  // auto-suggest for that exam, and the office can always edit it.
+  let titleAuto = true;
+  function suggestTitle() {
+    if (!titleAuto) return;
+    const titleEl = document.getElementById('f_title');
+    const subjEl = document.getElementById('examSubject');
+    const typeEl = document.getElementById('examType');
+    const startEl = document.querySelector('#examForm [name="start_at"]');
+    if (!titleEl || !subjEl || !typeEl || !startEl || !startEl.value) return;
+    const d = new Date(startEl.value);
+    if (!Number.isFinite(d.getTime())) return;
+    const year = bn(d.getFullYear());
+    const type = typeEl.value;
+    titleEl.value = type === 'মাসিক'
+      ? `${subjEl.value} ${MONTH_BN[d.getMonth()]} ${year}`
+      : `${subjEl.value} - ${type} ${year}`;
+  }
+
   async function loadExams() {
     const el = document.getElementById('examList');
     const d = await window.api('/api/admin/exams');
-    el.innerHTML = d.exams.length ? `<table class="tbl card"><thead><tr>
+    el.innerHTML = d.exams.length ? `<div class="tbl-wrap"><table class="tbl card"><thead><tr>
       <th>পরীক্ষা</th><th>ধরণ</th><th>বিষয়</th><th>সময়</th><th>প্রশ্ন</th><th>সিলেবাস</th><th>জমা</th><th>ফলাফল</th><th></th>
     </tr></thead><tbody>` + d.exams.map((e) => `<tr>
-      <td><b>${esc(e.title)}</b>${e.marks_locked ? ' <span class="badge badge-closed">🔒 লক</span>' : ''}</td><td>${esc(e.type)}</td><td>${esc(e.subject)}</td>
-      <td>${fmtDT(e.start_at)}<br><span class="muted">— ${fmtDT(e.end_at)}</span></td>
+      <td><b>${esc(e.title)}</b>${e.status === 'draft' ? ' <span class="badge badge-soon">' + window.t('admin.draftBadge') + '</span>' : ''}${e.marks_locked ? ' <span class="badge badge-closed">🔒 লক</span>' : ''}</td><td>${esc(e.type)}</td><td>${esc(e.subject)}</td>
+      <td>${e.status === 'draft' ? '<span class="muted">' + window.t('admin.draftTimeNotSet') + '</span>' : fmtDT(e.start_at) + '<br><span class="muted">— ' + fmtDT(e.end_at) + '</span>'}</td>
       <td>টিক ${bn(e.n_mcq)} · টাইপ ${bn(e.n_typed)} · খাতা ${bn(e.n_khata)}</td>
       <td>${parseSyllabus(e.syllabus) ? '<span class="badge badge-done">আছে ✓</span>' : '<span class="badge badge-closed">নেই</span>'}</td>
       <td>${bn(e.n_submitted)} / ${bn(e.n_attempts)}</td>
       <td>${e.published ? '<span class="badge badge-open">' + window.t('teacher.published') + '</span>' : (e.publish_at ? '<span class="badge badge-soon">প্রকাশ হবে: ' + fmtDT(e.publish_at) + '</span>' : '<span class="badge badge-closed">' + window.t('teacher.unpublished') + '</span>')}</td>
-      <td><button class="btn btn-em btn-sm" data-questions="${e.id}">প্রশ্ন যোগ করুন</button> <button class="btn btn-ghost btn-sm" data-detail="${e.id}">${window.t('admin.view')}</button></td>
-    </tr>`).join('') + '</tbody></table>' : '<p class="empty">এখনো কোনো পরীক্ষা তৈরি হয়নি।</p>';
+      <td>${e.status === 'draft' ? `<button class="btn btn-em btn-sm" data-draft-detail="${e.id}">${window.t('admin.draftReview')}</button>` : `<button class="btn btn-em btn-sm" data-questions="${e.id}">প্রশ্ন যোগ করুন</button> <button class="btn btn-ghost btn-sm" data-detail="${e.id}">${window.t('admin.view')}</button>`}</td>
+    </tr>`).join('') + '</tbody></table></div>' : '<p class="empty">এখনো কোনো পরীক্ষা তৈরি হয়নি।</p>';
     el.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', () => openExamDetail(b.dataset.detail)));
+    el.querySelectorAll('[data-draft-detail]').forEach((b) => b.addEventListener('click', () => openDraftReview(b.dataset.draftDetail)));
     el.querySelectorAll('[data-questions]').forEach((b) => b.addEventListener('click', () => openExamDetail(b.dataset.questions, true)));
+  }
+
+  // ---------- teacher drafts (question papers awaiting review) ----------
+  async function loadDrafts() {
+    const el = document.getElementById('draftWrap');
+    if (!el) return;
+    let d;
+    try {
+      d = await window.api('/api/admin/drafts');
+    } catch (ex) {
+      el.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
+      return;
+    }
+    if (!d.drafts.length) {
+      el.innerHTML = '';
+      return;
+    }
+    el.innerHTML = `<div class="card"><h3>${window.t('admin.draftTitle')}</h3>
+      <p class="muted">${window.t('admin.draftNote')}</p>` + d.drafts.map((x) => `<div class="card"><div class="row between"><div>
+        <h3>${esc(x.title)} <span class="badge badge-soon">${window.t('admin.draftBadge')}</span></h3>
+        <p class="muted">${esc(x.subject)} · ${esc(x.type)} · ${esc(x.year)} · ${window.t('teacher.paperQuestionsWord')}: টিক ${bn(x.counts.mcq)} · টাইপ ${bn(x.counts.typed)} · খাতা ${bn(x.counts.khata)}</p>
+        <p class="muted">${esc(x.teacher_name || '')} · ${fmtDT(x.created_at)}</p></div>
+        <button class="btn btn-em btn-sm" data-draft-open="${x.id}">${window.t('admin.draftReview')}</button>
+      </div></div>`).join('') + `</div>`;
+    el.querySelectorAll('[data-draft-open]').forEach((b) => b.addEventListener('click', () => openDraftReview(b.dataset.draftOpen)));
+  }
+
+  async function openDraftReview(id) {
+    const host = document.getElementById('examDetail');
+    const d = await window.api(`/api/admin/exams/${id}`);
+    const e = d.exam;
+    const qs = d.questions || [];
+    const byType = { mcq: [], typed: [], khata: [] };
+    qs.forEach((q) => byType[q.type].push(q));
+    const qRow = (q) => {
+      let extra = '';
+      if (q.type === 'mcq') {
+        const o = JSON.parse(q.options_json || '{}');
+        extra = `<br><span class="muted">ক) ${esc(o['ক'] || '')} · খ) ${esc(o['খ'] || '')} · গ) ${esc(o['গ'] || '')} · ঘ) ${esc(o['ঘ'] || '')} · সঠিক: ${esc(q.correct_answer)}</span>`;
+      }
+      return `<tr><td>${esc(q.question)}${extra}</td><td>${typeBn(q.type)}</td><td>${bn(q.marks)}</td></tr>`;
+    };
+    const isPlaceholder = (iso) => String(iso || '').startsWith('2099-01-01');
+    host.innerHTML = `<div class="card">
+      <div class="row between"><h3>${esc(e.title)} <span class="badge badge-soon">${window.t('admin.draftBadge')}</span></h3>
+      <button class="btn btn-ghost btn-sm" id="closeDetail" data-i18n="admin.close">বন্ধ করুন</button></div>
+      <p class="muted">${esc(e.type)} · ${esc(e.subject)} · ${esc(e.year)} · ${window.t('teacher.paperQuestionsWord')}: টিক ${bn(byType.mcq.length)} · টাইপ ${bn(byType.typed.length)} · খাতা ${bn(byType.khata.length)}</p>
+      <p class="muted">${window.t('admin.draftReviewNote')}</p>
+      <form id="draftPubForm">
+        <div class="field"><label data-i18n="admin.examName">পরীক্ষার নাম</label><input name="title" id="draftTitle" value="${esc(e.title)}" required></div>
+        <div class="grid2">
+          <div class="field"><label>বর্ষ</label><select name="year" id="draftYear">${window.YEAR_NAMES.map((n) => `<option ${n === (e.year || '১ম বর্ষ') ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+          <div class="field"><label data-i18n="admin.duration">সময় (মিনিট)</label><input type="number" name="duration_min" value="${e.duration_min}" min="10" max="240" style="width:110px"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label data-i18n="admin.start">শুরু (তারিখ ও সময়)</label><input type="datetime-local" name="start_at" id="draftStart" value="${isPlaceholder(e.start_at) ? '' : dtLocal(e.start_at)}" required></div>
+          <div class="field"><label data-i18n="admin.end">শেষ (তারিখ ও সময়)</label><input type="datetime-local" name="end_at" id="draftEnd" value="${isPlaceholder(e.end_at) ? '' : dtLocal(e.end_at)}" required></div>
+        </div>
+        <div class="field"><label data-i18n="admin.marksLabel">প্রতি প্রশ্নের নম্বর — টিক / টাইপ / খাতা</label>
+          <div class="row">
+            <input type="number" name="marks_mcq" value="${e.marks_mcq}" min="0" style="width:70px">
+            <input type="number" name="marks_typed" value="${e.marks_typed}" min="0" style="width:70px">
+            <input type="number" name="marks_khata" value="${e.marks_khata}" min="0" style="width:70px">
+            <span class="muted">${window.t('admin.draftMarksNote')}</span>
+          </div></div>
+        <div class="row">
+          <button class="btn btn-em" type="submit">${window.t('admin.draftPublish')}</button>
+          <button class="btn btn-ghost" type="button" id="draftDelete" style="color:#8c1d1d">${window.t('admin.draftDelete')}</button>
+        </div>
+        <p class="muted" id="draftMsg"></p>
+      </form>
+      <h2>প্রশ্ন (${bn(qs.length)}টি)</h2>
+      ${qs.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th></tr></thead><tbody>
+        ${byType.mcq.map(qRow).join('')}${byType.typed.map(qRow).join('')}${byType.khata.map(qRow).join('')}</tbody></table></div>` : '<p class="empty">এই খসড়ায় কোনো প্রশ্ন নেই।</p>'}
+    </div>`;
+    if (window.applyExamLang) window.applyExamLang();
+    // Title suggestion, same format as the exam-create form: term exams
+    // "<subject> - <type> <year>", monthly "<subject> <month> <year>".
+    // Only while the office has not typed a title of their own.
+    let draftTitleAuto = true;
+    const titleEl = document.getElementById('draftTitle');
+    titleEl.addEventListener('input', () => { draftTitleAuto = false; });
+    document.getElementById('draftStart').addEventListener('change', () => {
+      if (!draftTitleAuto) return;
+      const v = document.getElementById('draftStart').value;
+      if (!v) return;
+      const dd = new Date(v);
+      if (!Number.isFinite(dd.getTime())) return;
+      const year = bn(dd.getFullYear());
+      titleEl.value = e.type === 'মাসিক'
+        ? `${e.subject} ${MONTH_BN[dd.getMonth()]} ${year}`
+        : `${e.subject} - ${e.type} ${year}`;
+    });
+    document.getElementById('closeDetail').addEventListener('click', () => { host.innerHTML = ''; });
+    document.getElementById('draftDelete').addEventListener('click', async () => {
+      if (!confirm(window.t('admin.draftDeleteConfirm'))) return;
+      try {
+        await window.api(`/api/admin/exams/${id}`, { method: 'DELETE' });
+        window.toast(window.t('admin.draftDeleted'));
+        host.innerHTML = '';
+        loadDrafts(); loadExams();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    document.getElementById('draftPubForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const start = toISO(f.get('start_at')), end = toISO(f.get('end_at'));
+      const msg = document.getElementById('draftMsg');
+      if (!start || !end || Date.parse(end) <= Date.parse(start)) { msg.textContent = window.t('admin.draftBadTime'); return; }
+      if (!Number(f.get('duration_min')) || Number(f.get('duration_min')) <= 0) { msg.textContent = window.t('admin.draftBadDuration'); return; }
+      try {
+        await window.api(`/api/admin/exams/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+          title: f.get('title'), year: f.get('year'), start_at: start, end_at: end,
+          duration_min: Number(f.get('duration_min')),
+          marks_mcq: Number(f.get('marks_mcq')), marks_typed: Number(f.get('marks_typed')), marks_khata: Number(f.get('marks_khata')),
+          status: 'published',
+        }) });
+        window.toast(window.t('admin.draftPublished'));
+        host.innerHTML = '';
+        loadDrafts(); loadExams();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
   }
 
   async function openExamDetail(id, toQuestions) {
@@ -182,7 +328,7 @@
       <form id="editForm">
         <div class="field"><label data-i18n="admin.examName">পরীক্ষার নাম</label><input name="title" value="${esc(e.title)}" required></div>
         <div class="grid2">
-          <div class="field"><label data-i18n="admin.examType">পরীক্ষার ধরণ</label><select name="type">${['মাসিক', 'প্রথম সাময়িক', 'দ্বিতীয় সাময়িক', 'তৃতীয় সাময়িক'].map((t) => `<option ${t === e.type ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+          <div class="field"><label data-i18n="admin.examType">পরীক্ষার ধরণ</label><select name="type">${['মাসিক', 'প্রথম সাময়িক', 'দ্বিতীয় সাময়িক', 'বার্ষিক পরীক্ষা'].map((t) => `<option ${t === e.type ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
           <div class="field"><label data-i18n="admin.examSubject">বিষয় (বই)</label><select name="subject" id="editSubject">${subjectsForYear(e.year || '১ম বর্ষ').map((s) => `<option ${s === e.subject ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
           <div class="field"><label>বর্ষ</label><select name="year" id="editYear">${window.YEAR_NAMES.map((n) => `<option ${n === (e.year || '১ম বর্ষ') ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
         </div>
@@ -212,8 +358,8 @@
         </div>
       </form>
       <h2>প্রশ্ন (${bn(qs.length)}টি)</h2>
-      ${qs.length ? `<table class="tbl"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th><th></th></tr></thead><tbody>
-        ${byType.mcq.map(qRow).join('')}${byType.typed.map(qRow).join('')}${byType.khata.map(qRow).join('')}</tbody></table>` : '<p class="empty">এখনো কোনো প্রশ্ন বসানো হয়নি — নিচে Excel দিয়ে বসান, বা হাতে লিখুন।</p>'}
+      ${qs.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th><th></th></tr></thead><tbody>
+        ${byType.mcq.map(qRow).join('')}${byType.typed.map(qRow).join('')}${byType.khata.map(qRow).join('')}</tbody></table></div>` : '<p class="empty">এখনো কোনো প্রশ্ন বসানো হয়নি — নিচে Excel দিয়ে বসান, বা হাতে লিখুন।</p>'}
       <h2>Excel দিয়ে প্রশ্ন বসান</h2>
       <p class="muted">নমুনা ফাইল: <a href="/exam/assets/IOMBD_Exam_Question_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — ওই ফাইলে প্রশ্ন লিখে এখানে আপলোড করুন।</p>
       <div class="row"><input type="file" id="xlsxFile" accept=".xlsx">
@@ -348,8 +494,8 @@
         prev.innerHTML = `<div class="card" style="margin-top:12px">
           <h3>যাচাই শেষ — ${bn(importPreview.length)}টি প্রশ্ন পাওয়া গেছে</h3>
           ${d.errors && d.errors.length ? `<p style="color:#8c1d1d">${d.errors.map(esc).join('<br>')}</p>` : '<p class="muted">' + window.t('admin.noErrors') + '</p>'}
-          ${importPreview.length ? `<table class="tbl"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th></tr></thead><tbody>
-            ${importPreview.map((q) => `<tr><td>${esc(q.question)}</td><td>${typeBn(q.type)}</td><td>${bn(q.marks)}</td></tr>`).join('')}</tbody></table>
+          ${importPreview.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th></tr></thead><tbody>
+            ${importPreview.map((q) => `<tr><td>${esc(q.question)}</td><td>${typeBn(q.type)}</td><td>${bn(q.marks)}</td></tr>`).join('')}</tbody></table></div>
           <button class="btn btn-em" id="xlsxConfirm" style="margin-top:12px">নিশ্চিত করুন — ${bn(importPreview.length)}টি প্রশ্ন বসান</button>` : ''}
         </div>`;
         const c = document.getElementById('xlsxConfirm');
@@ -404,12 +550,12 @@
           <option value="khata" ${type === 'khata' ? 'selected' : ''}>খাতা (ছবি)</option></select>
         <button class="btn btn-ghost btn-sm" id="bankFilter">দেখুন</button>
       </div></div>
-      ${questions.length ? `<table class="tbl card"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>বিষয়</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th><th>পরীক্ষায় বসান</th><th></th></tr></thead><tbody>
+      ${questions.length ? `<div class="tbl-wrap"><table class="tbl card"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>বিষয়</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th><th>পরীক্ষায় বসান</th><th></th></tr></thead><tbody>
         ${questions.map((x) => `<tr><td>${esc(x.question)}</td><td>${esc(x.subject)}</td><td>${typeBn(x.type)}</td><td>${bn(x.marks)}</td>
         <td><div class="row"><select data-copy-exam="${x.id}">${examOpts}</select>
         <button class="btn btn-em btn-sm" data-copy="${x.id}">বসান</button></div></td>
         <td><button class="btn btn-ghost btn-sm" data-unbank="${x.id}">সরান</button></td></tr>`).join('')}
-      </tbody></table>` : '<p class="empty">ব্যাংকে এখনো কোনো প্রশ্ন নেই।</p>'}`;
+      </tbody></table></div>` : '<p class="empty">ব্যাংকে এখনো কোনো প্রশ্ন নেই।</p>'}`;
     document.getElementById('bankFilter').addEventListener('click', loadBank);
     document.getElementById('bankYear').addEventListener('change', loadBank);
     host.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
@@ -456,9 +602,10 @@
             <span class="row"><input id="uSubjCustom" data-i18n-ph="admin.subjectAddPh" placeholder="নতুন বিষয় লিখুন…"> <button type="button" class="btn btn-ghost btn-sm" id="uSubjAdd" data-i18n="admin.subjectAdd">যোগ করুন</button></span></div>
         </div>
         <div class="field" id="uRateWrap" hidden><label data-i18n="admin.rateLabel">প্রতি ক্লাস বেতন (টাকা)</label><input name="per_class_rate" type="number" min="0" step="1" value="200"></div>
+        <div class="field" id="uEmailWrap" hidden><label data-i18n="admin.emailLabel">ইমেইল (বেতনের ইমেইল যাবে)</label><input name="email" type="email" placeholder="name@example.com"></div>
         <button class="btn btn-em" type="submit">ব্যবহারকারী বানান</button>
       </form></div>
-      <table class="tbl card"><thead><tr><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th data-i18n="admin.rateCol">বেতন/ক্লাস</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
+      <div class="tbl-wrap"><table class="tbl card"><thead><tr><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th data-i18n="admin.rateCol">বেতন/ক্লাস</th><th data-i18n="admin.emailLabel">ইমেইল</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
       ${d.users.map((u) => `<tr><td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td>
         <td>${u.role === 'admin' ? 'অ্যাডমিন' : u.role === 'teacher' ? 'শিক্ষক' : 'শিক্ষার্থী'}</td>
         <td>${esc(u.year || u.subject || '—')}</td>
@@ -473,16 +620,20 @@
         <td>${u.role === 'teacher'
           ? `<span class="row"><input type="number" min="0" step="1" value="${u.per_class_rate ?? 200}" data-rate-user="${esc(u.id)}" style="width:6.5em"> <span class="muted" data-rate-saved></span></span>`
           : '—'}</td>
+        <td>${u.role === 'teacher'
+          ? `<span class="row"><input type="email" value="${esc(u.email || '')}" data-email-user="${esc(u.id)}" placeholder="name@example.com" style="width:11em"> <span class="muted" data-email-saved></span></span>`
+          : '—'}</td>
         <td>${u.has_password ? '<span class="badge badge-done">আছে ✓</span>' : '<span class="badge badge-closed">তৈরি হয়নি</span>'}</td>
         <td><button class="btn btn-ghost btn-sm" data-clear="${u.id}">পাসওয়ার্ড মুছুন</button>
         <button class="btn btn-ghost btn-sm" data-reset="${u.id}">অস্থায়ী পাসওয়ার্ড</button>
         <button class="btn btn-ghost btn-sm" data-del-user="${u.id}" style="color:#8c1d1d">${window.t('admin.delete')}</button></td></tr>`).join('')}
-      </tbody></table>`;
+      </tbody></table></div>`;
     document.getElementById('uRole').addEventListener('change', (e) => {
       const r = e.target.value;
       document.getElementById('uYearWrap').hidden = r !== 'student';
       document.getElementById('uSubjectWrap').hidden = r !== 'teacher';
       document.getElementById('uRateWrap').hidden = r !== 'teacher';
+      document.getElementById('uEmailWrap').hidden = r !== 'teacher';
     });
     // Custom subject for the create form: adds a ticked checkbox to the
     // picker (so it is sent with the form); duplicates just tick the box.
@@ -512,6 +663,10 @@
       if (payload.role === 'teacher') {
         const r = f.get('per_class_rate');
         if (r !== '' && r !== null && r !== undefined) payload.per_class_rate = Number(r);
+      }
+      if (payload.role === 'teacher') {
+        const em = String(f.get('email') || '').trim();
+        if (em) payload.email = em;
       }
       try {
         await window.api('/api/admin/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
@@ -552,6 +707,26 @@
         await window.api(`/api/admin/users/${encodeURIComponent(uid)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ per_class_rate: n }) });
         if (saved) {
           saved.textContent = window.t('admin.salRateSaved');
+          setTimeout(() => { if (saved.isConnected) saved.textContent = ''; }, 2500);
+        }
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
+    // Email (teachers only): an input per row, saved on change
+    // (PUT /api/admin/users/:id). The salary-payment email goes to this
+    // address; clearing it means no email is sent. The tiny "সেভ হয়েছে"
+    // note confirms each save — same pattern as the rate input.
+    host.querySelectorAll('[data-email-user]').forEach((input) => input.addEventListener('change', async () => {
+      const uid = input.dataset.emailUser;
+      const val = (input.value || '').trim();
+      const saved = input.closest('tr').querySelector('[data-email-saved]');
+      if (val && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+        window.toast(window.t('admin.emailInvalid'), true);
+        return;
+      }
+      try {
+        await window.api(`/api/admin/users/${encodeURIComponent(uid)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: val }) });
+        if (saved) {
+          saved.textContent = window.t('admin.emailSaved');
           setTimeout(() => { if (saved.isConnected) saved.textContent = ''; }, 2500);
         }
       } catch (ex) { window.toast(ex.message, true); }
@@ -770,12 +945,12 @@
       const sheet = d.sheet;
       document.getElementById('resSheet').innerHTML = sheet.length
         ? `<p class="muted">${esc(d.exam.title)} · সর্বোচ্চ ${bn(d.exam.max_marks)} নম্বর · ${d.exam.published ? 'ফলাফল প্রকাশিত' : 'ফলাফল এখনো প্রকাশ হয়নি'}${d.exam.marks_locked ? ' · 🔒 নম্বর লক করা আছে' : ''}</p>
-        <table class="tbl card"><thead><tr><th>শিক্ষার্থী</th><th>অবস্থা</th><th>টিক</th><th>টাইপ</th><th>খাতা</th><th>মোট</th><th>জমা</th><th>খাতা দেখুন</th></tr></thead><tbody>
+        <div class="tbl-wrap"><table class="tbl card"><thead><tr><th>শিক্ষার্থী</th><th>অবস্থা</th><th>টিক</th><th>টাইপ</th><th>খাতা</th><th>মোট</th><th>জমা</th><th>খাতা দেখুন</th></tr></thead><tbody>
         ${sheet.map((r) => `<tr><td><b>${esc(r.student_name)}</b><br><span class="muted">${esc(r.student_id)}</span></td>
           <td>${r.status === 'marked' ? 'চিহ্নিত ✓' : r.status === 'submitted' ? 'জমা ✓' : 'পরীক্ষা দিচ্ছে'}</td>
           <td>${bn(r.mcq_got)}</td><td>${bn(r.typed_got)}</td><td>${bn(r.khata_got)}</td>
           <td><b>${bn(r.total_marks)} / ${bn(r.max_marks)}</b></td><td>${fmtDT(r.submitted_at)}</td><td><button class="btn btn-ghost btn-sm" data-script="${esc(r.attempt_id)}">দেখুন</button></td></tr>`).join('')}
-        </tbody></table><div id="resDetail"></div>`
+        </tbody></table></div><div id="resDetail"></div>`
         : '<p class="empty">এই পরীক্ষায় এখনো কেউ জমা দেয়নি।</p>';
       document.querySelectorAll('#resSheet [data-script]').forEach((b) => b.addEventListener('click', () => openScript(b.dataset.script)));
     };
@@ -834,7 +1009,7 @@
   }
 
   // ---------- class results sheet tab ----------
-  const SHEET_TYPES = ['মাসিক', 'প্রথম সাময়িক', 'দ্বিতীয় সাময়িক', 'তৃতীয় সাময়িক'];
+  const SHEET_TYPES = ['মাসিক', 'প্রথম সাময়িক', 'দ্বিতীয় সাময়িক', 'বার্ষিক পরীক্ষা'];
   const MONTH_BN = ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'];
   let sheetExams = [];
   let sheetData = null;
@@ -853,7 +1028,7 @@
   // comes out as "download"). So the filename is transliterated but still
   // carries year + type + period, e.g. folafol-1st-year-masik-2027-01.csv.
   const YEAR_EN = { '১ম বর্ষ': '1st-year', '২য় বর্ষ': '2nd-year', '৩য় বর্ষ': '3rd-year', '৪র্থ বর্ষ': '4th-year', '৫ম বর্ষ': '5th-year' };
-  const TYPE_EN = { 'মাসিক': 'masik', 'প্রথম সাময়িক': '1st-term', 'দ্বিতীয় সাময়িক': '2nd-term', 'তৃতীয় সাময়িক': '3rd-term' };
+  const TYPE_EN = { 'মাসিক': 'masik', 'প্রথম সাময়িক': '1st-term', 'দ্বিতীয় সাময়িক': '2nd-term', 'বার্ষিক পরীক্ষা': 'annual' };
   function sheetFileBase(d) {
     const y = YEAR_EN[d.year] || String(d.year).replace(/[^\w-]+/g, '-');
     const ty = TYPE_EN[d.type] || 'exam';
@@ -1041,12 +1216,12 @@
       ${books.length ? `<div class="card"><div class="row"><label>শ্রেণী</label>
         <select id="bookYearFilter"><option value="">সব বর্ষ</option>${window.YEAR_NAMES.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('')}</select>
         <span class="muted" id="bookCount">${bn(books.length)}টি বই</span></div></div>
-      <table class="tbl card"><thead><tr><th>বই</th><th>বর্ষ</th><th>ডাউনলোড লিংক</th><th></th></tr></thead><tbody>
+      <div class="tbl-wrap"><table class="tbl card"><thead><tr><th>বই</th><th>বর্ষ</th><th>ডাউনলোড লিংক</th><th></th></tr></thead><tbody>
         ${books.map((b) => `<tr data-year="${b.year}"><td><b>${esc(b.title)}</b></td><td>${esc(b.year_name)}</td>
         <td><a href="${esc(b.drive_link)}" target="_blank" rel="noopener">ডাউনলোড লিংক</a></td>
         <td><button class="btn btn-ghost btn-sm" data-edit-book="${b.id}">${window.t('admin.edit')}</button>
         <button class="btn btn-ghost btn-sm" data-del-book="${b.id}" style="color:#8c1d1d">${window.t('admin.delete')}</button></td></tr>`).join('')}
-      </tbody></table>` : '<p class="empty">' + window.t('admin.noBooks') + '</p>'}`;
+      </tbody></table></div>` : '<p class="empty">' + window.t('admin.noBooks') + '</p>'}`;
 
     // Year filter for the books list (client-side; the add form above is untouched).
     const bookYearFilter = document.getElementById('bookYearFilter');
@@ -1185,14 +1360,14 @@
       ${recs.length ? `<div class="card"><div class="row"><label>শ্রেণী</label>
         <select id="recYearFilter"><option value="">সব বর্ষ</option>${window.YEAR_NAMES.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('')}</select>
         <span class="muted" id="recCount">${bn(recs.length)}টি রেকর্ড</span></div></div>
-      <table class="tbl card"><thead><tr><th>কিতাব</th><th>বর্ষ</th><th>তারিখ</th><th>শিক্ষক</th><th>লিংক</th><th></th></tr></thead><tbody>
+      <div class="tbl-wrap"><table class="tbl card"><thead><tr><th>কিতাব</th><th>বর্ষ</th><th>তারিখ</th><th>শিক্ষক</th><th>লিংক</th><th></th></tr></thead><tbody>
         ${recs.map((r) => `<tr data-year="${r.year}"><td><b>${esc(r.book)}</b></td><td>${esc(r.year_name)}</td>
         <td>${esc(window.fmtDay(r.class_date + 'T00:00:00Z'))}</td>
         <td>${r.teacher_name ? esc(r.teacher_name) : '<span class="muted">—</span>'}</td>
         <td><a href="${esc(r.youtube_link)}" target="_blank" rel="noopener">রেকর্ড দেখুন</a></td>
         <td><button class="btn btn-ghost btn-sm" data-edit-rec="${r.id}">${window.t('admin.edit')}</button>
         <button class="btn btn-ghost btn-sm" data-del-rec="${r.id}" style="color:#8c1d1d">${window.t('admin.delete')}</button></td></tr>`).join('')}
-      </tbody></table>` : '<p class="empty">' + window.t('admin.noRecs') + '</p>'}`;
+      </tbody></table></div>` : '<p class="empty">' + window.t('admin.noRecs') + '</p>'}`;
 
     // Year filter for the recordings list (client-side; the add form above is untouched).
     const recYearFilter = document.getElementById('recYearFilter');
@@ -1314,10 +1489,10 @@
     host.innerHTML = `<h2>${window.t('admin.rateTitle')}</h2>
       <div class="card"><p style="font-size:1.25rem">${window.t('admin.rateTotal')}: <b>${bn(d.total)}</b> · ${window.t('admin.rateAvg')}: <b>${bn(d.average)} / ${bn(5)}</b> ${window.starsHtml(d.average)}</p>${bestLine}</div>
       <h3>${window.t('admin.ratePerTeacher')}</h3>
-      <table class="tbl card"><thead><tr><th>${window.t('admin.rateTeacherCol')}</th><th>${window.t('admin.rateClassesCol')}</th><th>${window.t('admin.rateAvgCol')}</th><th>${window.t('admin.rateCountCol')}</th></tr></thead><tbody>
+      <div class="tbl-wrap"><table class="tbl card"><thead><tr><th>${window.t('admin.rateTeacherCol')}</th><th>${window.t('admin.rateClassesCol')}</th><th>${window.t('admin.rateAvgCol')}</th><th>${window.t('admin.rateCountCol')}</th></tr></thead><tbody>
         ${d.per_teacher.map((t) => `<tr><td><b>${t.teacher_name ? esc(t.teacher_name) : '<span class="muted">—</span>'}</b>${t.teacher_id ? `<br><span class="muted">${esc(t.teacher_id)}</span>` : ''}</td>
         <td>${bn(t.classes)}</td><td>${window.starsHtml(t.average)} <b>${bn(t.average)} / ${bn(5)}</b></td><td>${bn(t.count)}</td></tr>`).join('')}
-      </tbody></table>
+      </tbody></table></div>
       <h3>${window.t('admin.rateRecent')}</h3>
       ${d.comments.length ? d.comments.map((c) => `<div class="card">
         <div class="row between"><div><b>${esc(c.student_name)}</b> ${window.starsHtml(c.stars)}</div><span class="muted">${esc(window.fmtDay(c.created_at))}</span></div>
@@ -1372,25 +1547,25 @@
     }
     const total = d.unpaid_count * salaryRate;
     const unpaidMonths = d.unpaid_by_month.length
-      ? `<h3>${window.t('admin.salUnpaidSummary')}</h3><table class="tbl card"><thead><tr><th>${window.t('admin.salMonth')}</th><th>${window.t('admin.salClassCount')}</th><th>${window.t('admin.salTotal')}</th></tr></thead><tbody>
+      ? `<h3>${window.t('admin.salUnpaidSummary')}</h3><div class="tbl-wrap"><table class="tbl card"><thead><tr><th>${window.t('admin.salMonth')}</th><th>${window.t('admin.salClassCount')}</th><th>${window.t('admin.salTotal')}</th></tr></thead><tbody>
         ${d.unpaid_by_month.map((m) => `<tr><td><b>${esc(salaryMonthLabel(m.month))}</b></td><td>${bn(m.count)}</td><td><b>${bn(m.amount)}</b></td></tr>`).join('')}
-        </tbody></table><p><b>${window.t('admin.salUnpaid')}: ${bn(d.unpaid_total.count)} ${window.t('admin.salClassCount')} · ${bn(d.unpaid_total.amount)} ${window.t('admin.salTotalCol')}</b></p>`
+        </tbody></table></div><p><b>${window.t('admin.salUnpaid')}: ${bn(d.unpaid_total.count)} ${window.t('admin.salClassCount')} · ${bn(d.unpaid_total.amount)} ${window.t('admin.salTotalCol')}</b></p>`
       : `<p class="muted">${window.t('admin.salNoUnpaid')}</p>`;
     box.innerHTML = `<div class="card"><p style="font-size:1.25rem">${esc(d.teacher.name)} · ${window.t('admin.salClassCount')}: <b>${bn(d.classes.length)}</b> · ${window.t('admin.salUnpaid')}: <b>${bn(d.unpaid_count)}</b> · ${window.t('admin.salPaid')}: <b>${bn(d.paid_count)}</b></p>
       <p style="font-size:1.25rem">${window.t('admin.salTotal')}: <b>${bn(total)}</b> (${bn(d.unpaid_count)} × ${bn(salaryRate)})</p>
       ${d.unpaid_count ? `<button class="btn btn-em" id="salPayBtn">${window.t('admin.salPayBtn')}</button>` : ''}</div>
       <h3>${window.t('admin.salClasses')}</h3>
-      ${d.classes.length ? `<table class="tbl card"><thead><tr><th>${window.t('admin.salDateCol')}</th><th>${window.t('admin.salBookCol')}</th><th></th></tr></thead><tbody>
+      ${d.classes.length ? `<div class="tbl-wrap"><table class="tbl card"><thead><tr><th>${window.t('admin.salDateCol')}</th><th>${window.t('admin.salBookCol')}</th><th></th></tr></thead><tbody>
         ${d.classes.map((c) => `<tr><td>${esc(window.fmtDay(c.class_date + 'T00:00:00Z'))}</td><td>${esc(c.book)}</td>
         <td>${c.paid ? `<span class="badge badge-done">${window.t('admin.salPaid')}</span>` : `<span class="badge badge-closed">${window.t('admin.salUnpaid')}</span>`}</td></tr>`).join('')}
-        </tbody></table>` : `<p class="muted">${window.t('admin.salNoClasses')}</p>`}
+        </tbody></table></div>` : `<p class="muted">${window.t('admin.salNoClasses')}</p>`}
       ${unpaidMonths}`;
     const payBtn = document.getElementById('salPayBtn');
     if (payBtn) payBtn.addEventListener('click', async () => {
       if (!confirm(`${window.t('admin.salPayConfirm')}\n${esc(d.teacher.name)} · ${salaryFrom} — ${salaryTo} · ${bn(d.unpaid_count)} ${window.t('admin.salClassCount')} · ${bn(total)}`)) return;
       try {
-        await window.api('/api/admin/salary/pay', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ teacher_id: salaryTeacherId, period_start: salaryFrom, period_end: salaryTo, rate: salaryRate }) });
-        window.toast(window.t('admin.salPaidOk'));
+        const pd = await window.api('/api/admin/salary/pay', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ teacher_id: salaryTeacherId, period_start: salaryFrom, period_end: salaryTo, rate: salaryRate }) });
+        window.toast(pd && pd.email_status === 'sent' ? window.t('admin.salEmailSent') : pd && pd.email_status === 'no-email' ? window.t('admin.salEmailMissing') : pd && pd.email_status === 'failed' ? window.t('admin.salEmailFailed') : window.t('admin.salPaidOk'));
         salaryDetailData = null;
         await loadSalaryDetail();
         salaryAllPayments = null;
@@ -1406,8 +1581,8 @@
       catch (ex) { box.innerHTML = `<p class="empty">${esc(ex.message)}</p>`; return; }
     }
     box.innerHTML = `<h3>${window.t('admin.salHistory')}</h3>
-      ${salaryAllPayments.length ? `<table class="tbl card"><thead><tr><th>${window.t('admin.salTeacher')}</th><th>${window.t('admin.salPeriodCol')}</th><th>${window.t('admin.salClassCount')}</th><th>${window.t('admin.salRateCol')}</th><th>${window.t('admin.salTotalCol')}</th><th>${window.t('admin.salPaidAtCol')}</th></tr></thead><tbody>
-      ${salaryAllPayments.map(salaryPayRow).join('')}</tbody></table>` : `<p class="muted">${window.t('admin.salNoHistory')}</p>`}`;
+      ${salaryAllPayments.length ? `<div class="tbl-wrap"><table class="tbl card"><thead><tr><th>${window.t('admin.salTeacher')}</th><th>${window.t('admin.salPeriodCol')}</th><th>${window.t('admin.salClassCount')}</th><th>${window.t('admin.salRateCol')}</th><th>${window.t('admin.salTotalCol')}</th><th>${window.t('admin.salPaidAtCol')}</th></tr></thead><tbody>
+      ${salaryAllPayments.map(salaryPayRow).join('')}</tbody></table></div>` : `<p class="muted">${window.t('admin.salNoHistory')}</p>`}`;
   }
   async function loadSalaryDetail() {
     if (!salaryTeacherId) { salaryDetailData = null; renderSalaryDetail(); return; }
@@ -1569,7 +1744,10 @@
     const host = document.getElementById('tab-exams');
     host.innerHTML = examFormHtml();
     if (window.applyExamLang) window.applyExamLang();
-    document.getElementById('examType').addEventListener('change', applyDefaults);
+    document.getElementById('examType').addEventListener('change', () => { applyDefaults(); suggestTitle(); });
+    document.getElementById('examSubject').addEventListener('change', suggestTitle);
+    document.querySelector('#examForm [name="start_at"]').addEventListener('change', suggestTitle);
+    document.getElementById('f_title').addEventListener('input', () => { titleAuto = false; });
     // Subject dropdown follows the selected year: only that year's books show.
     function applyYearSubjects() {
       const y = document.getElementById('examYear');
@@ -1595,6 +1773,7 @@
         const d = await window.api('/api/admin/exams', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
         window.toast('পরীক্ষা তৈরি হয়েছে। এবার প্রশ্ন বসান।');
         e.target.reset();
+        titleAuto = true;
         applyDefaults();
         applyYearSubjects();
         loadExams();
@@ -1621,6 +1800,7 @@
       } catch (ex) { window.toast(ex.message, true); }
     });
     loadExams();
+    loadDrafts();
   }
   boot().catch(() => { /* redirect handled in guard */ });
 })();

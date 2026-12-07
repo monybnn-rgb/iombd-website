@@ -8,12 +8,19 @@
 // used ONLY for this payment — it does not change the teacher's stored
 // rate (that is set in the users tab). A later rate change never rewrites
 // this payment: the record keeps the rate and total from payment time.
+// After the payment is recorded, the teacher gets a Bengali email about it
+// automatically (Resend, from noreply@iombd.com) — but a failed send
+// NEVER fails the payment: the payment stays recorded and the response
+// says email_sent=false. No email set for the teacher -> sending is
+// skipped (email_status 'no-email').
 // Rejected (400): unknown teacher, bad dates, start after end, a period
 // that OVERLAPS an existing payment for this teacher (a class can never
 // be paid twice), or a period with no (unpaid) classes for this teacher.
-// Response: 201 { payment: {...} }.
+// Response: 201 { payment: {...}, email_sent: true/false,
+//   email_status: 'sent' | 'failed' | 'no-email' }.
 import { json, error, auth, checkOrigin, body } from '../../_lib/util.js';
 import { validDate, periodsOverlap, coveringPayment, validateRate, teacherRate, getPayments, publicPayment, insertPayment } from '../../_lib/salary.js';
+import { sendEmail, buildSalaryPaymentEmail } from '../../_lib/email.js';
 
 export async function onRequestPost(context) {
   const { env, request } = context;
@@ -58,5 +65,25 @@ export async function onRequestPost(context) {
     teacherId, periodStart, periodEnd, classCount: unpaid.length, rate,
     paidBy: a.user.id, note,
   });
-  return json({ payment: publicPayment(row, user.name) }, 201);
+  // The payment is recorded — now tell the teacher by email. A failed
+  // send must never undo or fail the payment: it is only reported.
+  let emailSent = false;
+  let emailStatus = 'no-email';
+  const teacherEmail = String(user.email || '').trim();
+  if (teacherEmail) {
+    emailStatus = 'failed';
+    try {
+      const mail = buildSalaryPaymentEmail({
+        teacherName: user.name, periodStart, periodEnd,
+        classCount: unpaid.length, total: row.total,
+      });
+      const sent = await sendEmail({ to: teacherEmail, toName: user.name, subject: mail.subject, text: mail.text, env });
+      emailSent = !!sent.ok;
+      emailStatus = sent.ok ? 'sent' : 'failed';
+    } catch {
+      emailSent = false;
+      emailStatus = 'failed';
+    }
+  }
+  return json({ payment: publicPayment(row, user.name), email_sent: emailSent, email_status: emailStatus }, 201);
 }

@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS users (
   subjects       TEXT,
   teaching_years TEXT,
   per_class_rate INTEGER NOT NULL DEFAULT 200,
+  email         TEXT,
   password_hash  TEXT NOT NULL,
   salt           TEXT NOT NULL,
   created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
@@ -60,12 +61,12 @@ CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 
 -- Exams. Marks are per question type for THIS exam (configurable per exam).
 -- req_* = how many answers the student must give (capped to available questions).
--- type: মাসিক | প্রথম সাময়িক | দ্বিতীয় সাময়িক | তৃতীয় সাময়িক
+-- type: মাসিক | প্রথম সাময়িক | দ্বিতীয় সাময়িক | বার্ষিক পরীক্ষা
 -- publish_at: if set, results become visible at that time even if published=0.
 CREATE TABLE IF NOT EXISTS exams (
   id           TEXT PRIMARY KEY,
   title        TEXT NOT NULL,
-  type         TEXT NOT NULL CHECK (type IN ('মাসিক','প্রথম সাময়িক','দ্বিতীয় সাময়িক','তৃতীয় সাময়িক')),
+  type         TEXT NOT NULL CHECK (type IN ('মাসিক','প্রথম সাময়িক','দ্বিতীয় সাময়িক','বার্ষিক পরীক্ষা')),
   subject      TEXT NOT NULL,
   year         TEXT NOT NULL DEFAULT '১ম বর্ষ',
   start_at     TEXT NOT NULL,
@@ -79,11 +80,19 @@ CREATE TABLE IF NOT EXISTS exams (
   req_khata    INTEGER NOT NULL DEFAULT 4,
   published    INTEGER NOT NULL DEFAULT 0,
   publish_at   TEXT,
+  status       TEXT NOT NULL DEFAULT 'published',
   syllabus     TEXT,
   marks_locked INTEGER NOT NULL DEFAULT 0,
   created_by   TEXT,
   created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now'))
 );
+-- status: 'published' (default — visible to students) or 'draft' (a teacher's
+-- submitted question paper, awaiting the office: the office sets the time,
+-- may change the marks, then publishes it; students never see a draft).
+-- Drafts carry placeholder start_at/end_at 2099-01-01 (see util.js
+-- DRAFT_START_AT / DRAFT_END_AT) — the publish step must replace them.
+-- Live migration (run BEFORE deploying code that reads status):
+--   ALTER TABLE exams ADD COLUMN status TEXT NOT NULL DEFAULT 'published';
 -- marks_locked: 1 = teachers can no longer change marks for this exam (they
 -- can still see the scripts and the marks). Only the admin can change marks
 -- on a locked exam (POST /api/admin/results/:attemptId/mark), and only the

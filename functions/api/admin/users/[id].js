@@ -2,6 +2,7 @@
 // Deleting a user removes their sessions; their past attempts stay (results are kept).
 import { json, error, auth, body, hashPassword, randomToken, checkOrigin, parseSubjects } from '../../_lib/util.js';
 import { validateRate, teacherRate } from '../../_lib/salary.js';
+import { validateEmail } from '../../_lib/email.js';
 
 export async function onRequestPut(context) {
   const { env, request, params } = context;
@@ -59,9 +60,23 @@ export async function onRequestPut(context) {
     if (!v.ok) return error(v.error, 400);
     rate = v.value;
   }
+  // Email (for the salary-payment email): only changed when the body
+  // carries email. A non-empty value must look like an email address;
+  // an empty value clears it (no email set — the pay endpoint then skips
+  // sending instead of failing).
+  let email = user.email || null;
+  if (d.email !== undefined) {
+    if (d.email === null || String(d.email).trim() === '') {
+      email = null;
+    } else {
+      const v = validateEmail(d.email);
+      if (!v.ok) return error(v.error, 400);
+      email = v.value;
+    }
+  }
   await env.EXAM_DB.prepare(
-    'UPDATE users SET name = ?, year = ?, subject = ?, subjects = ?, per_class_rate = ?, password_hash = ?, salt = ? WHERE id = ?'
-  ).bind(name, year, subject, subjects, rate, hash, salt, user.id).run();
+    'UPDATE users SET name = ?, year = ?, subject = ?, subjects = ?, per_class_rate = ?, email = ?, password_hash = ?, salt = ? WHERE id = ?'
+  ).bind(name, year, subject, subjects, rate, email, hash, salt, user.id).run();
   return json({ ok: true });
 }
 

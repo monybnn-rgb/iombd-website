@@ -10,7 +10,7 @@ export async function onRequestGet(context) {
   const subjects = teacherSubjects(a.user);
   if (!subjects.length) return json({ scripts: [], note: 'আপনার বিষয় ঠিক করা হয়নি — অফিসকে জানান।' });
   const ph = subjects.map(() => '?').join(',');
-  const exams = await env.EXAM_DB.prepare(`SELECT id FROM exams WHERE subject IN (${ph})`).bind(...subjects).all();
+  const exams = await env.EXAM_DB.prepare(`SELECT id FROM exams WHERE subject IN (${ph}) AND status = 'published'`).bind(...subjects).all();
   for (const e of exams.results || []) await settleExpiredAttempts(env, e.id);
   const rows = await env.EXAM_DB.prepare(
     `SELECT at.id AS attempt_id, at.status, at.total_marks, at.submitted_at,

@@ -11,6 +11,7 @@
 // subjects[0] (kept in sync on create and on PUT .../subjects).
 import { json, error, auth, body, hashPassword, randomToken, checkOrigin, parseTeachingYears, parseSubjects, validateSubjects, yearTextToInt } from '../_lib/util.js';
 import { validateRate, teacherRate } from '../_lib/salary.js';
+import { validateEmail } from '../_lib/email.js';
 
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -18,13 +19,14 @@ export async function onRequestGet(context) {
   if (a.response) return a.response;
   const role = new URL(request.url).searchParams.get('role');
   const rows = role
-    ? await env.EXAM_DB.prepare(`SELECT id, name, role, year, subject, subjects, teaching_years, per_class_rate, created_at, (password_hash != '') AS has_password FROM users WHERE role = ? ORDER BY id`).bind(role).all()
-    : await env.EXAM_DB.prepare(`SELECT id, name, role, year, subject, subjects, teaching_years, per_class_rate, created_at, (password_hash != '') AS has_password FROM users ORDER BY role, id`).all();
+    ? await env.EXAM_DB.prepare(`SELECT id, name, role, year, subject, subjects, teaching_years, per_class_rate, email, created_at, (password_hash != '') AS has_password FROM users WHERE role = ? ORDER BY id`).bind(role).all()
+    : await env.EXAM_DB.prepare(`SELECT id, name, role, year, subject, subjects, teaching_years, per_class_rate, email, created_at, (password_hash != '') AS has_password FROM users ORDER BY role, id`).all();
   const users = (rows.results || []).map((u) => ({
     id: u.id, name: u.name, role: u.role, year: u.year, subject: u.subject,
     subjects: u.role === 'teacher' ? parseSubjects(u.subjects) : [],
     teaching_years: u.role === 'teacher' ? parseTeachingYears(u.teaching_years) : [],
     per_class_rate: u.role === 'teacher' ? teacherRate(u) : null,
+    email: u.email || null,
     created_at: u.created_at, has_password: u.has_password,
   }));
   return json({ users });
@@ -75,6 +77,15 @@ export async function onRequestPost(context) {
     if (!v.ok) return error(v.error, 400);
     rate = v.value;
   }
+  // Email (for the salary-payment email): optional, stored trimmed.
+  // An empty/missing value means no email — the pay endpoint then skips
+  // sending and says so instead of failing.
+  let email = null;
+  if (d.email !== undefined && d.email !== null && String(d.email).trim() !== '') {
+    const v = validateEmail(d.email);
+    if (!v.ok) return error(v.error, 400);
+    email = v.value;
+  }
   // Student year must be a real year (১ম–৫ম). yearTextToInt('৬ষ্ঠ বর্ষ')
   // parses as 6 — the range check is what rejects it, not the parse.
   const yearText = d.role === 'student' ? String(d.year || '').trim() : null;
@@ -89,12 +100,13 @@ export async function onRequestPost(context) {
   const salt = d.password ? randomToken().slice(0, 32) : '';
   const hash = d.password ? await hashPassword(salt, String(d.password)) : '';
   await env.EXAM_DB.prepare(
-    `INSERT INTO users (id, name, role, year, subject, subjects, per_class_rate, password_hash, salt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO users (id, name, role, year, subject, subjects, per_class_rate, email, password_hash, salt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(id, name.slice(0, 100), d.role,
     d.role === 'student' ? yearText : null,
     d.role === 'teacher' ? firstSubject : null,
     d.role === 'teacher' ? JSON.stringify(subjects) : null,
     d.role === 'teacher' ? rate : 200,
+    email,
     hash, salt).run();
   return json({ ok: true, id }, 201);
 }

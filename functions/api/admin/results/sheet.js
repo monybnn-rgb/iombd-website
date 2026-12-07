@@ -10,7 +10,7 @@
 // mark is below the pass mark; the TOTAL column is never coloured.
 import { json, error, auth, settleExpiredAttempts, examTotal, passMark } from '../../_lib/util.js';
 
-const TYPES = ['মাসিক', 'প্রথম সাময়িক', 'দ্বিতীয় সাময়িক', 'তৃতীয় সাময়িক'];
+const TYPES = ['মাসিক', 'প্রথম সাময়িক', 'দ্বিতীয় সাময়িক', 'বার্ষিক পরীক্ষা'];
 
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -27,7 +27,7 @@ export async function onRequestGet(context) {
 
   // Exams of this round. strftime gives the UTC month of start_at; exams are
   // scheduled at 9 PM Dhaka (= 15:00 UTC), so UTC and Dhaka months agree.
-  let examsSql = `SELECT * FROM exams WHERE year = ? AND type = ?`;
+  let examsSql = `SELECT * FROM exams WHERE year = ? AND type = ? AND status = 'published'`;
   const params = [year, type];
   if (period) { examsSql += ` AND strftime('%Y-%m', start_at) = ?`; params.push(period); }
   examsSql += ` ORDER BY start_at ASC, subject ASC`;
