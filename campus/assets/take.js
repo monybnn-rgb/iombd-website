@@ -1,5 +1,5 @@
 // Exam-taking page: timer, MCQ tick, typed answers, khata photo upload, auto-submit.
-// URL: /exam/take.html?exam=<id> (start) or ?attempt=<id> (resume).
+// URL: /campus/take.html?exam=<id> (start) or ?attempt=<id> (resume).
 (function () {
   'use strict';
 
@@ -83,7 +83,7 @@
       xhr.onload = () => {
         let d = {};
         try { d = JSON.parse(xhr.responseText); } catch { /* ignore */ }
-        if (xhr.status === 401) { location.href = '/exam/'; reject(new Error('লগইন করুন।')); return; }
+        if (xhr.status === 401) { location.href = '/campus/'; reject(new Error('লগইন করুন।')); return; }
         if (xhr.status >= 200 && xhr.status < 300) resolve(d);
         else reject(new Error((d && d.error) || ('সমস্যা হয়েছে (' + xhr.status + ')')));
       };
@@ -184,7 +184,7 @@
     clearInterval(timerInt);
     try {
       await window.api(`/api/student/attempts/${attemptId}/submit`, { method: 'POST' });
-      location.href = '/exam/student.html?submitted=1';
+      location.href = '/campus/student.html?submitted=1';
     } catch (ex) {
       submitted = false;
       window.toast('জমা হয়নি: ' + ex.message, true);
@@ -225,7 +225,7 @@
         throw new Error(t('take.notSet'));
       }
     } catch (ex) {
-      wrap.innerHTML = `<p class="empty">${esc(ex.message)}</p><p style="text-align:center"><a class="btn btn-em" href="/exam/student.html">${t('take.backBtn')}</a></p>`;
+      wrap.innerHTML = `<p class="empty">${esc(ex.message)}</p><p style="text-align:center"><a class="btn btn-em" href="/campus/student.html">${t('take.backBtn')}</a></p>`;
       return;
     }
     attemptId = data.attempt.id;

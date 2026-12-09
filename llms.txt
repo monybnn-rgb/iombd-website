@@ -1,31 +1,42 @@
 # IOMBD — Islamic Online Madrasa Bangladesh
 
-> IOMBD (Islamic Online Madrasa Bangladesh) is an online Qawmi madrasa established in 2019. Students from Bangladesh, India and Bengali-speaking communities worldwide — Europe, America, Dubai, Australia and elsewhere — study the Quran, Arabic and the Alim course from home through live Google Meet classes.
+> IOMBD (Islamic Online Madrasa Bangladesh, ইসলামিক অনলাইন মাদ্রাসা বাংলাদেশ) is an online Qawmi madrasa established in 2019. Students from Bangladesh, India and Bengali-speaking communities worldwide — Europe, America, Dubai, Australia and elsewhere — study the Quran, Arabic and the complete Alim course from home through live Google Meet classes. The Alim course combines the Qawmi, Madani and Darul Uloom Deoband syllabus (কওমি, মাদানি ও দারুল উলুম দেওবন্দের সিলেবাসের সমন্বয়ে সাজানো অনলাইনে পূর্ণাঙ্গ আলেম/আলিম কোর্স).
 
 ## Key facts
 
 - Founded: 2019. Offline parent institution: Taqwa Model Madrasa (Madrasatut Taqwa Al Islamia), Station Bazar, Rahanpur, Gomastapur, Chapainawabganj, Bangladesh — under the Befaq board, Nurani-board recognised.
 - Principal and founder: Mufti Mohammad Ali. Chairman and co-founder: Umme Mustakim.
-- Alim course: 5 years — 1st year Urdu & Mizan; 2nd year Nahbemir & Hedayatun Nahu; 3rd year Kafiya, Sharhe Bekaya & Hedaya; 4th year Mishkat; 5th year Dawra Hadith (Takmil) from 2028. Admission 1500 BDT, monthly fee 500 BDT.
-- Other courses: Nazera (one-to-one Quran with Tajweed), Nurani Qaida, Hifz, Moktob, Arabic language, adult Quran.
-- Women's batches are separate (no live video; questions by SMS/chat; daily revision by a female teacher).
-- Classes: 6 days a week (Friday off), 1 hour after Isha — 9–10pm Bangladesh time (8:30–9:30pm India) — live on Google Meet only.
-- Admission: https://taqwaiombd.madrasha.cloud/online-admission — pay the admission fee via SSL, then message the last 3 digits on WhatsApp.
+- Alim course (আলেম কোর্স / আলেম ক্লাস, online Alim class): 5 years — 1st year Urdu & Mizan; 2nd year Nahbemir & Hedayatun Nahu; 3rd year Kafiya, Sharhe Bekaya & Hedaya; 4th year Mishkat; 5th year Dawra-e-Hadith / দাওরায়ে হাদিস (Takmil) from 2028. Admission fee 1,500 BDT (one time), session charge 1,000 BDT, monthly fee 500 BDT. Admission open in all years up to 4th year (Mishkat). Correct Quran recitation is required; otherwise students first complete the Nazera course. Jalalain is not taught in 4th year (Tafsir Baydawi instead, Befaq board); students can sit the Befaq Mishkat exam.
+- Nazera course (নাজেরা কোর্স): one-to-one online Quran class (অনলাইন কোরআন ক্লাস) for correct recitation with makhraj and tajweed. Admission 1,000 BDT, monthly 2,000 BDT in Bangladesh, 3,000 BDT abroad. Women are taught by female teachers with pardah.
+- Online Quran class (কোরআন ক্লাস): one-to-one live Quran lessons with tajweed. Admission 1,000 BDT, monthly 2,000–3,000 BDT.
+- Online Hifzul Quran course (অনলাইনে হিফজুল কোরআন): one-to-one Hifz class with a Hafiz teacher — daily sabaq and revision. Separate women's Hifz section with a female teacher. Fees and schedule from the office.
+- Online Maktab course (মক্তব): Noorani Qaida and Quran course (নূরানী কায়দা ও কুরআন কোর্স) for children and beginners — Arabic letters, makhraj and tajweed foundations. Monthly 2,000 BDT in Bangladesh/India, 3,000 BDT abroad.
+- Women's batches are separate (pardah maintained; daily revision by a female teacher).
+- Classes: 6 days a week (Saturday–Thursday, Friday off), 9–10pm Bangladesh time (8:30–9:30pm India), live on Google Meet. Recordings are available to enrolled students. Free class every Saturday 9pm Bangladesh time.
+- Talaba Campus (student portal for enrolled students — class routine, recordings, book downloads, exams): https://iombd.com/campus/
+- Admission: https://taqwaiombd.madrasha.cloud/online-admission — or contact the office on WhatsApp.
 - Contact (calls and WhatsApp, one number): +880 1647-399303.
 - Book Shop: syllabus books as PDF and hard copy (Cash on Delivery, 200 BDT advance).
 
 ## Pages
 
-- [Home](https://iombd.com/)
-- [Alim Course — 5 years](https://iombd.com/alim-course/)
-- [Nazeera, Moktob & Hifz Courses](https://iombd.com/nazeera-course/)
+- [Home — Islamic Online Madrasa Bangladesh](https://iombd.com/)
+- [Alim Course — online Alim class, 5 years](https://iombd.com/alim-course/)
+- [Dawra-e-Hadith (Takmil) — final year, from 2028](https://iombd.com/dawra-e-hadith/)
+- [Nazera Course — online Quran class with Tajweed](https://iombd.com/nazeera-course/)
+- [Online Quran Class](https://iombd.com/quran-learning-course/)
+- [Online Hifzul Quran Course — Hifz class](https://iombd.com/hifzul-quran-course/)
+- [Online Maktab — Noorani Qaida & Quran Course](https://iombd.com/moktob-course/)
+- [All Courses](https://iombd.com/courses/)
 - [Teachers](https://iombd.com/teachers/)
+- [Class Routine — today's class](https://iombd.com/class-routine/)
 - [Sample Classes (videos)](https://iombd.com/videos/)
 - [Book Shop — PDF & hard-copy books](https://iombd.com/book-shop/)
+- [Talaba Campus — student portal](https://iombd.com/campus/)
+- [App — Taqwa Madrasha app](https://iombd.com/app/)
 - [Management Platform](https://iombd.com/management-platform/)
 - [Blog](https://iombd.com/blog/)
-- [Class Routine — today's class](https://iombd.com/class-routine/)
-- [App — Taqwa Madrasha app](https://iombd.com/app/)
+- [Notice Board](https://iombd.com/notice-board/)
 - [Donation — Sadaqah & Zakat](https://iombd.com/donation/)
 - [Dawah & Tabligh videos](https://iombd.com/dawah/)
 - [Ulama opinions](https://iombd.com/ulama-opinions/)

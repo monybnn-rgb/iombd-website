@@ -178,8 +178,8 @@
     const text = await res.text();
     let data = {};
     try { data = text ? JSON.parse(text) : {}; } catch { /* non-JSON (CSV etc.) */ }
-    if (res.status === 401 && !location.pathname.endsWith('/exam/') && !location.pathname.endsWith('/exam/index.html')) {
-      location.href = '/exam/';
+    if (res.status === 401 && !location.pathname.endsWith('/campus/') && !location.pathname.endsWith('/campus/index.html')) {
+      location.href = '/campus/';
       throw new Error('লগইন করুন।');
     }
     if (!res.ok) throw new Error((data && data.error) || ('সমস্যা হয়েছে (' + res.status + ')'));
@@ -187,7 +187,7 @@
   };
   window.apiRaw = async function (path, opts) {
     const res = await fetch(path, { credentials: 'same-origin', ...(opts || {}) });
-    if (res.status === 401) { location.href = '/exam/'; throw new Error('লগইন করুন।'); }
+    if (res.status === 401) { location.href = '/campus/'; throw new Error('লগইন করুন।'); }
     if (!res.ok) {
       let msg = 'সমস্যা হয়েছে (' + res.status + ')';
       try { const d = await res.clone().json(); if (d.error) msg = d.error; } catch { /* ignore */ }
@@ -206,7 +206,7 @@
 
   window.logout = async function () {
     try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }); } catch { /* ignore */ }
-    location.href = '/exam/';
+    location.href = '/campus/';
   };
 
   // Header chrome (same on every exam page). Call renderHeader() on load.
@@ -214,9 +214,9 @@
     const host = document.getElementById('examHeader');
     if (!host) return;
     const links = [
-      { href: '/exam/student.html', label: T('common.navStudent', 'আমার পরীক্ষা'), roles: ['student'] },
-      { href: '/exam/teacher.html', label: T('common.navTeacher', 'খাতা দেখুন'), roles: ['teacher'] },
-      { href: '/exam/admin.html', label: T('common.navAdmin', 'অ্যাডমিন'), roles: ['admin'] },
+      { href: '/campus/student.html', label: T('common.navStudent', 'আমার পরীক্ষা'), roles: ['student'] },
+      { href: '/campus/teacher.html', label: T('common.navTeacher', 'খাতা দেখুন'), roles: ['teacher'] },
+      { href: '/campus/admin.html', label: T('common.navAdmin', 'অ্যাডমিন'), roles: ['admin'] },
     ];
     const nav = user ? links.filter((l) => l.roles.includes(user.role))
       .map((l) => `<a href="${l.href}">${l.label}</a>`).join('') : '';
@@ -227,10 +227,10 @@
     const langLabel = (typeof window.examLang === 'function' && window.examLang() === 'en') ? 'বাংলা' : 'EN';
     host.innerHTML = `
       <div class="exam-head"><div class="wrap">
-        <a class="brand2" href="/exam/">${T('common.brand', 'তলাবা ক্যাম্পাস — IOMBD')}<small>${T('common.brandSub', 'ইসলামিক অনলাইন মাদ্রাসা বাংলাদেশ')}</small></a>
+        <a class="brand2" href="/campus/">${T('common.brand', 'তলাবা ক্যাম্পাস — IOMBD')}<small>${T('common.brandSub', 'ইসলামিক অনলাইন মাদ্রাসা বাংলাদেশ')}</small></a>
         <nav class="exam-nav">${nav}
           ${user ? `<span class="exam-user">${esc(user.name)} (${esc(user.id)})</span>
-          <a href="#" id="logoutLink">${T('common.navLogout', 'লগআউট')}</a>` : `<a href="/exam/">${T('common.navLogin', 'লগইন')}</a>`}
+          <a href="#" id="logoutLink">${T('common.navLogout', 'লগআউট')}</a>` : `<a href="/campus/">${T('common.navLogin', 'লগইন')}</a>`}
           <button class="lang-btn" id="langToggle" type="button" title="English / বাংলা">${langLabel}</button>
         </nav>
       </div></div>`;
@@ -248,9 +248,9 @@
   // Guard a page: require login (+ optional roles). Returns the user.
   window.guard = async function (roles) {
     let user = null;
-    try { user = await window.me(); } catch { location.href = '/exam/'; throw new Error('login'); }
+    try { user = await window.me(); } catch { location.href = '/campus/'; throw new Error('login'); }
     if (roles && roles.length && !roles.includes(user.role)) {
-      location.href = '/exam/';
+      location.href = '/campus/';
       throw new Error('role');
     }
     window.renderHeader(user);

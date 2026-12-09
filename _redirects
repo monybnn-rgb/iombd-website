@@ -1,3 +1,4 @@
 /category/quran-teacher/online-quran-claass/ /blog/ 301
-/campus /exam/ 301
-/campus/ /exam/ 301
+/exam /campus/ 301
+/exam/ /campus/ 301
+/exam/* /campus/:splat 301

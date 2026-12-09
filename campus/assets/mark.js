@@ -62,7 +62,7 @@
       <div class="card" style="text-align:center">
         <button class="btn btn-em" id="saveBtn" style="width:100%;min-height:52px">${t('mark.saveBtn')}</button>
         <p class="muted">${t('mark.partialNote')}</p>
-        <a class="btn btn-ghost" href="/exam/teacher.html">${t('mark.backBtn')}</a>
+        <a class="btn btn-ghost" href="/campus/teacher.html">${t('mark.backBtn')}</a>
       </div>`;
     document.getElementById('saveBtn').addEventListener('click', async () => {
       const marks = [];

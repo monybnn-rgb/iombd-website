@@ -62,7 +62,7 @@
         <td>${fmtDT(s.submitted_at)}</td>
         <td>${bn(s.written_marked)} / ${bn(s.written_total)} ${done ? '<span class="badge badge-open">' + window.t('teacher.markingDone') + '</span>' : '<span class="badge badge-soon">' + window.t('teacher.markingLeft') + '</span>'}</td>
         <td><b>${bn(s.total_marks)}</b></td>
-        <td><a class="btn btn-em btn-sm" href="/exam/mark.html?attempt=${encodeURIComponent(s.attempt_id)}">${window.t('teacher.viewScript')}</a></td>
+        <td><a class="btn btn-em btn-sm" href="/campus/mark.html?attempt=${encodeURIComponent(s.attempt_id)}">${window.t('teacher.viewScript')}</a></td>
       </tr>`;
   }
 

@@ -361,7 +361,7 @@
       ${qs.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th><th></th></tr></thead><tbody>
         ${byType.mcq.map(qRow).join('')}${byType.typed.map(qRow).join('')}${byType.khata.map(qRow).join('')}</tbody></table></div>` : '<p class="empty">এখনো কোনো প্রশ্ন বসানো হয়নি — নিচে Excel দিয়ে বসান, বা হাতে লিখুন।</p>'}
       <h2>Excel দিয়ে প্রশ্ন বসান</h2>
-      <p class="muted">নমুনা ফাইল: <a href="/exam/assets/IOMBD_Exam_Question_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — ওই ফাইলে প্রশ্ন লিখে এখানে আপলোড করুন।</p>
+      <p class="muted">নমুনা ফাইল: <a href="/campus/assets/IOMBD_Exam_Question_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — ওই ফাইলে প্রশ্ন লিখে এখানে আপলোড করুন।</p>
       <div class="row"><input type="file" id="xlsxFile" accept=".xlsx">
       <button class="btn btn-em btn-sm" id="xlsxUpload">আপলোড ও যাচাই করুন</button></div>
       <div id="xlsxPreview"></div>
@@ -841,7 +841,7 @@
   async function loadImport() {
     const host = document.getElementById('tab-import');
     host.innerHTML = `<div class="card"><h3 data-i18n="admin.importTitle">শিক্ষার্থী আমদানি (Excel)</h3>
-      <p class="muted">Edufy থেকে শিক্ষার্থীর আইডি, নাম আর বর্ষ Excel ফাইলে ডাউনলোড করে এখানে আপলোড করুন। নমুনা ফাইল: <a href="/exam/assets/IOMBD_Student_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন। শিরোনাম বাংলায় বা ইংরেজিতে লেখা যায় (Edufy ID / আইডি, নাম / Name, বর্ষ / Class)।</p>
+      <p class="muted">Edufy থেকে শিক্ষার্থীর আইডি, নাম আর বর্ষ Excel ফাইলে ডাউনলোড করে এখানে আপলোড করুন। নমুনা ফাইল: <a href="/campus/assets/IOMBD_Student_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন। শিরোনাম বাংলায় বা ইংরেজিতে লেখা যায় (Edufy ID / আইডি, নাম / Name, বর্ষ / Class)।</p>
       <p class="muted">নতুন শিক্ষার্থীর অ্যাকাউন্ট হবে <b>পাসওয়ার্ড ছাড়া</b> — সে প্রথম লগইনে নিজে পাসওয়ার্ড তৈরি করবে। আইডি আগেই থাকলে শুধু নাম আর বর্ষ আপডেট হবে — <b>পুরোনো পাসওয়ার্ডে হাত দেওয়া হবে না</b>।</p>
       <div class="row"><input type="file" id="stuFile" accept=".xlsx">
       <button class="btn btn-em btn-sm" id="stuUpload">${window.t('admin.upload')}</button></div>
@@ -1208,7 +1208,7 @@
         </div>
       </form></div>
       <div class="card"><h3 data-i18n="admin.booksImportTitle">Excel দিয়ে অনেক বই একসাথে বসান</h3>
-        <p class="muted">নমুনা ফাইল: <a href="/exam/assets/IOMBD_Book_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন (বইয়ের নাম, বর্ষ, Drive লিংক)। একই নাম+বর্ষের বই আগেই থাকলে শুধু তার লিংক আপডেট হবে — দুবার হবে না।</p>
+        <p class="muted">নমুনা ফাইল: <a href="/campus/assets/IOMBD_Book_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন (বইয়ের নাম, বর্ষ, Drive লিংক)। একই নাম+বর্ষের বই আগেই থাকলে শুধু তার লিংক আপডেট হবে — দুবার হবে না।</p>
         <div class="row"><input type="file" id="bookFile" accept=".xlsx">
         <button class="btn btn-em btn-sm" id="bookUpload">${window.t('admin.upload')}</button></div>
         <div id="bookImportResult"></div>
@@ -1352,7 +1352,7 @@
         </div>
       </form></div>
       <div class="card"><h3 data-i18n="admin.recImportTitle">Excel দিয়ে অনেক রেকর্ড একসাথে বসান</h3>
-        <p class="muted">নমুনা ফাইল: <a href="/exam/assets/IOMBD_Recording_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন (কিতাব, বর্ষ, তারিখ, YouTube লিংক)। একই কিতাব+বর্ষ+তারিখের রেকর্ড আগেই থাকলে শুধু তার লিংক আপডেট হবে — দুবার হবে না।</p>
+        <p class="muted">নমুনা ফাইল: <a href="/campus/assets/IOMBD_Recording_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন (কিতাব, বর্ষ, তারিখ, YouTube লিংক)। একই কিতাব+বর্ষ+তারিখের রেকর্ড আগেই থাকলে শুধু তার লিংক আপডেট হবে — দুবার হবে না।</p>
         <div class="row"><input type="file" id="recFile" accept=".xlsx">
         <button class="btn btn-em btn-sm" id="recUpload">${window.t('admin.upload')}</button></div>
         <div id="recImportResult"></div>

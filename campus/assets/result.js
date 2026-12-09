@@ -51,7 +51,7 @@
       ${sec(t('result.mcqSection'), byType.mcq)}
       ${sec(t('result.typedSection'), byType.typed)}
       ${sec(t('result.khataSection'), byType.khata)}
-      <p style="text-align:center"><a class="btn btn-ghost" href="/exam/student.html">${t('result.backBtn')}</a></p>`;
+      <p style="text-align:center"><a class="btn btn-ghost" href="/campus/student.html">${t('result.backBtn')}</a></p>`;
   }
 
   window.onExamLangChange(() => load()); // read-only page — nothing typed to preserve

@@ -54,15 +54,15 @@
   function actionHtml(e, mode) {
     const att = e.attempt;
     if (e.status === 'open' && !att) {
-      return `<a class="btn btn-em" href="/exam/take.html?exam=${encodeURIComponent(e.id)}">${window.t('student.takeBtn')}</a>`;
+      return `<a class="btn btn-em" href="/campus/take.html?exam=${encodeURIComponent(e.id)}">${window.t('student.takeBtn')}</a>`;
     }
     if (e.status === 'open' && att && att.status === 'in_progress') {
-      return `<a class="btn btn-em" href="/exam/take.html?attempt=${encodeURIComponent(att.id)}">${window.t('student.continueBtn')}</a>`;
+      return `<a class="btn btn-em" href="/campus/take.html?attempt=${encodeURIComponent(att.id)}">${window.t('student.continueBtn')}</a>`;
     }
     if (att && att.status !== 'in_progress') {
       let h = '<span class="badge badge-done">' + window.t('student.badgeDone') + '</span>';
       if (e.result_published) {
-        h += ` <a class="btn btn-ghost btn-sm" href="/exam/result.html?attempt=${encodeURIComponent(att.id)}">${window.t('student.resultBtn')}</a>`;
+        h += ` <a class="btn btn-ghost btn-sm" href="/campus/result.html?attempt=${encodeURIComponent(att.id)}">${window.t('student.resultBtn')}</a>`;
       } else {
         h += ' <span class="muted">' + window.t('student.resultNotPub') + '</span>';
       }
@@ -488,7 +488,7 @@
             <div><h3>${esc(x.title)}</h3>
             <p class="muted">${esc(x.type)} · ${esc(x.subject)} · জমা: ${fmtDT(x.submitted_at)}</p></div>
             <div style="text-align:right"><div style="font-size:1.4rem;font-weight:800;color:#0b3d2e">${bn(x.total_marks)} / ${bn(x.max_marks)}</div>
-            <a class="btn btn-ghost btn-sm" href="/exam/result.html?attempt=${encodeURIComponent(x.attempt_id)}">${window.t('admin.view')}</a></div>
+            <a class="btn btn-ghost btn-sm" href="/campus/result.html?attempt=${encodeURIComponent(x.attempt_id)}">${window.t('admin.view')}</a></div>
           </div></div>`).join('')
         : '<p class="empty">' + window.t('student.noResults') + '</p>';
     } catch (ex) {
