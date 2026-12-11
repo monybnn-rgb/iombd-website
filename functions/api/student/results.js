@@ -10,7 +10,7 @@ export async function onRequestGet(context) {
             e.id AS exam_id, e.title, e.type, e.subject, e.published, e.publish_at,
             e.marks_mcq, e.marks_typed, e.marks_khata, e.req_mcq, e.req_typed, e.req_khata
      FROM attempts at JOIN exams e ON e.id = at.exam_id
-     WHERE at.student_id = ? AND at.status IN ('submitted','marked')
+     WHERE at.student_id = ? AND at.status IN ('submitted','marked') AND e.status = 'published'
      ORDER BY at.submitted_at DESC`
   ).bind(a.user.id).all();
   const out = [];

@@ -33,7 +33,6 @@ export async function onRequestPut(context) {
   // (Status can only change before anyone starts; drafts never have
   // attempts, so this is always true for them.)
   if (d.status === 'published' && exam.status !== 'published') {
-    if (started) return error('এই পরীক্ষা ইতিমধ্যে দেওয়া হয়েছে — প্রকাশের অবস্থা বদলানো যাবে না।', 403);
     const title = typeof d.title === 'string' ? d.title.trim() : exam.title;
     const year = typeof d.year === 'string' ? d.year : exam.year;
     const start = Date.parse(d.start_at || exam.start_at || '');
@@ -45,7 +44,7 @@ export async function onRequestPut(context) {
     if (!Number.isFinite(dur) || dur <= 0) return error('পরীক্ষার সময় (মিনিট) ঠিক করে দিন।', 400);
     if (isDraftPlaceholder(new Date(start).toISOString()) || isDraftPlaceholder(new Date(end).toISOString())) return error('পরীক্ষার আসল তারিখ ও সময় দিন — খসড়ার তারিখ দিয়ে প্রকাশ করা যাবে না।', 400);
     next.status = 'published';
-  } else if (d.status === 'draft' && !started) {
+  } else if (d.status === 'draft') { // admin may hide an exam from students at any time
     next.status = 'draft';
   }
   if (typeof d.title === 'string' && d.title.trim()) next.title = d.title.slice(0, 200);
@@ -94,8 +93,9 @@ export async function onRequestDelete(context) {
   const nAttempts = await env.EXAM_DB.prepare(
     'SELECT COUNT(*) AS n FROM attempts WHERE exam_id = ?'
   ).bind(exam.id).first();
-  if (nAttempts && nAttempts.n > 0) {
-    return error('এই পরীক্ষা ইতিমধ্যে দেওয়া হয়েছে (' + nAttempts.n + 'টি জমা) — মোছা যাবে না।', 403);
+  const force = new URL(request.url).searchParams.get('force') === '1';
+  if (nAttempts && nAttempts.n > 0 && !force) {
+    return error('এই পরীক্ষা ইতিমধ্যে দেওয়া হয়েছে (' + nAttempts.n + 'টি জমা) — নিশ্চিত হয়ে আবার মুছুন।', 403);
   }
   // Bank questions survive (they become bank-only); exam-only questions go away.
   await env.EXAM_DB.prepare('UPDATE questions SET exam_id = NULL WHERE exam_id = ? AND bank = 1').bind(exam.id).run();

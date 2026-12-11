@@ -183,17 +183,45 @@
     el.innerHTML = d.exams.length ? `<div class="tbl-wrap"><table class="tbl card"><thead><tr>
       <th>পরীক্ষা</th><th>ধরণ</th><th>বিষয়</th><th>সময়</th><th>প্রশ্ন</th><th>সিলেবাস</th><th>জমা</th><th>ফলাফল</th><th></th>
     </tr></thead><tbody>` + d.exams.map((e) => `<tr>
-      <td><b>${esc(e.title)}</b>${e.status === 'draft' ? ' <span class="badge badge-soon">' + window.t('admin.draftBadge') + '</span>' : ''}${e.marks_locked ? ' <span class="badge badge-closed">🔒 লক</span>' : ''}</td><td>${esc(e.type)}</td><td>${esc(e.subject)}</td>
+      <td><b>${esc(e.title)}</b>${e.status === 'draft' ? (String(e.start_at||'').startsWith('2099') ? ' <span class="badge badge-soon">' + window.t('admin.draftBadge') + '</span>' : ' <span class="badge badge-closed">🙈 লুকানো — শিক্ষার্থীরা দেখে না</span>') : ''}${e.marks_locked ? ' <span class="badge badge-closed">🔒 লক</span>' : ''}</td><td>${esc(e.type)}</td><td>${esc(e.subject)}</td>
       <td>${e.status === 'draft' ? '<span class="muted">' + window.t('admin.draftTimeNotSet') + '</span>' : fmtDT(e.start_at) + '<br><span class="muted">— ' + fmtDT(e.end_at) + '</span>'}</td>
       <td>টিক ${bn(e.n_mcq)} · টাইপ ${bn(e.n_typed)} · খাতা ${bn(e.n_khata)}</td>
       <td>${parseSyllabus(e.syllabus) ? '<span class="badge badge-done">আছে ✓</span>' : '<span class="badge badge-closed">নেই</span>'}</td>
       <td>${bn(e.n_submitted)} / ${bn(e.n_attempts)}</td>
       <td>${e.published ? '<span class="badge badge-open">' + window.t('teacher.published') + '</span>' : (e.publish_at ? '<span class="badge badge-soon">প্রকাশ হবে: ' + fmtDT(e.publish_at) + '</span>' : '<span class="badge badge-closed">' + window.t('teacher.unpublished') + '</span>')}</td>
-      <td>${e.status === 'draft' ? `<button class="btn btn-em btn-sm" data-draft-detail="${e.id}">${window.t('admin.draftReview')}</button>` : `<button class="btn btn-em btn-sm" data-questions="${e.id}">প্রশ্ন যোগ করুন</button> <button class="btn btn-ghost btn-sm" data-detail="${e.id}">${window.t('admin.view')}</button>`}</td>
+      <td style="white-space:normal;min-width:210px">${e.status === 'draft' && String(e.start_at||'').startsWith('2099') ? `<button class="btn btn-em btn-sm" data-draft-detail="${e.id}">${window.t('admin.draftReview')}</button>` : `<button class="btn btn-em btn-sm" data-questions="${e.id}">প্রশ্ন যোগ করুন</button> <button class="btn btn-ghost btn-sm" data-detail="${e.id}">${window.t('admin.view')}</button>
+        <br>${e.status === 'draft' ? `<button class="btn btn-em btn-sm" data-show-exam="${e.id}">👁 শিক্ষার্থীদের দেখান</button>` : `<button class="btn btn-ghost btn-sm" data-hide-exam="${e.id}">🙈 শিক্ষার্থীদের কাছ থেকে লুকান</button>`}
+        <br>${e.published ? `<button class="btn btn-ghost btn-sm" data-unpub-res="${e.id}">ফলাফল প্রকাশ বন্ধ</button>` : `<button class="btn btn-ghost btn-sm" data-pub-res="${e.id}">ফলাফল প্রকাশ করুন</button>`}
+        <button class="btn btn-ghost btn-sm" data-lock-exam="${e.id}">${e.marks_locked ? '🔓 লক খুলুন' : '🔒 নম্বর লক'}</button>`}
+        <br><button class="btn btn-ghost btn-sm" style="color:#8c1d1d" data-del-exam="${e.id}" data-attempts="${e.n_attempts}" data-title="${esc(e.title)}">🗑 পরীক্ষা মুছুন</button></td>
     </tr>`).join('') + '</tbody></table></div>' : '<p class="empty">এখনো কোনো পরীক্ষা তৈরি হয়নি।</p>';
     el.querySelectorAll('[data-detail]').forEach((b) => b.addEventListener('click', () => openExamDetail(b.dataset.detail)));
     el.querySelectorAll('[data-draft-detail]').forEach((b) => b.addEventListener('click', () => openDraftReview(b.dataset.draftDetail)));
     el.querySelectorAll('[data-questions]').forEach((b) => b.addEventListener('click', () => openExamDetail(b.dataset.questions, true)));
+    // Full office control from the list itself: show/hide an exam from
+    // students at any time, publish/unpublish results, lock marks, and
+    // delete any exam (a taken exam asks twice, then force-deletes).
+    const ctl = async (fn, msg) => { try { await fn(); window.toast(msg); loadExams(); } catch (ex) { window.toast(ex.message, true); } };
+    el.querySelectorAll('[data-hide-exam]').forEach((b) => b.addEventListener('click', () => {
+      if (!confirm('এই পরীক্ষা শিক্ষার্থীদের প্যানেল থেকে লুকানো হবে — পরীক্ষা ও ফলাফল কিছুই তারা দেখতে পাবে না। তথ্য মুছবে না, পরে আবার দেখানো যাবে। নিশ্চিত তো?')) return;
+      ctl(() => window.api(`/api/admin/exams/${b.dataset.hideExam}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'draft' }) }), 'পরীক্ষা লুকানো হয়েছে — শিক্ষার্থীরা আর দেখতে পাবে না।');
+    }));
+    el.querySelectorAll('[data-show-exam]').forEach((b) => b.addEventListener('click', () =>
+      ctl(() => window.api(`/api/admin/exams/${b.dataset.showExam}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'published' }) }), 'পরীক্ষা আবার শিক্ষার্থীদের প্যানেলে দেখা যাবে।')));
+    el.querySelectorAll('[data-pub-res]').forEach((b) => b.addEventListener('click', () =>
+      ctl(() => window.api(`/api/admin/exams/${b.dataset.pubRes}/publish`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: true }) }), 'ফলাফল প্রকাশ হয়েছে।')));
+    el.querySelectorAll('[data-unpub-res]').forEach((b) => b.addEventListener('click', () =>
+      ctl(() => window.api(`/api/admin/exams/${b.dataset.unpubRes}/publish`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ published: false }) }), 'ফলাফল প্রকাশ বন্ধ হয়েছে।')));
+    el.querySelectorAll('[data-lock-exam]').forEach((b) => b.addEventListener('click', () => {
+      const e = d.exams.find((x) => String(x.id) === b.dataset.lockExam);
+      ctl(() => window.api(`/api/admin/exams/${b.dataset.lockExam}/lock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ locked: !(e && e.marks_locked) }) }), e && e.marks_locked ? 'নম্বরের লক খোলা হয়েছে।' : 'নম্বর লক করা হয়েছে।');
+    }));
+    el.querySelectorAll('[data-del-exam]').forEach((b) => b.addEventListener('click', async () => {
+      const n = Number(b.dataset.attempts || 0);
+      if (!confirm(`“${b.dataset.title}” — এই পরীক্ষা ও এর প্রশ্ন মুছে যাবে। নিশ্চিত তো?`)) return;
+      if (n > 0 && !confirm(`সাবধান: এই পরীক্ষা ${n} জন শিক্ষার্থী দিয়েছেন। মুছলে তাঁদের খাতা, উত্তর ও নম্বর — সব চিরতরে মুছে যাবে, ফেরত আনা যাবে না। সত্যিই মুছবেন?`)) return;
+      ctl(() => window.api(`/api/admin/exams/${b.dataset.delExam}?force=1`, { method: 'DELETE' }), 'পরীক্ষা মোছা হয়েছে।');
+    }));
   }
 
   // ---------- teacher drafts (question papers awaiting review) ----------
@@ -291,7 +319,7 @@
     document.getElementById('draftDelete').addEventListener('click', async () => {
       if (!confirm(window.t('admin.draftDeleteConfirm'))) return;
       try {
-        await window.api(`/api/admin/exams/${id}`, { method: 'DELETE' });
+        await window.api(`/api/admin/exams/${id}?force=1`, { method: 'DELETE' });
         window.toast(window.t('admin.draftDeleted'));
         host.innerHTML = '';
         loadDrafts(); loadExams();
@@ -439,7 +467,7 @@
     document.getElementById('delExam').addEventListener('click', async () => {
       if (!confirm('এই পরীক্ষা, এর প্রশ্ন ও জমা দেওয়া খাতা — সব মুছে যাবে। নিশ্চিত তো?')) return;
       try {
-        await window.api(`/api/admin/exams/${id}`, { method: 'DELETE' });
+        await window.api(`/api/admin/exams/${id}?force=1`, { method: 'DELETE' });
         window.toast('পরীক্ষা মোছা হয়েছে।'); host.innerHTML = ''; loadExams();
       } catch (ex) { window.toast(ex.message, true); }
     });
@@ -638,7 +666,7 @@
       <div class="tbl-wrap"><table class="tbl card"><thead><tr><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th data-i18n="admin.rateCol">বেতন/ক্লাস</th><th data-i18n="admin.emailLabel">ইমেইল</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
       ${d.users.map((u) => `<tr><td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td>
         <td>${u.role === 'admin' ? 'অ্যাডমিন' : u.role === 'teacher' ? 'শিক্ষক' : 'শিক্ষার্থী'}</td>
-        <td>${esc(u.year || u.subject || '—')}</td>
+        <td>${u.role === 'student' ? `<select data-year-user="${esc(u.id)}">${['১ম বর্ষ','২য় বর্ষ','৩য় বর্ষ','৪র্থ বর্ষ','৫ম বর্ষ'].map((y) => `<option ${y === u.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : esc(u.year || u.subject || '—')}</td>
         <td>${u.role === 'teacher'
           ? `<span class="subjBox" data-subj-user="${esc(u.id)}">${[...new Set([...examSubjects, ...(u.subjects || [])])].map((s) => `<label style="white-space:nowrap"><input type="checkbox" data-subj="${esc(s)}" ${((u.subjects || []).includes(s)) ? 'checked' : ''}> ${esc(s)}</label>`).join(' ')}</span>
              <span class="row"><input data-subj-custom data-i18n-ph="admin.subjectAddPh" placeholder="নতুন বিষয় লিখুন…"> <button type="button" class="btn btn-ghost btn-sm" data-subj-add data-i18n="admin.subjectAdd">যোগ করুন</button></span>
@@ -703,6 +731,13 @@
         window.toast('ব্যবহারকারী বানানো হয়েছে।'); loadUsers();
       } catch (ex) { window.toast(ex.message, true); }
     });
+    // Student year editor: promote/move a student manually, saves at once.
+    host.querySelectorAll('[data-year-user]').forEach((sel) => sel.addEventListener('change', async () => {
+      try {
+        await window.api(`/api/admin/users/${encodeURIComponent(sel.dataset.yearUser)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ year: sel.value }) });
+        window.toast('বর্ষ বদলানো হয়েছে — শিক্ষার্থী এখন ' + sel.value + '।');
+      } catch (ex) { window.toast(ex.message, true); loadUsers(); }
+    }));
     // Teaching years (teachers only): checkboxes ১ম–৫ম save on change.
     // A ticked year means the teacher teaches that year, so they see that
     // year's live-class link; unticking removes it. The tiny "সেভ হয়েছে"
