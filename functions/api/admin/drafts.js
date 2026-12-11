@@ -8,8 +8,13 @@ export async function onRequestGet(context) {
   const { env, request } = context;
   const a = await auth(env, request, ['admin']);
   if (a.response) return a.response;
+  // Only a teacher's unpublished paper is a review draft: status='draft'
+  // AND the 2099 placeholder dates. A real exam the office hid from
+  // students also carries status='draft' but keeps its real dates — it
+  // must NOT appear here, or it could be force-deleted from this list
+  // without the taken-exam double warning.
   const rows = await env.EXAM_DB.prepare(
-    `SELECT * FROM exams WHERE status = 'draft' ORDER BY created_at DESC`
+    `SELECT * FROM exams WHERE status = 'draft' AND start_at LIKE '2099-01-01%' ORDER BY created_at DESC`
   ).all();
   const drafts = [];
   for (const e of rows.results || []) {

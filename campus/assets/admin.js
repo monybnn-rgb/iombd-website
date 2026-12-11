@@ -184,7 +184,7 @@
       <th>পরীক্ষা</th><th>ধরণ</th><th>বিষয়</th><th>সময়</th><th>প্রশ্ন</th><th>সিলেবাস</th><th>জমা</th><th>ফলাফল</th><th></th>
     </tr></thead><tbody>` + d.exams.map((e) => `<tr>
       <td><b>${esc(e.title)}</b>${e.status === 'draft' ? (String(e.start_at||'').startsWith('2099') ? ' <span class="badge badge-soon">' + window.t('admin.draftBadge') + '</span>' : ' <span class="badge badge-closed">🙈 লুকানো — শিক্ষার্থীরা দেখে না</span>') : ''}${e.marks_locked ? ' <span class="badge badge-closed">🔒 লক</span>' : ''}</td><td>${esc(e.type)}</td><td>${esc(e.subject)}</td>
-      <td>${e.status === 'draft' ? '<span class="muted">' + window.t('admin.draftTimeNotSet') + '</span>' : fmtDT(e.start_at) + '<br><span class="muted">— ' + fmtDT(e.end_at) + '</span>'}</td>
+      <td>${e.status === 'draft' && String(e.start_at||'').startsWith('2099') ? '<span class="muted">' + window.t('admin.draftTimeNotSet') + '</span>' : fmtDT(e.start_at) + '<br><span class="muted">— ' + fmtDT(e.end_at) + '</span>'}</td>
       <td>টিক ${bn(e.n_mcq)} · টাইপ ${bn(e.n_typed)} · খাতা ${bn(e.n_khata)}</td>
       <td>${parseSyllabus(e.syllabus) ? '<span class="badge badge-done">আছে ✓</span>' : '<span class="badge badge-closed">নেই</span>'}</td>
       <td>${bn(e.n_submitted)} / ${bn(e.n_attempts)}</td>
