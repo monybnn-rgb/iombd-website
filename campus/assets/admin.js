@@ -39,7 +39,7 @@
   function showTab(name) {
     currentTab = name;
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-    ['exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'recordings', 'ratings', 'salary', 'live'].forEach((t) => {
+    ['exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'recordings', 'ratings', 'salary', 'live', 'password'].forEach((t) => {
       document.getElementById('tab-' + t).hidden = t !== name;
     });
     if (name === 'bank') loadBank();
@@ -52,11 +52,41 @@
     if (name === 'ratings') loadRatingsTab();
     if (name === 'salary') loadSalaryTab();
     if (name === 'live') loadLiveTab();
+    if (name === 'password') loadPasswordTab();
   }
   document.getElementById('tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-tab]');
     if (b) showTab(b.dataset.tab);
   });
+
+
+  // ---------- password tab ----------
+  function loadPasswordTab() {
+    const host = document.getElementById('tab-password');
+    host.innerHTML = `<div class="card"><h3>${window.t('student.pwTitle')}</h3>
+      <p class="muted">${window.t('student.pwNote')}</p>
+      <form id="adminPwForm">
+        <div class="field"><label>${window.t('student.pwCurrent')}</label><input type="password" name="current_password" required autocomplete="current-password"></div>
+        <div class="field"><label>${window.t('student.pwNew')}</label><input type="password" name="new_password" required minlength="6" autocomplete="new-password"></div>
+        <div class="field"><label>${window.t('student.pwConfirm')}</label><input type="password" name="confirm" required minlength="6" autocomplete="new-password"></div>
+        <button class="btn btn-em" type="submit">${window.t('student.pwBtn')}</button>
+      </form></div>`;
+    document.getElementById('adminPwForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const np = String(f.get('new_password') || '');
+      if (np !== String(f.get('confirm') || '')) { window.toast(window.t('student.pwMismatch'), true); return; }
+      try {
+        await window.api('/api/student/password', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ current_password: f.get('current_password'), new_password: np }),
+        });
+        window.toast(window.t('student.pwChanged'));
+        ev.target.reset();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+  }
 
   // ---------- exams tab ----------
   function examFormHtml() {
