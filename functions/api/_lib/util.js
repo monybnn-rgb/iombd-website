@@ -75,7 +75,10 @@ export async function getUser(env, request) {
     `SELECT s.expires_at, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`
   ).bind(token).first();
   if (!row) return null;
-  if (row.expires_at < nowIso()) {
+  // Expired session, or the account was set Inactive by the admin: the
+  // session ends here, so an inactive user is logged out at their very
+  // next request (not only at their next login).
+  if (row.expires_at < nowIso() || isInactive(row)) {
     await env.EXAM_DB.prepare('DELETE FROM sessions WHERE token = ?').bind(token).run();
     return null;
   }
@@ -83,6 +86,38 @@ export async function getUser(env, request) {
   delete user.password_hash;
   delete user.salt;
   return user;
+}
+
+// ---------- account Active / Inactive (2026-12-13) ----------
+// users.active: 1 = Active (may log in), 0 = Inactive (the admin turned the
+// account off — no login, no first-time password setup, and any open
+// session ends at the next request). Only students and teachers can be set
+// Inactive; admin accounts are always Active so the office can never lock
+// itself out.
+// The column is added on first use by ensureActiveColumn() (the admin users
+// list calls it), so no manual migration is needed. Same statement, if it
+// is ever run by hand:
+//   ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
+// Until the column exists every row reads as Active (isInactive(undefined
+// active) is false), so login keeps working before the first admin visit.
+export const INACTIVE_MSG = 'আপনার অ্যাকাউন্টটি এখন বন্ধ (Inactive) আছে — অফিসে যোগাযোগ করুন।';
+export function isInactive(user) {
+  return !!user && user.active !== undefined && user.active !== null && Number(user.active) === 0;
+}
+let activeColumnReady = false;
+export async function ensureActiveColumn(env) {
+  if (activeColumnReady) return;
+  try {
+    await env.EXAM_DB.prepare('SELECT active FROM users LIMIT 1').first();
+  } catch {
+    try {
+      await env.EXAM_DB.prepare('ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1').run();
+    } catch (ex) {
+      // Another request added it a moment ago — that is fine.
+      if (!/duplicate column/i.test(String((ex && ex.message) || ''))) throw ex;
+    }
+  }
+  activeColumnReady = true;
 }
 
 // Returns { user } or { response } — handlers: `const a = await auth(env, request, ['admin']); if (a.response) return a.response;`

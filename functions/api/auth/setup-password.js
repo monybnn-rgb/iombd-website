@@ -2,7 +2,7 @@
 // has none yet (an imported student, or a password the office cleared).
 // { id, password, confirm? } -> sets the password (same SHA-256(salt +
 // password) as everywhere else) and logs the user in immediately.
-import { json, error, body, hashPassword, randomToken, setSessionCookie, checkOrigin } from '../_lib/util.js';
+import { json, error, body, hashPassword, randomToken, setSessionCookie, checkOrigin, isInactive, INACTIVE_MSG } from '../_lib/util.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -16,6 +16,7 @@ export async function onRequestPost(context) {
   }
   const user = await env.EXAM_DB.prepare('SELECT * FROM users WHERE id = ?').bind(String(data.id).trim()).first();
   if (!user) return error('এই ID পাওয়া যায়নি — অফিসে যোগাযোগ করুন।', 404);
+  if (isInactive(user)) return json({ error: INACTIVE_MSG, code: 'inactive' }, 403);
   if (user.password_hash) return error('পাসওয়ার্ড ইতিমধ্যে তৈরি হয়েছে — পাসওয়ার্ড দিয়ে লগইন করুন।', 409);
   const salt = randomToken().slice(0, 32);
   const hash = await hashPassword(salt, password);

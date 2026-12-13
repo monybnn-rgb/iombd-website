@@ -1,8 +1,11 @@
-// /api/admin/users/:id — PUT update (name/year/subject/password reset), DELETE user.
-// Deleting a user removes their sessions; their past attempts stay (results are kept).
-import { json, error, auth, body, hashPassword, randomToken, checkOrigin, parseSubjects } from '../../_lib/util.js';
+// /api/admin/users/:id — PUT update (name/year/subject/password reset,
+// { active: true|false } Active/Inactive switch), DELETE user.
+// Deleting a user removes their sessions. A student with exam records or a
+// paid teacher is refused unless the records may go too (see _lib/accounts.js).
+import { json, error, auth, body, hashPassword, randomToken, checkOrigin, parseSubjects, ensureActiveColumn } from '../../_lib/util.js';
 import { validateRate, teacherRate } from '../../_lib/salary.js';
 import { validateEmail } from '../../_lib/email.js';
+import { deleteAccounts } from '../../_lib/accounts.js';
 
 export async function onRequestPut(context) {
   const { env, request, params } = context;
@@ -15,6 +18,18 @@ export async function onRequestPut(context) {
   if (!user) return error('ব্যবহারকারী পাওয়া যায়নি।', 404);
   if (user.id === a.user.id && d.role && d.role !== 'admin') {
     return error('নিজের ভূমিকা বদলানো যাবে না।', 400);
+  }
+  // Active / Inactive switch (students and teachers only). Inactive: the
+  // account cannot log in, and every open session is deleted so the user
+  // is logged out at once. Active again: they log in as before (their
+  // password and data are untouched).
+  if (d.active !== undefined) {
+    if (user.role === 'admin') return error('অ্যাডমিন অ্যাকাউন্ট Inactive করা যায় না।', 400);
+    await ensureActiveColumn(env);
+    const active = d.active === true || d.active === 1 || d.active === '1' ? 1 : 0;
+    await env.EXAM_DB.prepare('UPDATE users SET active = ? WHERE id = ?').bind(active, user.id).run();
+    if (!active) await env.EXAM_DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id).run();
+    return json({ ok: true, active: !!active });
   }
   // Clear the password (preferred reset): the user must create a new one on
   // their next login. The admin never sees or sets the user's password.
@@ -86,8 +101,21 @@ export async function onRequestDelete(context) {
   const a = await auth(env, request, ['admin']);
   if (a.response) return a.response;
   if (params.id === a.user.id) return error('নিজেকে মোছা যাবে না।', 400);
-  const user = await env.EXAM_DB.prepare('SELECT id FROM users WHERE id = ?').bind(params.id).first();
+  const user = await env.EXAM_DB.prepare('SELECT id, role FROM users WHERE id = ?').bind(params.id).first();
   if (!user) return error('ব্যবহারকারী পাওয়া যায়নি।', 404);
+  // Students/teachers go through deleteAccounts(): a student who sat exams
+  // (or a paid teacher) cannot be deleted while those records point at the
+  // account (foreign keys) — say so plainly instead of a database error.
+  // ?with_exam_data=1 deletes a student's exam records with the account.
+  if (user.role === 'student' || user.role === 'teacher') {
+    const withExamData = new URL(request.url).searchParams.get('with_exam_data') === '1';
+    const r = await deleteAccounts(env, [user.id], { withExamData, selfId: a.user.id });
+    const s = r.skipped[0];
+    if (s && s.reason === 'exams') return error('এই শিক্ষার্থীর পরীক্ষার খাতা ও নম্বর আছে — নম্বরসহ মুছতে হলে নিশ্চিত করুন, অথবা Inactive করে রাখুন।', 409);
+    if (s && s.reason === 'payments') return error('এই শিক্ষকের বেতনের রেকর্ড আছে, তাই মোছা যাবে না — Inactive করে রাখুন।', 409);
+    if (s) return error('মোছা যায়নি।', 400);
+    return json({ ok: true, attempts: r.attempts });
+  }
   await env.EXAM_DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(params.id).run();
   await env.EXAM_DB.prepare('DELETE FROM users WHERE id = ?').bind(params.id).run();
   return json({ ok: true });

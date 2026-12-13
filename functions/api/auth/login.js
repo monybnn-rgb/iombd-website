@@ -1,5 +1,5 @@
 // POST /api/auth/login — { id, password } -> sets HttpOnly session cookie.
-import { json, error, body, hashPassword, randomToken, setSessionCookie, nowIso, checkOrigin } from '../_lib/util.js';
+import { json, error, body, hashPassword, randomToken, setSessionCookie, nowIso, checkOrigin, isInactive, INACTIVE_MSG } from '../_lib/util.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -8,6 +8,8 @@ export async function onRequestPost(context) {
   if (!data || !data.id || !data.password) return error('আইডি ও পাসওয়ার্ড দিন।', 400);
   const user = await env.EXAM_DB.prepare('SELECT * FROM users WHERE id = ?').bind(String(data.id).trim()).first();
   if (!user) return error('আইডি বা পাসওয়ার্ড ভুল।', 401);
+  // Inactive account (the admin turned it off): no login at all.
+  if (isInactive(user)) return json({ error: INACTIVE_MSG, code: 'inactive' }, 403);
   // Imported students (and accounts whose password the office cleared) have
   // no password yet — they set it on first login, not here.
   if (!user.password_hash) {

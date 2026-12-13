@@ -663,9 +663,40 @@
         <div class="field" id="uEmailWrap" hidden><label data-i18n="admin.emailLabel">ইমেইল (বেতনের ইমেইল যাবে)</label><input name="email" type="email" placeholder="name@example.com"></div>
         <button class="btn btn-em" type="submit">ব্যবহারকারী বানান</button>
       </form></div>
-      <div class="tbl-wrap"><table class="tbl card"><thead><tr><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th data-i18n="admin.rateCol">বেতন/ক্লাস</th><th data-i18n="admin.emailLabel">ইমেইল</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
-      ${d.users.map((u) => `<tr><td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td>
+      <div class="card" id="bulkCard"><h3>একসাথে অনেককে বাছাই করে কাজ করুন</h3>
+        <p class="muted">টেবিলের বাম পাশের ঘরে টিক দিয়ে, অথবা নিচের বোতাম দিয়ে শিক্ষার্থী/শিক্ষক বাছাই করুন — তারপর Active, Inactive বা মুছুন। অ্যাডমিন অ্যাকাউন্ট কখনো বাছাই হয় না।</p>
+        <div class="row" style="flex-wrap:wrap;gap:.4rem">
+          <button type="button" class="btn btn-ghost btn-sm" data-pick="students">সব শিক্ষার্থী বাছুন</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-pick="teachers">সব শিক্ষক বাছুন</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-pick="none">বাছাই বাতিল</button>
+        </div>
+        <div class="row" style="flex-wrap:wrap;gap:.4rem;margin-top:.5rem;align-items:center">
+          <span>যাদের ID</span>
+          <input id="keepPrefix" value="2700" style="width:7em" aria-label="ID-এর শুরু">
+          <span>দিয়ে শুরু, তাদের বাদ দিয়ে বাকি সব শিক্ষার্থী</span>
+          <button type="button" class="btn btn-ghost btn-sm" data-pick="except-prefix">বাছুন</button>
+        </div>
+        <div class="row" style="flex-wrap:wrap;gap:.4rem;margin-top:.5rem;align-items:center">
+          <span>দেখান:</span>
+          <select id="uFilterRole"><option value="">সবাই</option><option value="student">শুধু শিক্ষার্থী</option><option value="teacher">শুধু শিক্ষক</option><option value="admin">শুধু অ্যাডমিন</option></select>
+          <select id="uFilterActive"><option value="">Active ও Inactive</option><option value="1">শুধু Active</option><option value="0">শুধু Inactive</option></select>
+          <input id="uFilterText" placeholder="ID বা নাম খুঁজুন…" style="width:12em">
+        </div>
+        <p id="bulkCount" style="margin:.6rem 0 .3rem;font-weight:600">কেউ বাছাই হয়নি।</p>
+        <div class="row" style="flex-wrap:wrap;gap:.4rem">
+          <button type="button" class="btn btn-em btn-sm" data-bulk="activate" disabled>✅ বাছাইকৃতদের Active করুন</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-bulk="deactivate" disabled>⛔ বাছাইকৃতদের Inactive করুন</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-bulk="delete" disabled style="color:#8c1d1d">🗑 বাছাইকৃতদের মুছুন</button>
+        </div>
+        <div id="bulkConfirm" hidden style="margin-top:.7rem;padding:.8rem;border:2px solid #8c1d1d;border-radius:10px;background:rgba(140,29,29,.06)"></div>
+      </div>
+      <div class="tbl-wrap"><table class="tbl card"><thead><tr><th><input type="checkbox" id="uPickVisible" title="এখন দেখানো সবাইকে বাছুন" aria-label="এখন দেখানো সবাইকে বাছুন"></th><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>অবস্থা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th data-i18n="admin.rateCol">বেতন/ক্লাস</th><th data-i18n="admin.emailLabel">ইমেইল</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
+      ${d.users.map((u) => `<tr data-urow="${esc(u.id)}" data-role="${esc(u.role)}" data-active="${u.active === false ? '0' : '1'}"${u.active === false ? ' style="opacity:.6"' : ''}>
+        <td>${u.role === 'admin' ? '' : `<input type="checkbox" data-pick-user="${esc(u.id)}" aria-label="${esc(u.id)} বাছুন">`}</td>
+        <td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td>
         <td>${u.role === 'admin' ? 'অ্যাডমিন' : u.role === 'teacher' ? 'শিক্ষক' : 'শিক্ষার্থী'}</td>
+        <td>${u.role === 'admin' ? '<span class="badge badge-done">সবসময় Active</span>'
+          : `<button type="button" class="btn btn-sm ${u.active === false ? 'btn-ghost' : 'btn-em'}" data-toggle-active="${esc(u.id)}" data-now="${u.active === false ? '0' : '1'}" title="${u.active === false ? 'চাপলে Active হবে — লগইন করতে পারবে' : 'চাপলে Inactive হবে — লগইন করতে পারবে না'}" style="white-space:nowrap">${u.active === false ? '⛔ Inactive' : '✅ Active'}</button>`}</td>
         <td>${u.role === 'student' ? `<select data-year-user="${esc(u.id)}">${['১ম বর্ষ','২য় বর্ষ','৩য় বর্ষ','৪র্থ বর্ষ','৫ম বর্ষ'].map((y) => `<option ${y === u.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : esc(u.year || u.subject || '—')}</td>
         <td>${u.role === 'teacher'
           ? `<span class="subjBox" data-subj-user="${esc(u.id)}">${[...new Set([...examSubjects, ...(u.subjects || [])])].map((s) => `<label style="white-space:nowrap"><input type="checkbox" data-subj="${esc(s)}" ${((u.subjects || []).includes(s)) ? 'checked' : ''}> ${esc(s)}</label>`).join(' ')}</span>
@@ -895,6 +926,177 @@
         window.toast('মোছা হয়েছে।'); loadUsers();
       } catch (ex) { window.toast(ex.message, true); }
     }));
+
+    // ---------- Active / Inactive switch (one user) ----------
+    // ✅ Active = may log in. ⛔ Inactive = cannot log in; an open session
+    // ends at once (server deletes it). Admin rows have no switch.
+    host.querySelectorAll('[data-toggle-active]').forEach((b) => b.addEventListener('click', async () => {
+      const id = b.dataset.toggleActive;
+      const makeActive = b.dataset.now === '0';
+      b.disabled = true;
+      try {
+        await window.api(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ active: makeActive }) });
+        window.toast(makeActive ? `${id} এখন Active — লগইন করতে পারবে।` : `${id} এখন Inactive — আর লগইন করতে পারবে না।`);
+        loadUsers();
+      } catch (ex) { b.disabled = false; window.toast(ex.message, true); }
+    }));
+
+    // ---------- bulk select + Active / Inactive / delete ----------
+    const people = d.users.filter((u) => u.role === 'student' || u.role === 'teacher');
+    const byId = new Map(people.map((u) => [u.id, u]));
+    const picked = new Set();
+    const roleBn = (r) => (r === 'teacher' ? 'শিক্ষক' : 'শিক্ষার্থী');
+    const bnN = (n) => (window.bnNum ? window.bnNum(n) : String(n).replace(/\d/g, (x) => '০১২৩৪৫৬৭৮৯'[x]));
+    const confirmBox = document.getElementById('bulkConfirm');
+    function hideConfirm() { confirmBox.hidden = true; confirmBox.innerHTML = ''; }
+    function refreshPicked() {
+      host.querySelectorAll('[data-pick-user]').forEach((cb) => { cb.checked = picked.has(cb.dataset.pickUser); });
+      let s = 0, t = 0;
+      picked.forEach((id) => { const u = byId.get(id); if (u && u.role === 'teacher') t++; else s++; });
+      document.getElementById('bulkCount').textContent = picked.size
+        ? `বাছাই করা হয়েছে: ${bnN(picked.size)} জন (শিক্ষার্থী ${bnN(s)}, শিক্ষক ${bnN(t)})`
+        : 'কেউ বাছাই হয়নি।';
+      host.querySelectorAll('[data-bulk]').forEach((b) => { b.disabled = picked.size === 0; });
+      hideConfirm();
+    }
+    host.querySelectorAll('[data-pick-user]').forEach((cb) => cb.addEventListener('change', () => {
+      if (cb.checked) picked.add(cb.dataset.pickUser); else picked.delete(cb.dataset.pickUser);
+      refreshPicked();
+    }));
+    host.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+      const how = b.dataset.pick;
+      if (how === 'none') { picked.clear(); refreshPicked(); return; }
+      if (how === 'students') people.filter((u) => u.role === 'student').forEach((u) => picked.add(u.id));
+      if (how === 'teachers') people.filter((u) => u.role === 'teacher').forEach((u) => picked.add(u.id));
+      if (how === 'except-prefix') {
+        const pre = (document.getElementById('keepPrefix').value || '').trim();
+        if (!pre) { window.toast('কোন ID দিয়ে শুরু হওয়াদের রাখবেন, সেটা লিখুন (যেমন 2700)।', true); return; }
+        picked.clear();
+        const keep = people.filter((u) => u.role === 'student' && String(u.id).startsWith(pre)).length;
+        people.filter((u) => u.role === 'student' && !String(u.id).startsWith(pre)).forEach((u) => picked.add(u.id));
+        window.toast(`${pre} দিয়ে শুরু হওয়া ${bnN(keep)} জন শিক্ষার্থী বাদ রাখা হয়েছে; বাকি ${bnN(picked.size)} জন বাছাই হয়েছে।`);
+      }
+      refreshPicked();
+    }));
+    // Filters: only hide/show rows (selection is kept).
+    function applyFilters() {
+      const role = document.getElementById('uFilterRole').value;
+      const act = document.getElementById('uFilterActive').value;
+      const q = (document.getElementById('uFilterText').value || '').trim().toLowerCase();
+      host.querySelectorAll('tr[data-urow]').forEach((tr) => {
+        const u = d.users.find((x) => x.id === tr.dataset.urow);
+        const okRole = !role || tr.dataset.role === role;
+        const okAct = !act || tr.dataset.active === act;
+        const okText = !q || String(u.id).toLowerCase().includes(q) || String(u.name || '').toLowerCase().includes(q);
+        tr.hidden = !(okRole && okAct && okText);
+      });
+      document.getElementById('uPickVisible').checked = false;
+    }
+    ['uFilterRole', 'uFilterActive'].forEach((id) => document.getElementById(id).addEventListener('change', applyFilters));
+    document.getElementById('uFilterText').addEventListener('input', applyFilters);
+    document.getElementById('uPickVisible').addEventListener('change', (e) => {
+      host.querySelectorAll('tr[data-urow]').forEach((tr) => {
+        if (tr.hidden || !byId.has(tr.dataset.urow)) return;
+        if (e.target.checked) picked.add(tr.dataset.urow); else picked.delete(tr.dataset.urow);
+      });
+      refreshPicked();
+    });
+    const postBulk = (payload) => window.api('/api/admin/users/bulk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    async function runBulk(action, extra) {
+      const ids = [...picked];
+      host.querySelectorAll('[data-bulk]').forEach((b) => { b.disabled = true; });
+      try {
+        const r = await postBulk({ action, ids, ...(extra || {}) });
+        const what = action === 'delete' ? 'মোছা হয়েছে' : action === 'activate' ? 'Active করা হয়েছে' : 'Inactive করা হয়েছে';
+        const sk = r.skipped || [];
+        const nEx = sk.filter((s) => s.reason === 'exams').length;
+        const nPay = sk.filter((s) => s.reason === 'payments').length;
+        let msg = `${bnN(r.done)} জনকে ${what}।`;
+        if (nEx) msg += ` পরীক্ষার রেকর্ড থাকায় ${bnN(nEx)} জন শিক্ষার্থীকে মোছা হয়নি।`;
+        if (nPay) msg += ` বেতনের রেকর্ড থাকায় ${bnN(nPay)} জন শিক্ষককে মোছা হয়নি।`;
+        if (sk.length - nEx - nPay > 0) msg += ` ${bnN(sk.length - nEx - nPay)} জন বাদ গেছে।`;
+        window.toast(msg);
+        loadUsers();
+      } catch (ex) {
+        window.toast(ex.message, true);
+        refreshPicked();
+      }
+    }
+    // Every bulk action shows a summary box first; nothing happens until the
+    // admin presses the confirm button in that box (no native confirm(),
+    // which embedded browsers auto-dismiss). For delete, the server is asked
+    // first who has exam records (students) or salary records (teachers):
+    // those accounts are tied to their records in the database.
+    host.querySelectorAll('[data-bulk]').forEach((b) => b.addEventListener('click', () => openBulkConfirm(b.dataset.bulk)));
+    async function openBulkConfirm(action) {
+      const ids = [...picked];
+      if (!ids.length) return;
+      let exams = {}, payments = {};
+      if (action === 'delete') {
+        try {
+          const c = await postBulk({ action: 'check', ids });
+          exams = c.exams || {}; payments = c.payments || {};
+        } catch (ex) { window.toast(ex.message, true); return; }
+      }
+      const withExams = ids.filter((id) => exams[id]);
+      const withPay = ids.filter((id) => payments[id]);
+      const list = ids.slice(0, 60).map((id) => {
+        const u = byId.get(id);
+        return `<li><b>${esc(id)}</b> — ${esc(u ? u.name : '')} <span class="muted">(${roleBn(u && u.role)})</span></li>`;
+      }).join('') + (ids.length > 60 ? `<li class="muted">… আরও ${bnN(ids.length - 60)} জন</li>` : '');
+      let head;
+      if (action === 'delete') {
+        head = `<p><b style="color:#8c1d1d">সাবধান: অ্যাকাউন্ট মুছলে চিরতরে মুছে যায় — ফেরত আনা যায় না।</b><br>তাঁরা আর লগইন করতে পারবেন না। আবার দরকার হলে নতুন করে যোগ করতে হবে, আর তাঁরা নতুন পাসওয়ার্ড তৈরি করবেন। শুধু ঢোকা বন্ধ করতে চাইলে <b>Inactive</b> করাই ভালো — পরে এক চাপে আবার Active করা যায়।</p>`;
+        if (withExams.length) {
+          head += `<p style="padding:.5rem;border-radius:8px;background:rgba(140,29,29,.08)"><b>${bnN(withExams.length)} জন শিক্ষার্থীর পরীক্ষার খাতা ও নম্বর আছে।</b> ডাটাবেজে এই রেকর্ড অ্যাকাউন্টের সাথে বাঁধা, তাই অ্যাকাউন্ট মুছতে হলে তাঁদের খাতা, উত্তর, নম্বর আর খাতার ছবিও মুছে যাবে — ফলাফলের তালিকা ও শিটে তাঁদের নম্বর আর থাকবে না। ফলাফলের শিট দরকার হলে আগে নামিয়ে রাখুন।<br>
+            <label style="display:inline-flex;gap:.4rem;align-items:center;margin-top:.4rem"><input type="checkbox" id="bulkWithExams"> হ্যাঁ, এই ${bnN(withExams.length)} জনকে পরীক্ষার খাতা ও নম্বরসহ মুছুন</label><br>
+            <span class="muted">টিক না দিলে এই ${bnN(withExams.length)} জন বাদ থাকবেন, বাকিরা মুছবে।</span></p>`;
+        }
+        if (withPay.length) {
+          head += `<p class="muted">${bnN(withPay.length)} জন শিক্ষকের বেতনের রেকর্ড আছে — বেতনের হিসাব রাখতে তাঁদের মোছা হবে না (Inactive করতে পারেন)।</p>`;
+        }
+      } else if (action === 'deactivate') {
+        head = `<p><b>${bnN(ids.length)} জন Inactive হবেন</b> — তাঁরা আর লগইন করতে পারবেন না, এখন লগইন করা থাকলে বের হয়ে যাবেন। পরে Active করলে আগের মতোই লগইন করতে পারবেন (পাসওয়ার্ড ও নম্বর সব থাকে)।</p>`;
+      } else {
+        head = `<p><b>${bnN(ids.length)} জন Active হবেন</b> — তাঁরা আবার লগইন করতে পারবেন।</p>`;
+      }
+      const deleteCount = (withExamsOk) => ids.length - withPay.length - (withExamsOk ? 0 : withExams.length);
+      const label = (withExamsOk) => (action === 'delete' ? `হ্যাঁ, ${bnN(deleteCount(withExamsOk))} জনকে চিরতরে মুছুন`
+        : action === 'deactivate' ? `হ্যাঁ, ${bnN(ids.length)} জনকে Inactive করুন` : `হ্যাঁ, ${bnN(ids.length)} জনকে Active করুন`);
+      confirmBox.innerHTML = `${head}<details${ids.length <= 15 ? ' open' : ''} style="background:#fff;color:#1d2b25;border:1px solid #d9cfb8;border-radius:8px;padding:.4rem .7rem"><summary style="color:#1d2b25;cursor:pointer;font-weight:600">কারা — তালিকা দেখুন (${bnN(ids.length)} জন)</summary><ul style="max-height:14rem;overflow:auto;margin:.4rem 0;color:#1d2b25">${list}</ul></details>
+        <div class="row" style="gap:.5rem;margin-top:.5rem"><button type="button" class="btn btn-sm" id="bulkYes" style="background:${action === 'activate' ? '' : '#8c1d1d'};color:${action === 'activate' ? '' : '#fff'}">${label(false)}</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="bulkNo">বাতিল</button></div>`;
+      confirmBox.hidden = false;
+      confirmBox.scrollIntoView({ block: 'nearest' });
+      const yes = document.getElementById('bulkYes');
+      const wx = document.getElementById('bulkWithExams');
+      const sync = () => {
+        const ok = !!(wx && wx.checked);
+        yes.textContent = label(ok);
+        yes.disabled = action === 'delete' && deleteCount(ok) === 0;
+      };
+      if (wx) wx.addEventListener('change', sync);
+      sync();
+      document.getElementById('bulkNo').addEventListener('click', hideConfirm);
+      yes.addEventListener('click', () => {
+        const extra = action === 'delete' ? { with_exam_data: !!(wx && wx.checked) } : {};
+        hideConfirm();
+        runBulk(action, extra);
+      });
+    }
+    // Per-row "মুছুন" for a student/teacher: the same safe flow as the bulk
+    // delete (checks exam/salary records first). Admin rows keep the old
+    // two-step button below.
+    host.querySelectorAll('tr[data-urow] [data-del-user]').forEach((b) => {
+      if (!byId.has(b.dataset.delUser)) return;
+      const nb = b.cloneNode(true); // drop the old two-step handler
+      b.replaceWith(nb);
+      nb.addEventListener('click', () => {
+        picked.clear(); picked.add(nb.dataset.delUser); refreshPicked();
+        openBulkConfirm('delete');
+      });
+    });
+    refreshPicked();
     if (window.applyExamLang) window.applyExamLang();
   }
 
