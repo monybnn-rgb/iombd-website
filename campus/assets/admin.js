@@ -23,6 +23,7 @@
   let detailExamId = null;
   let currentTab = 'exams'; // for the language listener
   let importPreview = null;
+  let uFilterState = null; // users-tab search, kept across table reloads
 
   function dtLocal(iso) {
     if (!iso) return '';
@@ -670,17 +671,21 @@
           <button type="button" class="btn btn-ghost btn-sm" data-pick="teachers">সব শিক্ষক বাছুন</button>
           <button type="button" class="btn btn-ghost btn-sm" data-pick="none">বাছাই বাতিল</button>
         </div>
-        <div class="row" style="flex-wrap:wrap;gap:.4rem;margin-top:.5rem;align-items:center">
-          <span>যাদের ID</span>
-          <input id="keepPrefix" value="2700" style="width:7em" aria-label="ID-এর শুরু">
-          <span>দিয়ে শুরু, তাদের বাদ দিয়ে বাকি সব শিক্ষার্থী</span>
-          <button type="button" class="btn btn-ghost btn-sm" data-pick="except-prefix">বাছুন</button>
+        <div class="field" style="margin-top:.7rem">
+          <label for="uFilterText"><b>🔍 খুঁজুন</b> — নাম, ID, বর্ষ, বিষয়, ইমেইল, শিক্ষার্থী/শিক্ষক, Active/Inactive — যেকোনো কিছু লিখুন</label>
+          <input id="uFilterText" type="search" placeholder="যেমন: ২৭০০ · করিম · ২য় বর্ষ · কাফিয়া · inactive" style="width:100%" autocomplete="off">
+          <p class="muted" style="margin:.2rem 0 0">কয়েকটা শব্দ লিখলে সবগুলো মিলে এমনদের দেখাবে (যেমন: <b>২য় বর্ষ inactive</b>)। বাংলা বা ইংরেজি সংখ্যা — দুটোই চলে।</p>
         </div>
-        <div class="row" style="flex-wrap:wrap;gap:.4rem;margin-top:.5rem;align-items:center">
-          <span>দেখান:</span>
-          <select id="uFilterRole"><option value="">সবাই</option><option value="student">শুধু শিক্ষার্থী</option><option value="teacher">শুধু শিক্ষক</option><option value="admin">শুধু অ্যাডমিন</option></select>
-          <select id="uFilterActive"><option value="">Active ও Inactive</option><option value="1">শুধু Active</option><option value="0">শুধু Inactive</option></select>
-          <input id="uFilterText" placeholder="ID বা নাম খুঁজুন…" style="width:12em">
+        <div class="row" style="flex-wrap:wrap;gap:.4rem;margin-top:.4rem;align-items:center">
+          <select id="uFilterRole" aria-label="ভূমিকা"><option value="">সবাই</option><option value="student">শুধু শিক্ষার্থী</option><option value="teacher">শুধু শিক্ষক</option><option value="admin">শুধু অ্যাডমিন</option></select>
+          <select id="uFilterYear" aria-label="বর্ষ"><option value="">সব বর্ষ</option>${[1, 2, 3, 4, 5].map((y) => `<option value="${y}">${window.yearName ? window.yearName(y) : y}</option>`).join('')}</select>
+          <select id="uFilterActive" aria-label="অবস্থা"><option value="">Active ও Inactive</option><option value="1">শুধু Active</option><option value="0">শুধু Inactive</option></select>
+          <button type="button" class="btn btn-ghost btn-sm" id="uFilterClear">খোঁজা মুছুন</button>
+        </div>
+        <p id="uShownCount" class="muted" style="margin:.4rem 0 0"></p>
+        <div class="row" style="flex-wrap:wrap;gap:.4rem;margin-top:.3rem">
+          <button type="button" class="btn btn-ghost btn-sm" data-pick="shown-add">➕ দেখানো সবাইকে বাছাইয়ে যোগ করুন</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-pick="shown-remove">➖ দেখানো সবাইকে বাছাই থেকে বাদ দিন</button>
         </div>
         <p id="bulkCount" style="margin:.6rem 0 .3rem;font-weight:600">কেউ বাছাই হয়নি।</p>
         <div class="row" style="flex-wrap:wrap;gap:.4rem">
@@ -968,32 +973,85 @@
       if (how === 'none') { picked.clear(); refreshPicked(); return; }
       if (how === 'students') people.filter((u) => u.role === 'student').forEach((u) => picked.add(u.id));
       if (how === 'teachers') people.filter((u) => u.role === 'teacher').forEach((u) => picked.add(u.id));
-      if (how === 'except-prefix') {
-        const pre = (document.getElementById('keepPrefix').value || '').trim();
-        if (!pre) { window.toast('কোন ID দিয়ে শুরু হওয়াদের রাখবেন, সেটা লিখুন (যেমন 2700)।', true); return; }
-        picked.clear();
-        const keep = people.filter((u) => u.role === 'student' && String(u.id).startsWith(pre)).length;
-        people.filter((u) => u.role === 'student' && !String(u.id).startsWith(pre)).forEach((u) => picked.add(u.id));
-        window.toast(`${pre} দিয়ে শুরু হওয়া ${bnN(keep)} জন শিক্ষার্থী বাদ রাখা হয়েছে; বাকি ${bnN(picked.size)} জন বাছাই হয়েছে।`);
+      if (how === 'shown-add' || how === 'shown-remove') {
+        // Act on the rows the search is showing right now (admins never).
+        const shown = shownPeople();
+        if (!shown.length) { window.toast('এখন কেউ দেখানো হচ্ছে না — আগে খুঁজুন।', true); return; }
+        shown.forEach((id) => (how === 'shown-add' ? picked.add(id) : picked.delete(id)));
+        window.toast(how === 'shown-add' ? `দেখানো ${bnN(shown.length)} জন বাছাইয়ে যোগ হয়েছে।` : `দেখানো ${bnN(shown.length)} জন বাছাই থেকে বাদ গেছে।`);
       }
       refreshPicked();
     }));
-    // Filters: only hide/show rows (selection is kept).
-    function applyFilters() {
+
+    // ---------- search anything ----------
+    // One text box searches every field of a row: ID, name, role, year
+    // (students) / teaching years and subjects (teachers), email, and
+    // Active/Inactive. Several words = all must match. Bengali and English
+    // digits are treated the same (২৭০০ = 2700); '১ম' also matches '1ম'.
+    const BN_DIG = '০১২৩৪৫৬৭৮৯';
+    const norm = (s) => String(s == null ? '' : s).toLowerCase()
+      .replace(/[০-৯]/g, (c) => String(BN_DIG.indexOf(c)))
+      .replace(/\s+/g, ' ').trim();
+    const yearOf = (u) => (u.role === 'student' ? (window.yearTextToInt ? window.yearTextToInt(u.year) : null) : null);
+    const YEAR_TEXT = { '১ম বর্ষ': 1, '২য় বর্ষ': 2, '৩য় বর্ষ': 3, '৪র্থ বর্ষ': 4, '৫ম বর্ষ': 5 };
+    const haystack = new Map(d.users.map((u) => {
+      const parts = [
+        u.id, u.name, u.email,
+        u.role === 'admin' ? 'অ্যাডমিন admin' : u.role === 'teacher' ? 'শিক্ষক teacher ওস্তাদ উস্তাদ' : 'শিক্ষার্থী ছাত্র ছাত্রী student',
+        u.year, u.subject, (u.subjects || []).join(' '),
+        (u.teaching_years || []).map((y) => (window.yearName ? window.yearName(y) : y) + ' ' + y).join(' '),
+        u.active === false ? 'inactive ইনঅ্যাক্টিভ বন্ধ' : 'active অ্যাক্টিভ চালু',
+        u.has_password ? 'পাসওয়ার্ড আছে' : 'পাসওয়ার্ড তৈরি হয়নি',
+      ];
+      return [u.id, norm(parts.filter(Boolean).join(' | '))];
+    }));
+    function rowMatches(u) {
       const role = document.getElementById('uFilterRole').value;
+      const yr = document.getElementById('uFilterYear').value;
       const act = document.getElementById('uFilterActive').value;
-      const q = (document.getElementById('uFilterText').value || '').trim().toLowerCase();
+      if (role && u.role !== role) return false;
+      if (act && (u.active === false ? '0' : '1') !== act) return false;
+      if (yr) {
+        const n = Number(yr);
+        const sy = u.role === 'student' ? (YEAR_TEXT[String(u.year || '').trim()] || yearOf(u)) : null;
+        const ty = u.role === 'teacher' ? (u.teaching_years || []) : [];
+        if (sy !== n && !ty.includes(n)) return false;
+      }
+      const q = norm(document.getElementById('uFilterText').value);
+      if (!q) return true;
+      const hay = haystack.get(u.id) || '';
+      // Keep "২য় বর্ষ" together as one phrase when typed together.
+      const words = q.match(/\d+\S*\s+বর্ষ|\S+/g) || [];
+      return words.every((w) => hay.includes(w));
+    }
+    function shownPeople() {
+      return [...host.querySelectorAll('tr[data-urow]')].filter((tr) => !tr.hidden && byId.has(tr.dataset.urow)).map((tr) => tr.dataset.urow);
+    }
+    function applyFilters() {
+      let shown = 0;
       host.querySelectorAll('tr[data-urow]').forEach((tr) => {
         const u = d.users.find((x) => x.id === tr.dataset.urow);
-        const okRole = !role || tr.dataset.role === role;
-        const okAct = !act || tr.dataset.active === act;
-        const okText = !q || String(u.id).toLowerCase().includes(q) || String(u.name || '').toLowerCase().includes(q);
-        tr.hidden = !(okRole && okAct && okText);
+        const ok = !!u && rowMatches(u);
+        tr.hidden = !ok;
+        if (ok) shown++;
       });
       document.getElementById('uPickVisible').checked = false;
+      uFilterState = {};
+      ['uFilterText', 'uFilterRole', 'uFilterYear', 'uFilterActive'].forEach((id) => { uFilterState[id] = document.getElementById(id).value; });
+      const filtering = document.getElementById('uFilterText').value.trim() || document.getElementById('uFilterRole').value
+        || document.getElementById('uFilterYear').value || document.getElementById('uFilterActive').value;
+      document.getElementById('uShownCount').textContent = filtering
+        ? `খোঁজার ফল: ${bnN(shown)} জন দেখানো হচ্ছে (মোট ${bnN(d.users.length)} জনের মধ্যে)`
+        : `মোট ${bnN(d.users.length)} জন দেখানো হচ্ছে`;
     }
-    ['uFilterRole', 'uFilterActive'].forEach((id) => document.getElementById(id).addEventListener('change', applyFilters));
+    ['uFilterRole', 'uFilterYear', 'uFilterActive'].forEach((id) => document.getElementById(id).addEventListener('change', applyFilters));
     document.getElementById('uFilterText').addEventListener('input', applyFilters);
+    document.getElementById('uFilterClear').addEventListener('click', () => {
+      ['uFilterText', 'uFilterRole', 'uFilterYear', 'uFilterActive'].forEach((id) => { document.getElementById(id).value = ''; });
+      applyFilters();
+    });
+    if (uFilterState) Object.entries(uFilterState).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
+    applyFilters();
     document.getElementById('uPickVisible').addEventListener('change', (e) => {
       host.querySelectorAll('tr[data-urow]').forEach((tr) => {
         if (tr.hidden || !byId.has(tr.dataset.urow)) return;
