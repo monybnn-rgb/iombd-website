@@ -661,7 +661,7 @@
             <span class="row"><input id="uSubjCustom" data-i18n-ph="admin.subjectAddPh" placeholder="নতুন বিষয় লিখুন…"> <button type="button" class="btn btn-ghost btn-sm" id="uSubjAdd" data-i18n="admin.subjectAdd">যোগ করুন</button></span></div>
         </div>
         <div class="field" id="uRateWrap" hidden><label data-i18n="admin.rateLabel">প্রতি ক্লাস বেতন (টাকা)</label><input name="per_class_rate" type="number" min="0" step="1" value="200"></div>
-        <div class="field" id="uEmailWrap" hidden><label data-i18n="admin.emailLabel">ইমেইল (বেতনের ইমেইল যাবে)</label><input name="email" type="email" placeholder="name@example.com"></div>
+        <div class="field" id="uEmailWrap"><label>ইমেইল (ঐচ্ছিক — নোটিশ ও লগইন তথ্য পাঠাতে)</label><input name="email" type="email" placeholder="name@example.com"></div>
         <button class="btn btn-em" type="submit">ব্যবহারকারী বানান</button>
       </form></div>
       <div class="card" id="bulkCard"><h3>একসাথে অনেককে বাছাই করে কাজ করুন</h3>
@@ -714,7 +714,7 @@
         <td>${u.role === 'teacher'
           ? `<span class="row"><input type="number" min="0" step="1" value="${u.per_class_rate ?? 200}" data-rate-user="${esc(u.id)}" style="width:6.5em"> <span class="muted" data-rate-saved></span></span>`
           : '—'}</td>
-        <td>${u.role === 'teacher'
+        <td>${u.role !== 'admin'
           ? `<span class="row"><input type="email" value="${esc(u.email || '')}" data-email-user="${esc(u.id)}" placeholder="name@example.com" style="width:11em"> <span class="muted" data-email-saved></span></span>`
           : '—'}</td>
         <td>${u.has_password ? '<span class="badge badge-done">আছে ✓</span>' : '<span class="badge badge-closed">তৈরি হয়নি</span>'}</td>
@@ -727,7 +727,7 @@
       document.getElementById('uYearWrap').hidden = r !== 'student';
       document.getElementById('uSubjectWrap').hidden = r !== 'teacher';
       document.getElementById('uRateWrap').hidden = r !== 'teacher';
-      document.getElementById('uEmailWrap').hidden = r !== 'teacher';
+      document.getElementById('uEmailWrap').hidden = r === 'admin';
     });
     // Custom subject for the create form: adds a ticked checkbox to the
     // picker (so it is sent with the form); duplicates just tick the box.
@@ -758,7 +758,7 @@
         const r = f.get('per_class_rate');
         if (r !== '' && r !== null && r !== undefined) payload.per_class_rate = Number(r);
       }
-      if (payload.role === 'teacher') {
+      if (payload.role !== 'admin') {
         const em = String(f.get('email') || '').trim();
         if (em) payload.email = em;
       }
@@ -1183,7 +1183,7 @@
   async function loadImport() {
     const host = document.getElementById('tab-import');
     host.innerHTML = `<div class="card"><h3 data-i18n="admin.importTitle">শিক্ষার্থী আমদানি (Excel)</h3>
-      <p class="muted">Edufy থেকে শিক্ষার্থীর আইডি, নাম আর বর্ষ Excel ফাইলে ডাউনলোড করে এখানে আপলোড করুন। নমুনা ফাইল: <a href="/campus/assets/IOMBD_Student_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন। শিরোনাম বাংলায় বা ইংরেজিতে লেখা যায় (Edufy ID / আইডি, নাম / Name, বর্ষ / Class)।</p>
+      <p class="muted">Edufy থেকে শিক্ষার্থীর আইডি, নাম আর বর্ষ Excel ফাইলে ডাউনলোড করে এখানে আপলোড করুন। নমুনা ফাইল: <a href="/campus/assets/IOMBD_Student_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন। শিরোনাম বাংলায় বা ইংরেজিতে লেখা যায় (Edufy ID / আইডি, নাম / Name, বর্ষ / Class)। চাইলে <b>ইমেইল / Email</b> কলামও দিন — ঐচ্ছিক; ফাঁকা থাকলে আগের ইমেইল যেমন আছে থাকবে।</p>
       <p class="muted">নতুন শিক্ষার্থীর অ্যাকাউন্ট হবে <b>পাসওয়ার্ড ছাড়া</b> — সে প্রথম লগইনে নিজে পাসওয়ার্ড তৈরি করবে। আইডি আগেই থাকলে শুধু নাম আর বর্ষ আপডেট হবে — <b>পুরোনো পাসওয়ার্ডে হাত দেওয়া হবে না</b>।</p>
       <div class="row"><input type="file" id="stuFile" accept=".xlsx">
       <button class="btn btn-em btn-sm" id="stuUpload">${window.t('admin.upload')}</button></div>
@@ -1200,6 +1200,7 @@
           <div class="field"><label data-i18n="admin.importYear">বর্ষ</label><select name="year">${bookYearOptions(1)}</select></div>
           <div class="field"><label data-i18n="admin.importPw">পাসওয়ার্ড</label><input name="password" id="singleStuPw" autocomplete="off"><p class="muted">${window.t('admin.importPwNote')}</p></div>
         </div>
+        <div class="field"><label for="singleStuEmail">ইমেইল <span class="muted">(ঐচ্ছিক)</span></label><input name="email" id="singleStuEmail" type="email" placeholder="name@example.com" autocomplete="off"><p class="muted">দিলে এই ঠিকানায় নোটিশ ও লগইনের তথ্য পাঠানো যাবে। পরে ব্যবহারকারী ট্যাব থেকেও যোগ বা বদলানো যায়।</p></div>
         <button class="btn btn-em" type="submit" data-i18n="admin.importCreateBtn">শিক্ষার্থী তৈরি করুন</button>
       </form>
       <div id="singleStuResult"></div>
@@ -1246,14 +1247,16 @@
       const name = String(f.get('name') || '').trim();
       const year = Number(f.get('year'));
       const password = String(f.get('password') || '').trim() || id;
+      const email = String(f.get('email') || '').trim();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { window.toast('সঠিক ইমেইল দিন (যেমন: name@example.com)।', true); return; }
       const out = document.getElementById('singleStuResult');
       if (!id) { window.toast(window.t('admin.importNeedId'), true); return; }
       if (!name) { window.toast(window.t('admin.importNeedName'), true); return; }
       try {
-        await window.api('/api/admin/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, name, role: 'student', year: window.yearName(year), password }) });
+        await window.api('/api/admin/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, name, role: 'student', year: window.yearName(year), password, ...(email ? { email } : {}) }) });
         out.innerHTML = `<div class="card" style="margin-top:12px">
           <h3>${window.t('admin.importCreated')}</h3>
-          <p><b>${esc(id)}</b> — ${esc(name)} (${esc(window.yearName(year))})</p>
+          <p><b>${esc(id)}</b> — ${esc(name)} (${esc(window.yearName(year))})${email ? ` · ${esc(email)}` : ''}</p>
           <p>${window.t('admin.importInitialPw')}: <b>${esc(password)}</b></p>
           <p class="muted">${window.t('admin.importCreatedNote')}</p>
         </div>`;

@@ -279,6 +279,7 @@ export async function parseXlsx(arrayBuffer) {
 // file ID — it is normalised to the direct-download form. Non-Drive links
 // are kept as-is. Returns { books: [{ title, year (1–5), drive_link }], errors }.
 import { normalizeDriveLink, yearTextToInt } from './util.js';
+import { validateEmail } from './email.js';
 
 const BOOK_HEADERS = {
   'বইয়ের নাম': 'title', 'বই': 'title', 'কিতাবের নাম': 'title',
@@ -335,9 +336,13 @@ export async function parseBookXlsx(arrayBuffer) {
 }
 
 // Edufy থেকে ডাউনলোড করা শিক্ষার্থীর তালিকা (.xlsx) পড়ে:
-//   Edufy ID | নাম | বর্ষ
+//   Edufy ID | নাম | বর্ষ | ইমেইল (ঐচ্ছিক)
 // Header names are flexible (Bengali or English, any of the variants below).
-// Returns { students: [{ id, name, year }], errors } — one error per bad row;
+// The email column is optional; an empty cell gives email: '' (the import
+// then keeps any email already saved). A badly written email is reported
+// as a warning (not an error: the row is not skipped), and the student is
+// still imported without it.
+// Returns { students: [{ id, name, year, email }], errors, warnings } — one error per bad row;
 // bad rows are skipped, good rows are still returned.
 const STUDENT_HEADERS = {
   'edufy id': 'id', 'edufy আইডি': 'id', 'আইডি': 'id', 'id': 'id',
@@ -347,6 +352,8 @@ const STUDENT_HEADERS = {
   'student name': 'name', 'ছাত্রের নাম': 'name',
   'বর্ষ': 'year', 'শ্রেণি': 'year', 'শ্রেণী': 'year', 'class': 'year',
   'year': 'year', 'ক্লাস': 'year', 'বর্ষ/শ্রেণি': 'year', 'year/class': 'year',
+  'ইমেইল': 'email', 'ই-মেইল': 'email', 'ইমেল': 'email', 'email': 'email', 'e-mail': 'email',
+  'email address': 'email', 'mail': 'email', 'gmail': 'email', 'ইমেইল ঠিকানা': 'email',
 };
 const YEAR_NAMES = { 1: '১ম বর্ষ', 2: '২য় বর্ষ', 3: '৩য় বর্ষ', 4: '৪র্থ বর্ষ', 5: '৫ম বর্ষ' };
 const BN_TO_LATIN_DIGIT = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
@@ -372,6 +379,7 @@ export function normalizeYear(raw) {
 export async function parseStudentXlsx(arrayBuffer) {
   const students = [];
   const errors = [];
+  const warnings = [];
   const { rows, errors: readErrors } = await readSheetRows(arrayBuffer, 'শিক্ষার্থী');
   if (readErrors.length) return { students, errors: readErrors };
   if (rows.length < 2) return { students, errors: ['শিটে কোনো শিক্ষার্থীর সারি নেই'] };
@@ -404,9 +412,15 @@ export async function parseStudentXlsx(arrayBuffer) {
     if (!year) { errors.push(`সারি ${line}: বর্ষ ঠিক নয় (‘${yearRaw}’) — ১ম–৫ম বর্ষের মধ্যে লিখুন`); return; }
     if (seen.has(id)) { errors.push(`সারি ${line}: আইডি ‘${id}’ ফাইলে দুবার আছে — প্রথম সারিটাই নেওয়া হয়েছে`); return; }
     seen.add(id);
-    students.push({ id, name, year });
+    let email = norm(get('email'));
+    if (email) {
+      const v = validateEmail(email);
+      if (v.ok) email = v.value;
+      else { warnings.push(`সারি ${line}: ইমেইল ঠিক নয় (‘${email}’) — শিক্ষার্থী যোগ হয়েছে, কিন্তু ইমেইল ছাড়া`); email = ''; }
+    }
+    students.push({ id, name, year, email });
   });
-  return { students, errors };
+  return { students, errors, warnings };
 }
 
 // ---------- class recordings import ----------
