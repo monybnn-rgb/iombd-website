@@ -34,7 +34,7 @@ export async function onRequestPost(context) {
   try {
     if (action === 'check') {
       const r = await accountRecords(env, ids);
-      return json({ ok: true, action, exams: r.exams, payments: r.payments });
+      return json({ ok: true, action, exams: r.exams, payments: r.payments, quran: r.quran || {} });
     }
     if (action === 'delete') {
       const r = await deleteAccounts(env, ids, { withExamData: d.with_exam_data === true, selfId: a.user.id });

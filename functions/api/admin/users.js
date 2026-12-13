@@ -9,7 +9,7 @@
 // (from users.subjects JSON); [] for everyone else. The admin panel uses it
 // to render the subjects editor per teacher row. subject is always
 // subjects[0] (kept in sync on create and on PUT .../subjects).
-import { json, error, auth, body, hashPassword, randomToken, checkOrigin, parseTeachingYears, parseSubjects, validateSubjects, yearTextToInt, isQuranClass } from '../_lib/util.js';
+import { json, error, auth, body, hashPassword, randomToken, checkOrigin, parseTeachingYears, parseSubjects, validateSubjects, yearTextToInt, ensureActiveColumn, isQuranClass } from '../_lib/util.js';
 import { validateRate, teacherRate } from '../_lib/salary.js';
 import { validateEmail } from '../_lib/email.js';
 
@@ -17,10 +17,12 @@ export async function onRequestGet(context) {
   const { env, request } = context;
   const a = await auth(env, request, ['admin']);
   if (a.response) return a.response;
+  // Adds users.active on first use (see util.js) — the list shows it.
+  await ensureActiveColumn(env);
   const role = new URL(request.url).searchParams.get('role');
   const rows = role
-    ? await env.EXAM_DB.prepare(`SELECT id, name, role, year, subject, subjects, teaching_years, per_class_rate, email, created_at, (password_hash != '') AS has_password FROM users WHERE role = ? ORDER BY id`).bind(role).all()
-    : await env.EXAM_DB.prepare(`SELECT id, name, role, year, subject, subjects, teaching_years, per_class_rate, email, created_at, (password_hash != '') AS has_password FROM users ORDER BY role, id`).all();
+    ? await env.EXAM_DB.prepare(`SELECT id, name, role, year, subject, subjects, teaching_years, per_class_rate, email, created_at, active, (password_hash != '') AS has_password FROM users WHERE role = ? ORDER BY id`).bind(role).all()
+    : await env.EXAM_DB.prepare(`SELECT id, name, role, year, subject, subjects, teaching_years, per_class_rate, email, created_at, active, (password_hash != '') AS has_password FROM users ORDER BY role, id`).all();
   const users = (rows.results || []).map((u) => ({
     id: u.id, name: u.name, role: u.role, year: u.year, subject: u.subject,
     subjects: u.role === 'teacher' ? parseSubjects(u.subjects) : [],
@@ -28,6 +30,7 @@ export async function onRequestGet(context) {
     per_class_rate: u.role === 'teacher' ? teacherRate(u) : null,
     email: u.email || null,
     created_at: u.created_at, has_password: u.has_password,
+    active: Number(u.active) !== 0,
   }));
   return json({ users });
 }
@@ -87,7 +90,8 @@ export async function onRequestPost(context) {
     email = v.value;
   }
   // Student year must be a real Alim year (১ম–৫ম) or the কোরআন ক্লাস
-  // category (2026-12-13). Anything else is rejected.
+  // category (2026-12-13). Anything else is rejected. yearTextToInt('৬ষ্ঠ বর্ষ')
+  // parses as 6 — the range check is what rejects it, not the parse.
   const yearText = d.role === 'student' ? String(d.year || '').trim() : null;
   if (d.role === 'student' && !isQuranClass(yearText)) {
     const y = yearTextToInt(yearText);

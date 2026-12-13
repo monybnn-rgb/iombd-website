@@ -3,6 +3,9 @@
 // a user row cannot be deleted while other rows still point at it:
 //   - attempts.student_id  -> a student who sat any exam
 //   - teacher_payments.teacher_id -> a teacher who was paid
+//   - salary_memos / recordings -> a teacher with salary/class records
+//   - quran_assignments / quran_routine -> কোরআন ক্লাস student or teacher
+//     (salary module, 2026-12-14 merge: never delete salary records)
 // (sessions are deleted first; class_ratings cascade on their own.)
 // accountRecords() reports who has such records so the admin panel can warn
 // BEFORE anything is deleted. deleteAccounts() then:
@@ -22,20 +25,26 @@ async function safeAll(env, sql, binds) {
   }
 }
 
-// -> { roles: {id: role}, exams: {id: nAttempts}, payments: {id: nPayments} }
+// -> { roles, exams: {id: nAttempts}, payments: {id: n}, quran: {id: n} }
 export async function accountRecords(env, ids) {
-  const roles = {}, exams = {}, payments = {};
+  const roles = {}, exams = {}, payments = {}, quran = {};
   for (let i = 0; i < ids.length; i += 50) {
     const chunk = ids.slice(i, i + 50);
     for (const r of await safeAll(env, `SELECT id, role FROM users WHERE id IN (${ph(chunk)})`, chunk)) roles[r.id] = r.role;
     for (const r of await safeAll(env, `SELECT student_id AS id, COUNT(*) AS n FROM attempts WHERE student_id IN (${ph(chunk)}) GROUP BY student_id`, chunk)) exams[r.id] = r.n;
-    for (const r of await safeAll(env, `SELECT teacher_id AS id, COUNT(*) AS n FROM teacher_payments WHERE teacher_id IN (${ph(chunk)}) GROUP BY teacher_id`, chunk)) payments[r.id] = r.n;
+    for (const r of await safeAll(env, `SELECT teacher_id AS id, COUNT(*) AS n FROM teacher_payments WHERE teacher_id IN (${ph(chunk)}) GROUP BY teacher_id`, chunk)) payments[r.id] = (payments[r.id] || 0) + r.n;
+    for (const r of await safeAll(env, `SELECT teacher_id AS id, COUNT(*) AS n FROM salary_memos WHERE teacher_id IN (${ph(chunk)}) GROUP BY teacher_id`, chunk)) payments[r.id] = (payments[r.id] || 0) + r.n;
+    for (const r of await safeAll(env, `SELECT teacher_id AS id, COUNT(*) AS n FROM recordings WHERE teacher_id IN (${ph(chunk)}) GROUP BY teacher_id`, chunk)) payments[r.id] = (payments[r.id] || 0) + r.n;
+    for (const tbl of ['quran_assignments', 'quran_routine']) {
+      for (const r of await safeAll(env, `SELECT student_id AS id, COUNT(*) AS n FROM ${tbl} WHERE student_id IN (${ph(chunk)}) GROUP BY student_id`, chunk)) quran[r.id] = (quran[r.id] || 0) + r.n;
+      for (const r of await safeAll(env, `SELECT teacher_id AS id, COUNT(*) AS n FROM ${tbl} WHERE teacher_id IN (${ph(chunk)}) GROUP BY teacher_id`, chunk)) quran[r.id] = (quran[r.id] || 0) + r.n;
+    }
   }
-  return { roles, exams, payments };
+  return { roles, exams, payments, quran };
 }
 
 // -> { deleted: [ids], skipped: [{ id, reason }], attempts, photos }
-// reason: 'not_found' | 'admin' | 'self' | 'exams' | 'payments'
+// reason: 'not_found' | 'admin' | 'self' | 'exams' | 'payments' | 'quran'
 export async function deleteAccounts(env, ids, { withExamData = false, selfId = null } = {}) {
   const rec = await accountRecords(env, ids);
   const deleted = [], skipped = [];
@@ -46,6 +55,7 @@ export async function deleteAccounts(env, ids, { withExamData = false, selfId = 
     if (role !== 'student' && role !== 'teacher') { skipped.push({ id, reason: 'admin' }); continue; }
     if (id === selfId) { skipped.push({ id, reason: 'self' }); continue; }
     if (rec.payments[id]) { skipped.push({ id, reason: 'payments' }); continue; }
+    if (rec.quran && rec.quran[id]) { skipped.push({ id, reason: 'quran' }); continue; }
     if (rec.exams[id]) {
       if (!withExamData) { skipped.push({ id, reason: 'exams' }); continue; }
       examStudents.push(id);

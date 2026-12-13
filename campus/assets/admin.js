@@ -23,6 +23,7 @@
   let detailExamId = null;
   let currentTab = 'exams'; // for the language listener
   let importPreview = null;
+  let uFilterState = null; // users-tab search, kept across table reloads
 
   function dtLocal(iso) {
     if (!iso) return '';
@@ -660,12 +661,47 @@
             <span class="row"><input id="uSubjCustom" data-i18n-ph="admin.subjectAddPh" placeholder="নতুন বিষয় লিখুন…"> <button type="button" class="btn btn-ghost btn-sm" id="uSubjAdd" data-i18n="admin.subjectAdd">যোগ করুন</button></span></div>
         </div>
         <div class="field" id="uRateWrap" hidden><label data-i18n="admin.rateLabel">প্রতি ক্লাস বেতন (টাকা)</label><input name="per_class_rate" type="number" min="0" step="1" value="200"></div>
-        <div class="field" id="uEmailWrap" hidden><label data-i18n="admin.emailLabel">ইমেইল (বেতনের ইমেইল যাবে)</label><input name="email" type="email" placeholder="name@example.com"></div>
+        <div class="field" id="uEmailWrap"><label>ইমেইল (ঐচ্ছিক — নোটিশ ও লগইন তথ্য পাঠাতে)</label><input name="email" type="email" placeholder="name@example.com"></div>
         <button class="btn btn-em" type="submit">ব্যবহারকারী বানান</button>
       </form></div>
-      <div class="tbl-wrap"><table class="tbl card"><thead><tr><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th data-i18n="admin.rateCol">বেতন/ক্লাস</th><th data-i18n="admin.emailLabel">ইমেইল</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
-      ${d.users.map((u) => `<tr><td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td>
+      <div class="card" id="bulkCard"><h3>একসাথে অনেককে বাছাই করে কাজ করুন</h3>
+        <p class="muted">টেবিলের বাম পাশের ঘরে টিক দিয়ে, অথবা নিচের বোতাম দিয়ে শিক্ষার্থী/শিক্ষক বাছাই করুন — তারপর Active, Inactive বা মুছুন। অ্যাডমিন অ্যাকাউন্ট কখনো বাছাই হয় না।</p>
+        <div class="row" style="flex-wrap:wrap;gap:.4rem">
+          <button type="button" class="btn btn-ghost btn-sm" data-pick="students">সব শিক্ষার্থী বাছুন</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-pick="teachers">সব শিক্ষক বাছুন</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-pick="none">বাছাই বাতিল</button>
+        </div>
+        <div class="field" style="margin-top:.7rem">
+          <label for="uFilterText"><b>🔍 খুঁজুন</b> — নাম, ID, বর্ষ, বিষয়, ইমেইল, শিক্ষার্থী/শিক্ষক, Active/Inactive — যেকোনো কিছু লিখুন</label>
+          <input id="uFilterText" type="search" placeholder="যেমন: ২৭০০ · করিম · ২য় বর্ষ · কাফিয়া · inactive" style="width:100%" autocomplete="off">
+          <p class="muted" style="margin:.2rem 0 0">কয়েকটা শব্দ লিখলে সবগুলো মিলে এমনদের দেখাবে (যেমন: <b>২য় বর্ষ inactive</b>)। বাংলা বা ইংরেজি সংখ্যা — দুটোই চলে।</p>
+        </div>
+        <div class="row" style="flex-wrap:wrap;gap:.4rem;margin-top:.4rem;align-items:center">
+          <select id="uFilterRole" aria-label="ভূমিকা"><option value="">সবাই</option><option value="student">শুধু শিক্ষার্থী</option><option value="teacher">শুধু শিক্ষক</option><option value="admin">শুধু অ্যাডমিন</option></select>
+          <select id="uFilterYear" aria-label="বর্ষ"><option value="">সব বর্ষ</option>${[1, 2, 3, 4, 5].map((y) => `<option value="${y}">${window.yearName ? window.yearName(y) : y}</option>`).join('')}<option value="quran">কোরআন ক্লাস</option></select>
+          <select id="uFilterActive" aria-label="অবস্থা"><option value="">Active ও Inactive</option><option value="1">শুধু Active</option><option value="0">শুধু Inactive</option></select>
+          <button type="button" class="btn btn-ghost btn-sm" id="uFilterClear">খোঁজা মুছুন</button>
+        </div>
+        <p id="uShownCount" class="muted" style="margin:.4rem 0 0"></p>
+        <div class="row" style="flex-wrap:wrap;gap:.4rem;margin-top:.3rem">
+          <button type="button" class="btn btn-ghost btn-sm" data-pick="shown-add">➕ দেখানো সবাইকে বাছাইয়ে যোগ করুন</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-pick="shown-remove">➖ দেখানো সবাইকে বাছাই থেকে বাদ দিন</button>
+        </div>
+        <p id="bulkCount" style="margin:.6rem 0 .3rem;font-weight:600">কেউ বাছাই হয়নি।</p>
+        <div class="row" style="flex-wrap:wrap;gap:.4rem">
+          <button type="button" class="btn btn-em btn-sm" data-bulk="activate" disabled>✅ বাছাইকৃতদের Active করুন</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-bulk="deactivate" disabled>⛔ বাছাইকৃতদের Inactive করুন</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-bulk="delete" disabled style="color:#8c1d1d">🗑 বাছাইকৃতদের মুছুন</button>
+        </div>
+        <div id="bulkConfirm" hidden style="margin-top:.7rem;padding:.8rem;border:2px solid #8c1d1d;border-radius:10px;background:rgba(140,29,29,.06)"></div>
+      </div>
+      <div class="tbl-wrap"><table class="tbl card"><thead><tr><th><input type="checkbox" id="uPickVisible" title="এখন দেখানো সবাইকে বাছুন" aria-label="এখন দেখানো সবাইকে বাছুন"></th><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>অবস্থা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th data-i18n="admin.rateCol">বেতন/ক্লাস</th><th data-i18n="admin.emailLabel">ইমেইল</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
+      ${d.users.map((u) => `<tr data-urow="${esc(u.id)}" data-role="${esc(u.role)}" data-active="${u.active === false ? '0' : '1'}"${u.active === false ? ' style="opacity:.6"' : ''}>
+        <td>${u.role === 'admin' ? '' : `<input type="checkbox" data-pick-user="${esc(u.id)}" aria-label="${esc(u.id)} বাছুন">`}</td>
+        <td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td>
         <td>${u.role === 'admin' ? 'অ্যাডমিন' : u.role === 'teacher' ? 'শিক্ষক' : 'শিক্ষার্থী'}</td>
+        <td>${u.role === 'admin' ? '<span class="badge badge-done">সবসময় Active</span>'
+          : `<button type="button" class="btn btn-sm ${u.active === false ? 'btn-ghost' : 'btn-em'}" data-toggle-active="${esc(u.id)}" data-now="${u.active === false ? '0' : '1'}" title="${u.active === false ? 'চাপলে Active হবে — লগইন করতে পারবে' : 'চাপলে Inactive হবে — লগইন করতে পারবে না'}" style="white-space:nowrap">${u.active === false ? '⛔ Inactive' : '✅ Active'}</button>`}</td>
         <td>${u.role === 'student' ? `<select data-year-user="${esc(u.id)}">${['১ম বর্ষ','২য় বর্ষ','৩য় বর্ষ','৪র্থ বর্ষ','৫ম বর্ষ','কোরআন ক্লাস'].map((y) => `<option ${y === u.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : esc(u.year || u.subject || '—')}</td>
         <td>${u.role === 'teacher'
           ? `<span class="subjBox" data-subj-user="${esc(u.id)}">${[...new Set([...examSubjects, ...(u.subjects || [])])].map((s) => `<label style="white-space:nowrap"><input type="checkbox" data-subj="${esc(s)}" ${((u.subjects || []).includes(s)) ? 'checked' : ''}> ${esc(s)}</label>`).join(' ')}</span>
@@ -678,7 +714,7 @@
         <td>${u.role === 'teacher'
           ? `<span class="row"><input type="number" min="0" step="1" value="${u.per_class_rate ?? 200}" data-rate-user="${esc(u.id)}" style="width:6.5em"> <span class="muted" data-rate-saved></span></span>`
           : '—'}</td>
-        <td>${u.role === 'teacher'
+        <td>${u.role !== 'admin'
           ? `<span class="row"><input type="email" value="${esc(u.email || '')}" data-email-user="${esc(u.id)}" placeholder="name@example.com" style="width:11em"> <span class="muted" data-email-saved></span></span>`
           : '—'}</td>
         <td>${u.has_password ? '<span class="badge badge-done">আছে ✓</span>' : '<span class="badge badge-closed">তৈরি হয়নি</span>'}</td>
@@ -691,7 +727,7 @@
       document.getElementById('uYearWrap').hidden = r !== 'student';
       document.getElementById('uSubjectWrap').hidden = r !== 'teacher';
       document.getElementById('uRateWrap').hidden = r !== 'teacher';
-      document.getElementById('uEmailWrap').hidden = r !== 'teacher';
+      document.getElementById('uEmailWrap').hidden = r === 'admin';
     });
     // Custom subject for the create form: adds a ticked checkbox to the
     // picker (so it is sent with the form); duplicates just tick the box.
@@ -722,7 +758,7 @@
         const r = f.get('per_class_rate');
         if (r !== '' && r !== null && r !== undefined) payload.per_class_rate = Number(r);
       }
-      if (payload.role === 'teacher') {
+      if (payload.role !== 'admin') {
         const em = String(f.get('email') || '').trim();
         if (em) payload.email = em;
       }
@@ -895,6 +931,255 @@
         window.toast('মোছা হয়েছে।'); loadUsers();
       } catch (ex) { window.toast(ex.message, true); }
     }));
+
+    // ---------- Active / Inactive switch (one user) ----------
+    // ✅ Active = may log in. ⛔ Inactive = cannot log in; an open session
+    // ends at once (server deletes it). Admin rows have no switch.
+    host.querySelectorAll('[data-toggle-active]').forEach((b) => b.addEventListener('click', async () => {
+      const id = b.dataset.toggleActive;
+      const makeActive = b.dataset.now === '0';
+      b.disabled = true;
+      try {
+        await window.api(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ active: makeActive }) });
+        window.toast(makeActive ? `${id} এখন Active — লগইন করতে পারবে।` : `${id} এখন Inactive — আর লগইন করতে পারবে না।`);
+        loadUsers();
+      } catch (ex) { b.disabled = false; window.toast(ex.message, true); }
+    }));
+
+    // ---------- bulk select + Active / Inactive / delete ----------
+    const people = d.users.filter((u) => u.role === 'student' || u.role === 'teacher');
+    const byId = new Map(people.map((u) => [u.id, u]));
+    const picked = new Set();
+    const roleBn = (r) => (r === 'teacher' ? 'শিক্ষক' : 'শিক্ষার্থী');
+    const bnN = (n) => (window.bnNum ? window.bnNum(n) : String(n).replace(/\d/g, (x) => '০১২৩৪৫৬৭৮৯'[x]));
+    const confirmBox = document.getElementById('bulkConfirm');
+    function hideConfirm() { confirmBox.hidden = true; confirmBox.innerHTML = ''; }
+    function refreshPicked() {
+      host.querySelectorAll('[data-pick-user]').forEach((cb) => { cb.checked = picked.has(cb.dataset.pickUser); });
+      let s = 0, t = 0;
+      picked.forEach((id) => { const u = byId.get(id); if (u && u.role === 'teacher') t++; else s++; });
+      document.getElementById('bulkCount').textContent = picked.size
+        ? `বাছাই করা হয়েছে: ${bnN(picked.size)} জন (শিক্ষার্থী ${bnN(s)}, শিক্ষক ${bnN(t)})`
+        : 'কেউ বাছাই হয়নি।';
+      host.querySelectorAll('[data-bulk]').forEach((b) => { b.disabled = picked.size === 0; });
+      hideConfirm();
+    }
+    host.querySelectorAll('[data-pick-user]').forEach((cb) => cb.addEventListener('change', () => {
+      if (cb.checked) picked.add(cb.dataset.pickUser); else picked.delete(cb.dataset.pickUser);
+      refreshPicked();
+    }));
+    host.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+      const how = b.dataset.pick;
+      if (how === 'none') { picked.clear(); refreshPicked(); return; }
+      if (how === 'students') people.filter((u) => u.role === 'student').forEach((u) => picked.add(u.id));
+      if (how === 'teachers') people.filter((u) => u.role === 'teacher').forEach((u) => picked.add(u.id));
+      if (how === 'shown-add' || how === 'shown-remove') {
+        // Act on the rows the search is showing right now (admins never).
+        const shown = shownPeople();
+        if (!shown.length) { window.toast('এখন কেউ দেখানো হচ্ছে না — আগে খুঁজুন।', true); return; }
+        shown.forEach((id) => (how === 'shown-add' ? picked.add(id) : picked.delete(id)));
+        window.toast(how === 'shown-add' ? `দেখানো ${bnN(shown.length)} জন বাছাইয়ে যোগ হয়েছে।` : `দেখানো ${bnN(shown.length)} জন বাছাই থেকে বাদ গেছে।`);
+      }
+      refreshPicked();
+    }));
+
+    // ---------- search anything ----------
+    // One text box searches every field of a row: ID, name, role, year
+    // (students) / teaching years and subjects (teachers), email, and
+    // Active/Inactive. Several words = all must match. Bengali and English
+    // digits are treated the same (২৭০০ = 2700); '১ম' also matches '1ম'.
+    // Bengali text can be stored two ways that look identical: e.g. 'য়' as
+    // one letter (U+09DF, common in Bijoy/Excel/Edufy data) or as য + nukta
+    // (U+09AF U+09BC, Avro). Same for ড়/ঢ়. NFKC turns both into one form;
+    // invisible joiners (ZWJ/ZWNJ), soft hyphens and non-breaking spaces are
+    // dropped too — so what the admin types always matches what is stored.
+    const BN_DIG = '০১২৩৪৫৬৭৮৯';
+    const norm = (s) => String(s == null ? '' : s).normalize('NFKC').toLowerCase()
+      .replace(/[​-‍­﻿]/g, '')
+      .replace(/[০-৯]/g, (c) => String(BN_DIG.indexOf(c)))
+      .replace(/[\s ]+/g, ' ').trim();
+    // Student year as 1–5 from the stored text ('২য় বর্ষ', '2য় বর্ষ', '2', …).
+    const yearNum = (text) => {
+      const t = norm(text);
+      const m = t.match(/[1-5]/);
+      if (m) return Number(m[0]);
+      const words = { 'প্রথম': 1, 'দ্বিতীয়': 2, 'তৃতীয়': 3, 'চতুর্থ': 4, 'পঞ্চম': 5 };
+      for (const [w, n] of Object.entries(words)) if (t.includes(norm(w))) return n;
+      return null;
+    };
+    const haystack = new Map(d.users.map((u) => {
+      const parts = [
+        u.id, u.name, u.email,
+        u.role === 'admin' ? 'অ্যাডমিন admin' : u.role === 'teacher' ? 'শিক্ষক teacher ওস্তাদ উস্তাদ' : 'শিক্ষার্থী ছাত্র ছাত্রী student',
+        u.year, u.subject, (u.subjects || []).join(' '),
+        // Other ways to say the year: দ্বিতীয় বর্ষ, year 2, class 2.
+        u.role === 'student' && yearNum(u.year)
+          ? `${['', '১ম বর্ষ', '২য় বর্ষ', '৩য় বর্ষ', '৪র্থ বর্ষ', '৫ম বর্ষ'][yearNum(u.year)]} ${['', 'প্রথম', 'দ্বিতীয়', 'তৃতীয়', 'চতুর্থ', 'পঞ্চম'][yearNum(u.year)]} বর্ষ year ${yearNum(u.year)} class ${yearNum(u.year)}`
+          : '',
+        (u.teaching_years || []).map((y) => (window.yearName ? window.yearName(y) : y) + ' ' + y).join(' '),
+        u.active === false ? 'inactive ইনঅ্যাক্টিভ বন্ধ' : 'active অ্যাক্টিভ চালু',
+        u.has_password ? 'পাসওয়ার্ড আছে' : 'পাসওয়ার্ড তৈরি হয়নি',
+      ];
+      return [u.id, norm(parts.filter(Boolean).join(' | '))];
+    }));
+    function rowMatches(u) {
+      const role = document.getElementById('uFilterRole').value;
+      const yr = document.getElementById('uFilterYear').value;
+      const act = document.getElementById('uFilterActive').value;
+      if (role && u.role !== role) return false;
+      if (act && (u.active === false ? '0' : '1') !== act) return false;
+      if (yr === 'quran') {
+        if (!(u.role === 'student' && u.year === 'কোরআন ক্লাস')) return false;
+      } else if (yr) {
+        const n = Number(yr);
+        const sy = u.role === 'student' ? yearNum(u.year) : null;
+        const ty = u.role === 'teacher' ? (u.teaching_years || []) : [];
+        if (sy !== n && !ty.includes(n)) return false;
+      }
+      const q = norm(document.getElementById('uFilterText').value);
+      if (!q) return true;
+      const hay = haystack.get(u.id) || '';
+      // Keep "২য় বর্ষ" together as one phrase when typed together.
+      const words = q.match(/\d+\S*\s+বর্ষ|\S+/g) || [];
+      return words.every((w) => hay.includes(w));
+    }
+    function shownPeople() {
+      return [...host.querySelectorAll('tr[data-urow]')].filter((tr) => !tr.hidden && byId.has(tr.dataset.urow)).map((tr) => tr.dataset.urow);
+    }
+    function applyFilters() {
+      let shown = 0;
+      host.querySelectorAll('tr[data-urow]').forEach((tr) => {
+        const u = d.users.find((x) => x.id === tr.dataset.urow);
+        const ok = !!u && rowMatches(u);
+        tr.hidden = !ok;
+        if (ok) shown++;
+      });
+      document.getElementById('uPickVisible').checked = false;
+      uFilterState = {};
+      ['uFilterText', 'uFilterRole', 'uFilterYear', 'uFilterActive'].forEach((id) => { uFilterState[id] = document.getElementById(id).value; });
+      const filtering = document.getElementById('uFilterText').value.trim() || document.getElementById('uFilterRole').value
+        || document.getElementById('uFilterYear').value || document.getElementById('uFilterActive').value;
+      document.getElementById('uShownCount').textContent = filtering
+        ? `খোঁজার ফল: ${bnN(shown)} জন দেখানো হচ্ছে (মোট ${bnN(d.users.length)} জনের মধ্যে)`
+        : `মোট ${bnN(d.users.length)} জন দেখানো হচ্ছে`;
+    }
+    ['uFilterRole', 'uFilterYear', 'uFilterActive'].forEach((id) => document.getElementById(id).addEventListener('change', applyFilters));
+    document.getElementById('uFilterText').addEventListener('input', applyFilters);
+    document.getElementById('uFilterClear').addEventListener('click', () => {
+      ['uFilterText', 'uFilterRole', 'uFilterYear', 'uFilterActive'].forEach((id) => { document.getElementById(id).value = ''; });
+      applyFilters();
+    });
+    if (uFilterState) Object.entries(uFilterState).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
+    applyFilters();
+    document.getElementById('uPickVisible').addEventListener('change', (e) => {
+      host.querySelectorAll('tr[data-urow]').forEach((tr) => {
+        if (tr.hidden || !byId.has(tr.dataset.urow)) return;
+        if (e.target.checked) picked.add(tr.dataset.urow); else picked.delete(tr.dataset.urow);
+      });
+      refreshPicked();
+    });
+    const postBulk = (payload) => window.api('/api/admin/users/bulk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    async function runBulk(action, extra) {
+      const ids = [...picked];
+      host.querySelectorAll('[data-bulk]').forEach((b) => { b.disabled = true; });
+      try {
+        const r = await postBulk({ action, ids, ...(extra || {}) });
+        const what = action === 'delete' ? 'মোছা হয়েছে' : action === 'activate' ? 'Active করা হয়েছে' : 'Inactive করা হয়েছে';
+        const sk = r.skipped || [];
+        const nEx = sk.filter((s) => s.reason === 'exams').length;
+        const nPay = sk.filter((s) => s.reason === 'payments').length;
+        const nQuran = sk.filter((s) => s.reason === 'quran').length;
+        let msg = `${bnN(r.done)} জনকে ${what}।`;
+        if (nEx) msg += ` পরীক্ষার রেকর্ড থাকায় ${bnN(nEx)} জন শিক্ষার্থীকে মোছা হয়নি।`;
+        if (nPay) msg += ` বেতনের রেকর্ড থাকায় ${bnN(nPay)} জন শিক্ষককে মোছা হয়নি।`;
+        if (nQuran) msg += ` কোরআন ক্লাসের হিসাব থাকায় ${bnN(nQuran)} জনকে মোছা হয়নি।`;
+        if (sk.length - nEx - nPay - nQuran > 0) msg += ` ${bnN(sk.length - nEx - nPay - nQuran)} জন বাদ গেছে।`;
+        window.toast(msg);
+        loadUsers();
+      } catch (ex) {
+        window.toast(ex.message, true);
+        refreshPicked();
+      }
+    }
+    // Every bulk action shows a summary box first; nothing happens until the
+    // admin presses the confirm button in that box (no native confirm(),
+    // which embedded browsers auto-dismiss). For delete, the server is asked
+    // first who has exam records (students) or salary records (teachers):
+    // those accounts are tied to their records in the database.
+    host.querySelectorAll('[data-bulk]').forEach((b) => b.addEventListener('click', () => openBulkConfirm(b.dataset.bulk)));
+    async function openBulkConfirm(action) {
+      const ids = [...picked];
+      if (!ids.length) return;
+      let exams = {}, payments = {}, quranRec = {};
+      if (action === 'delete') {
+        try {
+          const c = await postBulk({ action: 'check', ids });
+          exams = c.exams || {}; payments = c.payments || {}; quranRec = c.quran || {};
+        } catch (ex) { window.toast(ex.message, true); return; }
+      }
+      const withExams = ids.filter((id) => exams[id]);
+      const withPay = ids.filter((id) => payments[id]);
+      const withQuran = ids.filter((id) => quranRec[id] && !payments[id]);
+      const list = ids.slice(0, 60).map((id) => {
+        const u = byId.get(id);
+        return `<li><b>${esc(id)}</b> — ${esc(u ? u.name : '')} <span class="muted">(${roleBn(u && u.role)})</span></li>`;
+      }).join('') + (ids.length > 60 ? `<li class="muted">… আরও ${bnN(ids.length - 60)} জন</li>` : '');
+      let head;
+      if (action === 'delete') {
+        head = `<p><b style="color:#8c1d1d">সাবধান: অ্যাকাউন্ট মুছলে চিরতরে মুছে যায় — ফেরত আনা যায় না।</b><br>তাঁরা আর লগইন করতে পারবেন না। আবার দরকার হলে নতুন করে যোগ করতে হবে, আর তাঁরা নতুন পাসওয়ার্ড তৈরি করবেন। শুধু ঢোকা বন্ধ করতে চাইলে <b>Inactive</b> করাই ভালো — পরে এক চাপে আবার Active করা যায়।</p>`;
+        if (withExams.length) {
+          head += `<p style="padding:.5rem;border-radius:8px;background:rgba(140,29,29,.08)"><b>${bnN(withExams.length)} জন শিক্ষার্থীর পরীক্ষার খাতা ও নম্বর আছে।</b> ডাটাবেজে এই রেকর্ড অ্যাকাউন্টের সাথে বাঁধা, তাই অ্যাকাউন্ট মুছতে হলে তাঁদের খাতা, উত্তর, নম্বর আর খাতার ছবিও মুছে যাবে — ফলাফলের তালিকা ও শিটে তাঁদের নম্বর আর থাকবে না। ফলাফলের শিট দরকার হলে আগে নামিয়ে রাখুন।<br>
+            <label style="display:inline-flex;gap:.4rem;align-items:center;margin-top:.4rem"><input type="checkbox" id="bulkWithExams"> হ্যাঁ, এই ${bnN(withExams.length)} জনকে পরীক্ষার খাতা ও নম্বরসহ মুছুন</label><br>
+            <span class="muted">টিক না দিলে এই ${bnN(withExams.length)} জন বাদ থাকবেন, বাকিরা মুছবে।</span></p>`;
+        }
+        if (withPay.length) {
+          head += `<p class="muted">${bnN(withPay.length)} জন শিক্ষকের বেতনের রেকর্ড আছে — বেতনের হিসাব রাখতে তাঁদের মোছা হবে না (Inactive করতে পারেন)।</p>`;
+        }
+        if (withQuran.length) {
+          head += `<p class="muted">${bnN(withQuran.length)} জনের কোরআন ক্লাসের হিসাব/রুটিন আছে — তাঁদের মোছা হবে না (Inactive করতে পারেন)।</p>`;
+        }
+      } else if (action === 'deactivate') {
+        head = `<p><b>${bnN(ids.length)} জন Inactive হবেন</b> — তাঁরা আর লগইন করতে পারবেন না, এখন লগইন করা থাকলে বের হয়ে যাবেন। পরে Active করলে আগের মতোই লগইন করতে পারবেন (পাসওয়ার্ড ও নম্বর সব থাকে)।</p>`;
+      } else {
+        head = `<p><b>${bnN(ids.length)} জন Active হবেন</b> — তাঁরা আবার লগইন করতে পারবেন।</p>`;
+      }
+      const deleteCount = (withExamsOk) => ids.length - withPay.length - withQuran.length - (withExamsOk ? 0 : withExams.filter((id) => !payments[id] && !quranRec[id]).length);
+      const label = (withExamsOk) => (action === 'delete' ? `হ্যাঁ, ${bnN(deleteCount(withExamsOk))} জনকে চিরতরে মুছুন`
+        : action === 'deactivate' ? `হ্যাঁ, ${bnN(ids.length)} জনকে Inactive করুন` : `হ্যাঁ, ${bnN(ids.length)} জনকে Active করুন`);
+      confirmBox.innerHTML = `${head}<details${ids.length <= 15 ? ' open' : ''} style="background:#fff;color:#1d2b25;border:1px solid #d9cfb8;border-radius:8px;padding:.4rem .7rem"><summary style="color:#1d2b25;cursor:pointer;font-weight:600">কারা — তালিকা দেখুন (${bnN(ids.length)} জন)</summary><ul style="max-height:14rem;overflow:auto;margin:.4rem 0;color:#1d2b25">${list}</ul></details>
+        <div class="row" style="gap:.5rem;margin-top:.5rem"><button type="button" class="btn btn-sm" id="bulkYes" style="background:${action === 'activate' ? '' : '#8c1d1d'};color:${action === 'activate' ? '' : '#fff'}">${label(false)}</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="bulkNo">বাতিল</button></div>`;
+      confirmBox.hidden = false;
+      confirmBox.scrollIntoView({ block: 'nearest' });
+      const yes = document.getElementById('bulkYes');
+      const wx = document.getElementById('bulkWithExams');
+      const sync = () => {
+        const ok = !!(wx && wx.checked);
+        yes.textContent = label(ok);
+        yes.disabled = action === 'delete' && deleteCount(ok) === 0;
+      };
+      if (wx) wx.addEventListener('change', sync);
+      sync();
+      document.getElementById('bulkNo').addEventListener('click', hideConfirm);
+      yes.addEventListener('click', () => {
+        const extra = action === 'delete' ? { with_exam_data: !!(wx && wx.checked) } : {};
+        hideConfirm();
+        runBulk(action, extra);
+      });
+    }
+    // Per-row "মুছুন" for a student/teacher: the same safe flow as the bulk
+    // delete (checks exam/salary records first). Admin rows keep the old
+    // two-step button below.
+    host.querySelectorAll('tr[data-urow] [data-del-user]').forEach((b) => {
+      if (!byId.has(b.dataset.delUser)) return;
+      const nb = b.cloneNode(true); // drop the old two-step handler
+      b.replaceWith(nb);
+      nb.addEventListener('click', () => {
+        picked.clear(); picked.add(nb.dataset.delUser); refreshPicked();
+        openBulkConfirm('delete');
+      });
+    });
+    refreshPicked();
     if (window.applyExamLang) window.applyExamLang();
   }
 
@@ -906,7 +1191,7 @@
   async function loadImport() {
     const host = document.getElementById('tab-import');
     host.innerHTML = `<div class="card"><h3 data-i18n="admin.importTitle">শিক্ষার্থী আমদানি (Excel)</h3>
-      <p class="muted">Edufy থেকে শিক্ষার্থীর আইডি, নাম আর বর্ষ Excel ফাইলে ডাউনলোড করে এখানে আপলোড করুন। নমুনা ফাইল: <a href="/campus/assets/IOMBD_Student_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন। শিরোনাম বাংলায় বা ইংরেজিতে লেখা যায় (Edufy ID / আইডি, নাম / Name, বর্ষ / Class)।</p>
+      <p class="muted">Edufy থেকে শিক্ষার্থীর আইডি, নাম আর বর্ষ Excel ফাইলে ডাউনলোড করে এখানে আপলোড করুন। নমুনা ফাইল: <a href="/campus/assets/IOMBD_Student_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন। শিরোনাম বাংলায় বা ইংরেজিতে লেখা যায় (Edufy ID / আইডি, নাম / Name, বর্ষ / Class — বর্ষের ঘরে ১ম–৫ম বর্ষ অথবা কোরআন ক্লাস)। চাইলে <b>ইমেইল / Email</b> কলামও দিন — ঐচ্ছিক; ফাঁকা থাকলে আগের ইমেইল যেমন আছে থাকবে।</p>
       <p class="muted">নতুন শিক্ষার্থীর অ্যাকাউন্ট হবে <b>পাসওয়ার্ড ছাড়া</b> — সে প্রথম লগইনে নিজে পাসওয়ার্ড তৈরি করবে। আইডি আগেই থাকলে শুধু নাম আর বর্ষ আপডেট হবে — <b>পুরোনো পাসওয়ার্ডে হাত দেওয়া হবে না</b>।</p>
       <div class="row"><input type="file" id="stuFile" accept=".xlsx">
       <button class="btn btn-em btn-sm" id="stuUpload">${window.t('admin.upload')}</button></div>
@@ -923,6 +1208,7 @@
           <div class="field"><label data-i18n="admin.importYear">বর্ষ</label><select name="year">${bookYearOptions(1)}<option value="quran">কোরআন ক্লাস</option></select></div>
           <div class="field"><label data-i18n="admin.importPw">পাসওয়ার্ড</label><input name="password" id="singleStuPw" autocomplete="off"><p class="muted">${window.t('admin.importPwNote')}</p></div>
         </div>
+        <div class="field"><label for="singleStuEmail">ইমেইল <span class="muted">(ঐচ্ছিক)</span></label><input name="email" id="singleStuEmail" type="email" placeholder="name@example.com" autocomplete="off"><p class="muted">দিলে এই ঠিকানায় নোটিশ ও লগইনের তথ্য পাঠানো যাবে। পরে ব্যবহারকারী ট্যাব থেকেও যোগ বা বদলানো যায়।</p></div>
         <button class="btn btn-em" type="submit" data-i18n="admin.importCreateBtn">শিক্ষার্থী তৈরি করুন</button>
       </form>
       <div id="singleStuResult"></div>
@@ -970,14 +1256,16 @@
       const yearRaw = f.get('year');
       const year = yearRaw === 'quran' ? 'কোরআন ক্লাস' : window.yearName(Number(yearRaw));
       const password = String(f.get('password') || '').trim() || id;
+      const email = String(f.get('email') || '').trim();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { window.toast('সঠিক ইমেইল দিন (যেমন: name@example.com)।', true); return; }
       const out = document.getElementById('singleStuResult');
       if (!id) { window.toast(window.t('admin.importNeedId'), true); return; }
       if (!name) { window.toast(window.t('admin.importNeedName'), true); return; }
       try {
-        await window.api('/api/admin/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, name, role: 'student', year, password }) });
+        await window.api('/api/admin/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, name, role: 'student', year, password, ...(email ? { email } : {}) }) });
         out.innerHTML = `<div class="card" style="margin-top:12px">
           <h3>${window.t('admin.importCreated')}</h3>
-          <p><b>${esc(id)}</b> — ${esc(name)} (${esc(window.yearName(year))})</p>
+          <p><b>${esc(id)}</b> — ${esc(name)} (${esc(year)})${email ? ` · ${esc(email)}` : ''}</p>
           <p>${window.t('admin.importInitialPw')}: <b>${esc(password)}</b></p>
           <p class="muted">${window.t('admin.importCreatedNote')}</p>
         </div>`;
