@@ -988,17 +988,34 @@
     // (students) / teaching years and subjects (teachers), email, and
     // Active/Inactive. Several words = all must match. Bengali and English
     // digits are treated the same (২৭০০ = 2700); '১ম' also matches '1ম'.
+    // Bengali text can be stored two ways that look identical: e.g. 'য়' as
+    // one letter (U+09DF, common in Bijoy/Excel/Edufy data) or as য + nukta
+    // (U+09AF U+09BC, Avro). Same for ড়/ঢ়. NFKC turns both into one form;
+    // invisible joiners (ZWJ/ZWNJ), soft hyphens and non-breaking spaces are
+    // dropped too — so what the admin types always matches what is stored.
     const BN_DIG = '০১২৩৪৫৬৭৮৯';
-    const norm = (s) => String(s == null ? '' : s).toLowerCase()
+    const norm = (s) => String(s == null ? '' : s).normalize('NFKC').toLowerCase()
+      .replace(/[​-‍­﻿]/g, '')
       .replace(/[০-৯]/g, (c) => String(BN_DIG.indexOf(c)))
-      .replace(/\s+/g, ' ').trim();
-    const yearOf = (u) => (u.role === 'student' ? (window.yearTextToInt ? window.yearTextToInt(u.year) : null) : null);
-    const YEAR_TEXT = { '১ম বর্ষ': 1, '২য় বর্ষ': 2, '৩য় বর্ষ': 3, '৪র্থ বর্ষ': 4, '৫ম বর্ষ': 5 };
+      .replace(/[\s ]+/g, ' ').trim();
+    // Student year as 1–5 from the stored text ('২য় বর্ষ', '2য় বর্ষ', '2', …).
+    const yearNum = (text) => {
+      const t = norm(text);
+      const m = t.match(/[1-5]/);
+      if (m) return Number(m[0]);
+      const words = { 'প্রথম': 1, 'দ্বিতীয়': 2, 'তৃতীয়': 3, 'চতুর্থ': 4, 'পঞ্চম': 5 };
+      for (const [w, n] of Object.entries(words)) if (t.includes(norm(w))) return n;
+      return null;
+    };
     const haystack = new Map(d.users.map((u) => {
       const parts = [
         u.id, u.name, u.email,
         u.role === 'admin' ? 'অ্যাডমিন admin' : u.role === 'teacher' ? 'শিক্ষক teacher ওস্তাদ উস্তাদ' : 'শিক্ষার্থী ছাত্র ছাত্রী student',
         u.year, u.subject, (u.subjects || []).join(' '),
+        // Other ways to say the year: দ্বিতীয় বর্ষ, year 2, class 2.
+        u.role === 'student' && yearNum(u.year)
+          ? `${['', '১ম বর্ষ', '২য় বর্ষ', '৩য় বর্ষ', '৪র্থ বর্ষ', '৫ম বর্ষ'][yearNum(u.year)]} ${['', 'প্রথম', 'দ্বিতীয়', 'তৃতীয়', 'চতুর্থ', 'পঞ্চম'][yearNum(u.year)]} বর্ষ year ${yearNum(u.year)} class ${yearNum(u.year)}`
+          : '',
         (u.teaching_years || []).map((y) => (window.yearName ? window.yearName(y) : y) + ' ' + y).join(' '),
         u.active === false ? 'inactive ইনঅ্যাক্টিভ বন্ধ' : 'active অ্যাক্টিভ চালু',
         u.has_password ? 'পাসওয়ার্ড আছে' : 'পাসওয়ার্ড তৈরি হয়নি',
@@ -1013,7 +1030,7 @@
       if (act && (u.active === false ? '0' : '1') !== act) return false;
       if (yr) {
         const n = Number(yr);
-        const sy = u.role === 'student' ? (YEAR_TEXT[String(u.year || '').trim()] || yearOf(u)) : null;
+        const sy = u.role === 'student' ? yearNum(u.year) : null;
         const ty = u.role === 'teacher' ? (u.teaching_years || []) : [];
         if (sy !== n && !ty.includes(n)) return false;
       }
