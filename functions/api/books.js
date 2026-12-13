@@ -11,7 +11,7 @@
 // book name + download link only. The download URL is the direct-download
 // form (uc?export=download&id=...) stored at write time, so clicking it
 // starts the download at once.
-import { json, error, auth, yearTextToInt, yearIntToText } from './_lib/util.js';
+import { json, error, auth, yearTextToInt, yearIntToText, isQuranClass } from './_lib/util.js';
 
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -24,6 +24,10 @@ export async function onRequestGet(context) {
   let year = null;
   let where = '';
   const binds = [];
+  if (user.role === 'student' && isQuranClass(user.year)) {
+    // Quran-class students get Quran books via /api/student/quran only.
+    return json({ year: null, quran: true, books: [] });
+  }
   if (user.role === 'student') {
     // Students see only their own year (the ?year filter is ignored).
     year = yearTextToInt(user.year);

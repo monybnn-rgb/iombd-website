@@ -10,7 +10,7 @@
 // recordings: [{ id, book, year, year_name, class_date, youtube_link }] }
 // sorted by book, class_date DESC (newest first). No thumbnail, no image —
 // a recording is a date + a "রেকর্ড দেখুন" button that opens YouTube.
-import { json, error, auth, yearTextToInt, yearIntToText } from './_lib/util.js';
+import { json, error, auth, yearTextToInt, yearIntToText, isQuranClass } from './_lib/util.js';
 
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -24,6 +24,9 @@ export async function onRequestGet(context) {
   let year = null;
   const where = [];
   const binds = [];
+  if (user.role === 'student' && isQuranClass(user.year)) {
+    return json({ year: null, quran: true, books: [], recordings: [] });
+  }
   if (user.role === 'student') {
     // Students see only their own year (the ?year filter is ignored).
     year = yearTextToInt(user.year);

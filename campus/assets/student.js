@@ -24,7 +24,8 @@
   let booksLoaded = false;
   let recData = null; // { books, recordings } from GET /api/recordings
   let recLoaded = false;
-  let myRatings = {}; // { recording_id: { stars, comment } } — my own ratings, from GET /api/student/ratings
+  let myRatings = {};
+  let quranData = null; // কোরআন ক্লাস student: routine + teacher + books ONLY (never salary/fee) // { recording_id: { stars, comment } } — my own ratings, from GET /api/student/ratings
 
   function statusBadge(e) {
     if (e.status === 'open') return '<span class="badge badge-open">' + window.t('student.badgeOpen') + '</span>';
@@ -460,9 +461,51 @@
     });
   };
 
+
+  // কোরআন ক্লাস student panel: ONLY routine, class time, teacher name
+  // and book downloads. No salary/fee/due information exists here.
+  function renderQuranPanel() {
+    const host = document.getElementById('quranPanel');
+    if (!host || !quranData) return;
+    const d = quranData;
+    host.hidden = false;
+    ['liveClassCard','viewTabs','examList','bookList','recList','resultList'].forEach((id) => {
+      const el = document.getElementById(id); if (el) el.hidden = true;
+    });
+    document.querySelectorAll('main.exam-main > h2').forEach((el) => { el.hidden = true; });
+    const h1 = document.querySelector('main.exam-main > h1');
+    if (h1) { h1.removeAttribute('data-i18n'); h1.textContent = 'আসসালামু আলাইকুম, ' + (d.student ? d.student.name : ''); }
+    const lede = document.querySelector('main.exam-main > .lede');
+    if (lede) { lede.removeAttribute('data-i18n'); lede.textContent = 'কোরআন ক্লাস — আপনার ক্লাসের রুটিন, শিক্ষক ও বই ডাউনলোড।'; }
+    const routine = d.routine || [];
+    const books = d.books || [];
+    host.innerHTML = `
+      ${d.notice ? `<div class="card"><p style="color:#8c1d1d"><b>${esc(d.notice)}</b></p></div>` : ''}
+      <div class="card"><h3>আমার শিক্ষক</h3>
+        ${d.teacher ? `<p style="font-size:1.2rem"><b>${esc(d.teacher.name)}</b></p>
+        <p class="muted">কোরআন ক্লাস${d.start_date ? ' · ক্লাস শুরু ' + esc(window.fmtDay(d.start_date + 'T00:00:00Z')) : ''}</p>`
+        : '<p class="muted">এখনো শিক্ষক দেওয়া হয়নি — অফিসে যোগাযোগ করুন।</p>'}
+      </div>
+      <div class="card"><h3>আমার ক্লাসের রুটিন</h3>
+        ${routine.length ? routine.map((r) => `<div class="row between" style="padding:8px 0;border-bottom:1px dashed #ddd2b8">
+          <b>${esc(r.day_name)}</b><span class="badge badge-gold">${esc(window.routineTime(r))}</span></div>`).join('')
+        : '<p class="muted">এখনো রুটিন দেওয়া হয়নি — অফিস থেকে রুটিন তৈরি হলে এখানে দেখা যাবে।</p>'}
+      </div>
+      <div class="card"><h3>বই ডাউনলোড</h3>
+        ${books.length ? books.map((b) => `<div class="row between" style="padding:8px 0;border-bottom:1px dashed #ddd2b8">
+          <b>${esc(b.title)}</b>
+          <a class="btn btn-em btn-sm" href="${esc(b.download_url)}" target="_blank" rel="noopener">ডাউনলোড করুন</a></div>`).join('')
+        : '<p class="muted">এখনো বই দেওয়া হয়নি।</p>'}
+      </div>`;
+  }
+
   async function load() {
     bindTabs();
     window.renderPwCard();
+    try {
+      const q = await window.api('/api/student/quran');
+      if (q && q.quran) { quranData = q; renderQuranPanel(); return; }
+    } catch { /* fall through to the Alim panel */ }
     window.loadLiveClass();
     const examsEl = document.getElementById('examList');
     const resEl = document.getElementById('resultList');
@@ -501,6 +544,7 @@
   // — never wipe a half-typed password change. Books/recordings re-render
   // from their cache FIRST (instant), then refresh in the background.
   if (window.onExamLangChange) window.onExamLangChange(() => {
+    if (quranData) { renderQuranPanel(); const f2 = document.getElementById('pwForm'); if (!f2 || ![...f2.querySelectorAll('input')].some((i) => i.value)) window.renderPwCard(); return; }
     renderExams();
     loadResults();
     if (liveLoaded) refreshLiveClass();

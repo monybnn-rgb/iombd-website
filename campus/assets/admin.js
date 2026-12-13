@@ -23,7 +23,6 @@
   let detailExamId = null;
   let currentTab = 'exams'; // for the language listener
   let importPreview = null;
-  let uFilterState = null; // users-tab search, kept across table reloads
 
   function dtLocal(iso) {
     if (!iso) return '';
@@ -654,55 +653,20 @@
           <div class="field"><label>পাসওয়ার্ড — শিক্ষার্থীর জন্য খালি রাখা যায় (সে প্রথম লগইনে নিজে তৈরি করবে); শিক্ষক/অ্যাডমিনের জন্য আবশ্যক, কমপক্ষে ৬ অক্ষর</label><input name="password" minlength="6"></div>
         </div>
         <div class="grid2">
-          <div class="field" id="uYearWrap"><label>বর্ষ</label><select name="year"><option>১ম বর্ষ</option><option>২য় বর্ষ</option><option>৩য় বর্ষ</option><option>৪র্থ বর্ষ</option><option>৫ম বর্ষ</option></select></div>
+          <div class="field" id="uYearWrap"><label>বর্ষ</label><select name="year"><option>১ম বর্ষ</option><option>২য় বর্ষ</option><option>৩য় বর্ষ</option><option>৪র্থ বর্ষ</option><option>৫ম বর্ষ</option><option>কোরআন ক্লাস</option></select></div>
           <div class="field" id="uSubjectWrap" hidden><label data-i18n="admin.teacherSubjects">বিষয়সমূহ</label>
             <span id="uSubjBox">${subjCheckboxes(examSubjects, [])}</span>
             ${examSubjects.length ? '' : `<p class="muted" data-i18n="admin.noExamSubjects">এখনো কোনো পরীক্ষা তৈরি হয়নি — নিচে নতুন বিষয় লিখে যোগ করুন।</p>`}
             <span class="row"><input id="uSubjCustom" data-i18n-ph="admin.subjectAddPh" placeholder="নতুন বিষয় লিখুন…"> <button type="button" class="btn btn-ghost btn-sm" id="uSubjAdd" data-i18n="admin.subjectAdd">যোগ করুন</button></span></div>
         </div>
         <div class="field" id="uRateWrap" hidden><label data-i18n="admin.rateLabel">প্রতি ক্লাস বেতন (টাকা)</label><input name="per_class_rate" type="number" min="0" step="1" value="200"></div>
-        <div class="field" id="uEmailWrap"><label>ইমেইল (ঐচ্ছিক — নোটিশ ও লগইন তথ্য পাঠাতে)</label><input name="email" type="email" placeholder="name@example.com"></div>
+        <div class="field" id="uEmailWrap" hidden><label data-i18n="admin.emailLabel">ইমেইল (বেতনের ইমেইল যাবে)</label><input name="email" type="email" placeholder="name@example.com"></div>
         <button class="btn btn-em" type="submit">ব্যবহারকারী বানান</button>
       </form></div>
-      <div class="card" id="bulkCard"><h3>একসাথে অনেককে বাছাই করে কাজ করুন</h3>
-        <p class="muted">টেবিলের বাম পাশের ঘরে টিক দিয়ে, অথবা নিচের বোতাম দিয়ে শিক্ষার্থী/শিক্ষক বাছাই করুন — তারপর Active, Inactive বা মুছুন। অ্যাডমিন অ্যাকাউন্ট কখনো বাছাই হয় না।</p>
-        <div class="row" style="flex-wrap:wrap;gap:.4rem">
-          <button type="button" class="btn btn-ghost btn-sm" data-pick="students">সব শিক্ষার্থী বাছুন</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-pick="teachers">সব শিক্ষক বাছুন</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-pick="none">বাছাই বাতিল</button>
-        </div>
-        <div class="field" style="margin-top:.7rem">
-          <label for="uFilterText"><b>🔍 খুঁজুন</b> — নাম, ID, বর্ষ, বিষয়, ইমেইল, শিক্ষার্থী/শিক্ষক, Active/Inactive — যেকোনো কিছু লিখুন</label>
-          <input id="uFilterText" type="search" placeholder="যেমন: ২৭০০ · করিম · ২য় বর্ষ · কাফিয়া · inactive" style="width:100%" autocomplete="off">
-          <p class="muted" style="margin:.2rem 0 0">কয়েকটা শব্দ লিখলে সবগুলো মিলে এমনদের দেখাবে (যেমন: <b>২য় বর্ষ inactive</b>)। বাংলা বা ইংরেজি সংখ্যা — দুটোই চলে।</p>
-        </div>
-        <div class="row" style="flex-wrap:wrap;gap:.4rem;margin-top:.4rem;align-items:center">
-          <select id="uFilterRole" aria-label="ভূমিকা"><option value="">সবাই</option><option value="student">শুধু শিক্ষার্থী</option><option value="teacher">শুধু শিক্ষক</option><option value="admin">শুধু অ্যাডমিন</option></select>
-          <select id="uFilterYear" aria-label="বর্ষ"><option value="">সব বর্ষ</option>${[1, 2, 3, 4, 5].map((y) => `<option value="${y}">${window.yearName ? window.yearName(y) : y}</option>`).join('')}</select>
-          <select id="uFilterActive" aria-label="অবস্থা"><option value="">Active ও Inactive</option><option value="1">শুধু Active</option><option value="0">শুধু Inactive</option></select>
-          <button type="button" class="btn btn-ghost btn-sm" id="uFilterClear">খোঁজা মুছুন</button>
-        </div>
-        <p id="uShownCount" class="muted" style="margin:.4rem 0 0"></p>
-        <div class="row" style="flex-wrap:wrap;gap:.4rem;margin-top:.3rem">
-          <button type="button" class="btn btn-ghost btn-sm" data-pick="shown-add">➕ দেখানো সবাইকে বাছাইয়ে যোগ করুন</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-pick="shown-remove">➖ দেখানো সবাইকে বাছাই থেকে বাদ দিন</button>
-        </div>
-        <p id="bulkCount" style="margin:.6rem 0 .3rem;font-weight:600">কেউ বাছাই হয়নি।</p>
-        <div class="row" style="flex-wrap:wrap;gap:.4rem">
-          <button type="button" class="btn btn-em btn-sm" data-bulk="activate" disabled>✅ বাছাইকৃতদের Active করুন</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-bulk="deactivate" disabled>⛔ বাছাইকৃতদের Inactive করুন</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-bulk="delete" disabled style="color:#8c1d1d">🗑 বাছাইকৃতদের মুছুন</button>
-        </div>
-        <div id="bulkConfirm" hidden style="margin-top:.7rem;padding:.8rem;border:2px solid #8c1d1d;border-radius:10px;background:rgba(140,29,29,.06)"></div>
-      </div>
-      <div class="tbl-wrap"><table class="tbl card"><thead><tr><th><input type="checkbox" id="uPickVisible" title="এখন দেখানো সবাইকে বাছুন" aria-label="এখন দেখানো সবাইকে বাছুন"></th><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>অবস্থা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th data-i18n="admin.rateCol">বেতন/ক্লাস</th><th data-i18n="admin.emailLabel">ইমেইল</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
-      ${d.users.map((u) => `<tr data-urow="${esc(u.id)}" data-role="${esc(u.role)}" data-active="${u.active === false ? '0' : '1'}"${u.active === false ? ' style="opacity:.6"' : ''}>
-        <td>${u.role === 'admin' ? '' : `<input type="checkbox" data-pick-user="${esc(u.id)}" aria-label="${esc(u.id)} বাছুন">`}</td>
-        <td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td>
+      <div class="tbl-wrap"><table class="tbl card"><thead><tr><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th data-i18n="admin.rateCol">বেতন/ক্লাস</th><th data-i18n="admin.emailLabel">ইমেইল</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
+      ${d.users.map((u) => `<tr><td><b>${esc(u.id)}</b></td><td>${esc(u.name)}</td>
         <td>${u.role === 'admin' ? 'অ্যাডমিন' : u.role === 'teacher' ? 'শিক্ষক' : 'শিক্ষার্থী'}</td>
-        <td>${u.role === 'admin' ? '<span class="badge badge-done">সবসময় Active</span>'
-          : `<button type="button" class="btn btn-sm ${u.active === false ? 'btn-ghost' : 'btn-em'}" data-toggle-active="${esc(u.id)}" data-now="${u.active === false ? '0' : '1'}" title="${u.active === false ? 'চাপলে Active হবে — লগইন করতে পারবে' : 'চাপলে Inactive হবে — লগইন করতে পারবে না'}" style="white-space:nowrap">${u.active === false ? '⛔ Inactive' : '✅ Active'}</button>`}</td>
-        <td>${u.role === 'student' ? `<select data-year-user="${esc(u.id)}">${['১ম বর্ষ','২য় বর্ষ','৩য় বর্ষ','৪র্থ বর্ষ','৫ম বর্ষ'].map((y) => `<option ${y === u.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : esc(u.year || u.subject || '—')}</td>
+        <td>${u.role === 'student' ? `<select data-year-user="${esc(u.id)}">${['১ম বর্ষ','২য় বর্ষ','৩য় বর্ষ','৪র্থ বর্ষ','৫ম বর্ষ','কোরআন ক্লাস'].map((y) => `<option ${y === u.year ? 'selected' : ''}>${y}</option>`).join('')}</select>` : esc(u.year || u.subject || '—')}</td>
         <td>${u.role === 'teacher'
           ? `<span class="subjBox" data-subj-user="${esc(u.id)}">${[...new Set([...examSubjects, ...(u.subjects || [])])].map((s) => `<label style="white-space:nowrap"><input type="checkbox" data-subj="${esc(s)}" ${((u.subjects || []).includes(s)) ? 'checked' : ''}> ${esc(s)}</label>`).join(' ')}</span>
              <span class="row"><input data-subj-custom data-i18n-ph="admin.subjectAddPh" placeholder="নতুন বিষয় লিখুন…"> <button type="button" class="btn btn-ghost btn-sm" data-subj-add data-i18n="admin.subjectAdd">যোগ করুন</button></span>
@@ -714,7 +678,7 @@
         <td>${u.role === 'teacher'
           ? `<span class="row"><input type="number" min="0" step="1" value="${u.per_class_rate ?? 200}" data-rate-user="${esc(u.id)}" style="width:6.5em"> <span class="muted" data-rate-saved></span></span>`
           : '—'}</td>
-        <td>${u.role !== 'admin'
+        <td>${u.role === 'teacher'
           ? `<span class="row"><input type="email" value="${esc(u.email || '')}" data-email-user="${esc(u.id)}" placeholder="name@example.com" style="width:11em"> <span class="muted" data-email-saved></span></span>`
           : '—'}</td>
         <td>${u.has_password ? '<span class="badge badge-done">আছে ✓</span>' : '<span class="badge badge-closed">তৈরি হয়নি</span>'}</td>
@@ -727,7 +691,7 @@
       document.getElementById('uYearWrap').hidden = r !== 'student';
       document.getElementById('uSubjectWrap').hidden = r !== 'teacher';
       document.getElementById('uRateWrap').hidden = r !== 'teacher';
-      document.getElementById('uEmailWrap').hidden = r === 'admin';
+      document.getElementById('uEmailWrap').hidden = r !== 'teacher';
     });
     // Custom subject for the create form: adds a ticked checkbox to the
     // picker (so it is sent with the form); duplicates just tick the box.
@@ -758,7 +722,7 @@
         const r = f.get('per_class_rate');
         if (r !== '' && r !== null && r !== undefined) payload.per_class_rate = Number(r);
       }
-      if (payload.role !== 'admin') {
+      if (payload.role === 'teacher') {
         const em = String(f.get('email') || '').trim();
         if (em) payload.email = em;
       }
@@ -931,247 +895,6 @@
         window.toast('মোছা হয়েছে।'); loadUsers();
       } catch (ex) { window.toast(ex.message, true); }
     }));
-
-    // ---------- Active / Inactive switch (one user) ----------
-    // ✅ Active = may log in. ⛔ Inactive = cannot log in; an open session
-    // ends at once (server deletes it). Admin rows have no switch.
-    host.querySelectorAll('[data-toggle-active]').forEach((b) => b.addEventListener('click', async () => {
-      const id = b.dataset.toggleActive;
-      const makeActive = b.dataset.now === '0';
-      b.disabled = true;
-      try {
-        await window.api(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ active: makeActive }) });
-        window.toast(makeActive ? `${id} এখন Active — লগইন করতে পারবে।` : `${id} এখন Inactive — আর লগইন করতে পারবে না।`);
-        loadUsers();
-      } catch (ex) { b.disabled = false; window.toast(ex.message, true); }
-    }));
-
-    // ---------- bulk select + Active / Inactive / delete ----------
-    const people = d.users.filter((u) => u.role === 'student' || u.role === 'teacher');
-    const byId = new Map(people.map((u) => [u.id, u]));
-    const picked = new Set();
-    const roleBn = (r) => (r === 'teacher' ? 'শিক্ষক' : 'শিক্ষার্থী');
-    const bnN = (n) => (window.bnNum ? window.bnNum(n) : String(n).replace(/\d/g, (x) => '০১২৩৪৫৬৭৮৯'[x]));
-    const confirmBox = document.getElementById('bulkConfirm');
-    function hideConfirm() { confirmBox.hidden = true; confirmBox.innerHTML = ''; }
-    function refreshPicked() {
-      host.querySelectorAll('[data-pick-user]').forEach((cb) => { cb.checked = picked.has(cb.dataset.pickUser); });
-      let s = 0, t = 0;
-      picked.forEach((id) => { const u = byId.get(id); if (u && u.role === 'teacher') t++; else s++; });
-      document.getElementById('bulkCount').textContent = picked.size
-        ? `বাছাই করা হয়েছে: ${bnN(picked.size)} জন (শিক্ষার্থী ${bnN(s)}, শিক্ষক ${bnN(t)})`
-        : 'কেউ বাছাই হয়নি।';
-      host.querySelectorAll('[data-bulk]').forEach((b) => { b.disabled = picked.size === 0; });
-      hideConfirm();
-    }
-    host.querySelectorAll('[data-pick-user]').forEach((cb) => cb.addEventListener('change', () => {
-      if (cb.checked) picked.add(cb.dataset.pickUser); else picked.delete(cb.dataset.pickUser);
-      refreshPicked();
-    }));
-    host.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
-      const how = b.dataset.pick;
-      if (how === 'none') { picked.clear(); refreshPicked(); return; }
-      if (how === 'students') people.filter((u) => u.role === 'student').forEach((u) => picked.add(u.id));
-      if (how === 'teachers') people.filter((u) => u.role === 'teacher').forEach((u) => picked.add(u.id));
-      if (how === 'shown-add' || how === 'shown-remove') {
-        // Act on the rows the search is showing right now (admins never).
-        const shown = shownPeople();
-        if (!shown.length) { window.toast('এখন কেউ দেখানো হচ্ছে না — আগে খুঁজুন।', true); return; }
-        shown.forEach((id) => (how === 'shown-add' ? picked.add(id) : picked.delete(id)));
-        window.toast(how === 'shown-add' ? `দেখানো ${bnN(shown.length)} জন বাছাইয়ে যোগ হয়েছে।` : `দেখানো ${bnN(shown.length)} জন বাছাই থেকে বাদ গেছে।`);
-      }
-      refreshPicked();
-    }));
-
-    // ---------- search anything ----------
-    // One text box searches every field of a row: ID, name, role, year
-    // (students) / teaching years and subjects (teachers), email, and
-    // Active/Inactive. Several words = all must match. Bengali and English
-    // digits are treated the same (২৭০০ = 2700); '১ম' also matches '1ম'.
-    // Bengali text can be stored two ways that look identical: e.g. 'য়' as
-    // one letter (U+09DF, common in Bijoy/Excel/Edufy data) or as য + nukta
-    // (U+09AF U+09BC, Avro). Same for ড়/ঢ়. NFKC turns both into one form;
-    // invisible joiners (ZWJ/ZWNJ), soft hyphens and non-breaking spaces are
-    // dropped too — so what the admin types always matches what is stored.
-    const BN_DIG = '০১২৩৪৫৬৭৮৯';
-    const norm = (s) => String(s == null ? '' : s).normalize('NFKC').toLowerCase()
-      .replace(/[​-‍­﻿]/g, '')
-      .replace(/[০-৯]/g, (c) => String(BN_DIG.indexOf(c)))
-      .replace(/[\s ]+/g, ' ').trim();
-    // Student year as 1–5 from the stored text ('২য় বর্ষ', '2য় বর্ষ', '2', …).
-    const yearNum = (text) => {
-      const t = norm(text);
-      const m = t.match(/[1-5]/);
-      if (m) return Number(m[0]);
-      const words = { 'প্রথম': 1, 'দ্বিতীয়': 2, 'তৃতীয়': 3, 'চতুর্থ': 4, 'পঞ্চম': 5 };
-      for (const [w, n] of Object.entries(words)) if (t.includes(norm(w))) return n;
-      return null;
-    };
-    const haystack = new Map(d.users.map((u) => {
-      const parts = [
-        u.id, u.name, u.email,
-        u.role === 'admin' ? 'অ্যাডমিন admin' : u.role === 'teacher' ? 'শিক্ষক teacher ওস্তাদ উস্তাদ' : 'শিক্ষার্থী ছাত্র ছাত্রী student',
-        u.year, u.subject, (u.subjects || []).join(' '),
-        // Other ways to say the year: দ্বিতীয় বর্ষ, year 2, class 2.
-        u.role === 'student' && yearNum(u.year)
-          ? `${['', '১ম বর্ষ', '২য় বর্ষ', '৩য় বর্ষ', '৪র্থ বর্ষ', '৫ম বর্ষ'][yearNum(u.year)]} ${['', 'প্রথম', 'দ্বিতীয়', 'তৃতীয়', 'চতুর্থ', 'পঞ্চম'][yearNum(u.year)]} বর্ষ year ${yearNum(u.year)} class ${yearNum(u.year)}`
-          : '',
-        (u.teaching_years || []).map((y) => (window.yearName ? window.yearName(y) : y) + ' ' + y).join(' '),
-        u.active === false ? 'inactive ইনঅ্যাক্টিভ বন্ধ' : 'active অ্যাক্টিভ চালু',
-        u.has_password ? 'পাসওয়ার্ড আছে' : 'পাসওয়ার্ড তৈরি হয়নি',
-      ];
-      return [u.id, norm(parts.filter(Boolean).join(' | '))];
-    }));
-    function rowMatches(u) {
-      const role = document.getElementById('uFilterRole').value;
-      const yr = document.getElementById('uFilterYear').value;
-      const act = document.getElementById('uFilterActive').value;
-      if (role && u.role !== role) return false;
-      if (act && (u.active === false ? '0' : '1') !== act) return false;
-      if (yr) {
-        const n = Number(yr);
-        const sy = u.role === 'student' ? yearNum(u.year) : null;
-        const ty = u.role === 'teacher' ? (u.teaching_years || []) : [];
-        if (sy !== n && !ty.includes(n)) return false;
-      }
-      const q = norm(document.getElementById('uFilterText').value);
-      if (!q) return true;
-      const hay = haystack.get(u.id) || '';
-      // Keep "২য় বর্ষ" together as one phrase when typed together.
-      const words = q.match(/\d+\S*\s+বর্ষ|\S+/g) || [];
-      return words.every((w) => hay.includes(w));
-    }
-    function shownPeople() {
-      return [...host.querySelectorAll('tr[data-urow]')].filter((tr) => !tr.hidden && byId.has(tr.dataset.urow)).map((tr) => tr.dataset.urow);
-    }
-    function applyFilters() {
-      let shown = 0;
-      host.querySelectorAll('tr[data-urow]').forEach((tr) => {
-        const u = d.users.find((x) => x.id === tr.dataset.urow);
-        const ok = !!u && rowMatches(u);
-        tr.hidden = !ok;
-        if (ok) shown++;
-      });
-      document.getElementById('uPickVisible').checked = false;
-      uFilterState = {};
-      ['uFilterText', 'uFilterRole', 'uFilterYear', 'uFilterActive'].forEach((id) => { uFilterState[id] = document.getElementById(id).value; });
-      const filtering = document.getElementById('uFilterText').value.trim() || document.getElementById('uFilterRole').value
-        || document.getElementById('uFilterYear').value || document.getElementById('uFilterActive').value;
-      document.getElementById('uShownCount').textContent = filtering
-        ? `খোঁজার ফল: ${bnN(shown)} জন দেখানো হচ্ছে (মোট ${bnN(d.users.length)} জনের মধ্যে)`
-        : `মোট ${bnN(d.users.length)} জন দেখানো হচ্ছে`;
-    }
-    ['uFilterRole', 'uFilterYear', 'uFilterActive'].forEach((id) => document.getElementById(id).addEventListener('change', applyFilters));
-    document.getElementById('uFilterText').addEventListener('input', applyFilters);
-    document.getElementById('uFilterClear').addEventListener('click', () => {
-      ['uFilterText', 'uFilterRole', 'uFilterYear', 'uFilterActive'].forEach((id) => { document.getElementById(id).value = ''; });
-      applyFilters();
-    });
-    if (uFilterState) Object.entries(uFilterState).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.value = v; });
-    applyFilters();
-    document.getElementById('uPickVisible').addEventListener('change', (e) => {
-      host.querySelectorAll('tr[data-urow]').forEach((tr) => {
-        if (tr.hidden || !byId.has(tr.dataset.urow)) return;
-        if (e.target.checked) picked.add(tr.dataset.urow); else picked.delete(tr.dataset.urow);
-      });
-      refreshPicked();
-    });
-    const postBulk = (payload) => window.api('/api/admin/users/bulk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
-    async function runBulk(action, extra) {
-      const ids = [...picked];
-      host.querySelectorAll('[data-bulk]').forEach((b) => { b.disabled = true; });
-      try {
-        const r = await postBulk({ action, ids, ...(extra || {}) });
-        const what = action === 'delete' ? 'মোছা হয়েছে' : action === 'activate' ? 'Active করা হয়েছে' : 'Inactive করা হয়েছে';
-        const sk = r.skipped || [];
-        const nEx = sk.filter((s) => s.reason === 'exams').length;
-        const nPay = sk.filter((s) => s.reason === 'payments').length;
-        let msg = `${bnN(r.done)} জনকে ${what}।`;
-        if (nEx) msg += ` পরীক্ষার রেকর্ড থাকায় ${bnN(nEx)} জন শিক্ষার্থীকে মোছা হয়নি।`;
-        if (nPay) msg += ` বেতনের রেকর্ড থাকায় ${bnN(nPay)} জন শিক্ষককে মোছা হয়নি।`;
-        if (sk.length - nEx - nPay > 0) msg += ` ${bnN(sk.length - nEx - nPay)} জন বাদ গেছে।`;
-        window.toast(msg);
-        loadUsers();
-      } catch (ex) {
-        window.toast(ex.message, true);
-        refreshPicked();
-      }
-    }
-    // Every bulk action shows a summary box first; nothing happens until the
-    // admin presses the confirm button in that box (no native confirm(),
-    // which embedded browsers auto-dismiss). For delete, the server is asked
-    // first who has exam records (students) or salary records (teachers):
-    // those accounts are tied to their records in the database.
-    host.querySelectorAll('[data-bulk]').forEach((b) => b.addEventListener('click', () => openBulkConfirm(b.dataset.bulk)));
-    async function openBulkConfirm(action) {
-      const ids = [...picked];
-      if (!ids.length) return;
-      let exams = {}, payments = {};
-      if (action === 'delete') {
-        try {
-          const c = await postBulk({ action: 'check', ids });
-          exams = c.exams || {}; payments = c.payments || {};
-        } catch (ex) { window.toast(ex.message, true); return; }
-      }
-      const withExams = ids.filter((id) => exams[id]);
-      const withPay = ids.filter((id) => payments[id]);
-      const list = ids.slice(0, 60).map((id) => {
-        const u = byId.get(id);
-        return `<li><b>${esc(id)}</b> — ${esc(u ? u.name : '')} <span class="muted">(${roleBn(u && u.role)})</span></li>`;
-      }).join('') + (ids.length > 60 ? `<li class="muted">… আরও ${bnN(ids.length - 60)} জন</li>` : '');
-      let head;
-      if (action === 'delete') {
-        head = `<p><b style="color:#8c1d1d">সাবধান: অ্যাকাউন্ট মুছলে চিরতরে মুছে যায় — ফেরত আনা যায় না।</b><br>তাঁরা আর লগইন করতে পারবেন না। আবার দরকার হলে নতুন করে যোগ করতে হবে, আর তাঁরা নতুন পাসওয়ার্ড তৈরি করবেন। শুধু ঢোকা বন্ধ করতে চাইলে <b>Inactive</b> করাই ভালো — পরে এক চাপে আবার Active করা যায়।</p>`;
-        if (withExams.length) {
-          head += `<p style="padding:.5rem;border-radius:8px;background:rgba(140,29,29,.08)"><b>${bnN(withExams.length)} জন শিক্ষার্থীর পরীক্ষার খাতা ও নম্বর আছে।</b> ডাটাবেজে এই রেকর্ড অ্যাকাউন্টের সাথে বাঁধা, তাই অ্যাকাউন্ট মুছতে হলে তাঁদের খাতা, উত্তর, নম্বর আর খাতার ছবিও মুছে যাবে — ফলাফলের তালিকা ও শিটে তাঁদের নম্বর আর থাকবে না। ফলাফলের শিট দরকার হলে আগে নামিয়ে রাখুন।<br>
-            <label style="display:inline-flex;gap:.4rem;align-items:center;margin-top:.4rem"><input type="checkbox" id="bulkWithExams"> হ্যাঁ, এই ${bnN(withExams.length)} জনকে পরীক্ষার খাতা ও নম্বরসহ মুছুন</label><br>
-            <span class="muted">টিক না দিলে এই ${bnN(withExams.length)} জন বাদ থাকবেন, বাকিরা মুছবে।</span></p>`;
-        }
-        if (withPay.length) {
-          head += `<p class="muted">${bnN(withPay.length)} জন শিক্ষকের বেতনের রেকর্ড আছে — বেতনের হিসাব রাখতে তাঁদের মোছা হবে না (Inactive করতে পারেন)।</p>`;
-        }
-      } else if (action === 'deactivate') {
-        head = `<p><b>${bnN(ids.length)} জন Inactive হবেন</b> — তাঁরা আর লগইন করতে পারবেন না, এখন লগইন করা থাকলে বের হয়ে যাবেন। পরে Active করলে আগের মতোই লগইন করতে পারবেন (পাসওয়ার্ড ও নম্বর সব থাকে)।</p>`;
-      } else {
-        head = `<p><b>${bnN(ids.length)} জন Active হবেন</b> — তাঁরা আবার লগইন করতে পারবেন।</p>`;
-      }
-      const deleteCount = (withExamsOk) => ids.length - withPay.length - (withExamsOk ? 0 : withExams.length);
-      const label = (withExamsOk) => (action === 'delete' ? `হ্যাঁ, ${bnN(deleteCount(withExamsOk))} জনকে চিরতরে মুছুন`
-        : action === 'deactivate' ? `হ্যাঁ, ${bnN(ids.length)} জনকে Inactive করুন` : `হ্যাঁ, ${bnN(ids.length)} জনকে Active করুন`);
-      confirmBox.innerHTML = `${head}<details${ids.length <= 15 ? ' open' : ''} style="background:#fff;color:#1d2b25;border:1px solid #d9cfb8;border-radius:8px;padding:.4rem .7rem"><summary style="color:#1d2b25;cursor:pointer;font-weight:600">কারা — তালিকা দেখুন (${bnN(ids.length)} জন)</summary><ul style="max-height:14rem;overflow:auto;margin:.4rem 0;color:#1d2b25">${list}</ul></details>
-        <div class="row" style="gap:.5rem;margin-top:.5rem"><button type="button" class="btn btn-sm" id="bulkYes" style="background:${action === 'activate' ? '' : '#8c1d1d'};color:${action === 'activate' ? '' : '#fff'}">${label(false)}</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="bulkNo">বাতিল</button></div>`;
-      confirmBox.hidden = false;
-      confirmBox.scrollIntoView({ block: 'nearest' });
-      const yes = document.getElementById('bulkYes');
-      const wx = document.getElementById('bulkWithExams');
-      const sync = () => {
-        const ok = !!(wx && wx.checked);
-        yes.textContent = label(ok);
-        yes.disabled = action === 'delete' && deleteCount(ok) === 0;
-      };
-      if (wx) wx.addEventListener('change', sync);
-      sync();
-      document.getElementById('bulkNo').addEventListener('click', hideConfirm);
-      yes.addEventListener('click', () => {
-        const extra = action === 'delete' ? { with_exam_data: !!(wx && wx.checked) } : {};
-        hideConfirm();
-        runBulk(action, extra);
-      });
-    }
-    // Per-row "মুছুন" for a student/teacher: the same safe flow as the bulk
-    // delete (checks exam/salary records first). Admin rows keep the old
-    // two-step button below.
-    host.querySelectorAll('tr[data-urow] [data-del-user]').forEach((b) => {
-      if (!byId.has(b.dataset.delUser)) return;
-      const nb = b.cloneNode(true); // drop the old two-step handler
-      b.replaceWith(nb);
-      nb.addEventListener('click', () => {
-        picked.clear(); picked.add(nb.dataset.delUser); refreshPicked();
-        openBulkConfirm('delete');
-      });
-    });
-    refreshPicked();
     if (window.applyExamLang) window.applyExamLang();
   }
 
@@ -1183,7 +906,7 @@
   async function loadImport() {
     const host = document.getElementById('tab-import');
     host.innerHTML = `<div class="card"><h3 data-i18n="admin.importTitle">শিক্ষার্থী আমদানি (Excel)</h3>
-      <p class="muted">Edufy থেকে শিক্ষার্থীর আইডি, নাম আর বর্ষ Excel ফাইলে ডাউনলোড করে এখানে আপলোড করুন। নমুনা ফাইল: <a href="/campus/assets/IOMBD_Student_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন। শিরোনাম বাংলায় বা ইংরেজিতে লেখা যায় (Edufy ID / আইডি, নাম / Name, বর্ষ / Class)। চাইলে <b>ইমেইল / Email</b> কলামও দিন — ঐচ্ছিক; ফাঁকা থাকলে আগের ইমেইল যেমন আছে থাকবে।</p>
+      <p class="muted">Edufy থেকে শিক্ষার্থীর আইডি, নাম আর বর্ষ Excel ফাইলে ডাউনলোড করে এখানে আপলোড করুন। নমুনা ফাইল: <a href="/campus/assets/IOMBD_Student_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন। শিরোনাম বাংলায় বা ইংরেজিতে লেখা যায় (Edufy ID / আইডি, নাম / Name, বর্ষ / Class)।</p>
       <p class="muted">নতুন শিক্ষার্থীর অ্যাকাউন্ট হবে <b>পাসওয়ার্ড ছাড়া</b> — সে প্রথম লগইনে নিজে পাসওয়ার্ড তৈরি করবে। আইডি আগেই থাকলে শুধু নাম আর বর্ষ আপডেট হবে — <b>পুরোনো পাসওয়ার্ডে হাত দেওয়া হবে না</b>।</p>
       <div class="row"><input type="file" id="stuFile" accept=".xlsx">
       <button class="btn btn-em btn-sm" id="stuUpload">${window.t('admin.upload')}</button></div>
@@ -1197,10 +920,9 @@
           <div class="field"><label data-i18n="admin.importName">নাম</label><input name="name" required></div>
         </div>
         <div class="grid2">
-          <div class="field"><label data-i18n="admin.importYear">বর্ষ</label><select name="year">${bookYearOptions(1)}</select></div>
+          <div class="field"><label data-i18n="admin.importYear">বর্ষ</label><select name="year">${bookYearOptions(1)}<option value="quran">কোরআন ক্লাস</option></select></div>
           <div class="field"><label data-i18n="admin.importPw">পাসওয়ার্ড</label><input name="password" id="singleStuPw" autocomplete="off"><p class="muted">${window.t('admin.importPwNote')}</p></div>
         </div>
-        <div class="field"><label for="singleStuEmail">ইমেইল <span class="muted">(ঐচ্ছিক)</span></label><input name="email" id="singleStuEmail" type="email" placeholder="name@example.com" autocomplete="off"><p class="muted">দিলে এই ঠিকানায় নোটিশ ও লগইনের তথ্য পাঠানো যাবে। পরে ব্যবহারকারী ট্যাব থেকেও যোগ বা বদলানো যায়।</p></div>
         <button class="btn btn-em" type="submit" data-i18n="admin.importCreateBtn">শিক্ষার্থী তৈরি করুন</button>
       </form>
       <div id="singleStuResult"></div>
@@ -1245,18 +967,17 @@
       const f = new FormData(ev.target);
       const id = String(f.get('id') || '').trim();
       const name = String(f.get('name') || '').trim();
-      const year = Number(f.get('year'));
+      const yearRaw = f.get('year');
+      const year = yearRaw === 'quran' ? 'কোরআন ক্লাস' : window.yearName(Number(yearRaw));
       const password = String(f.get('password') || '').trim() || id;
-      const email = String(f.get('email') || '').trim();
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { window.toast('সঠিক ইমেইল দিন (যেমন: name@example.com)।', true); return; }
       const out = document.getElementById('singleStuResult');
       if (!id) { window.toast(window.t('admin.importNeedId'), true); return; }
       if (!name) { window.toast(window.t('admin.importNeedName'), true); return; }
       try {
-        await window.api('/api/admin/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, name, role: 'student', year: window.yearName(year), password, ...(email ? { email } : {}) }) });
+        await window.api('/api/admin/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, name, role: 'student', year, password }) });
         out.innerHTML = `<div class="card" style="margin-top:12px">
           <h3>${window.t('admin.importCreated')}</h3>
-          <p><b>${esc(id)}</b> — ${esc(name)} (${esc(window.yearName(year))})${email ? ` · ${esc(email)}` : ''}</p>
+          <p><b>${esc(id)}</b> — ${esc(name)} (${esc(window.yearName(year))})</p>
           <p>${window.t('admin.importInitialPw')}: <b>${esc(password)}</b></p>
           <p class="muted">${window.t('admin.importCreatedNote')}</p>
         </div>`;
@@ -1846,153 +1567,475 @@
     if (window.applyExamLang) window.applyExamLang();
   }
 
-  // ---------- salary tab (teacher pay per class) ----------
-  // Pay = (the teacher's class recordings in the period) x (their
-  // per-class rate). The office picks a teacher + a date range, sees the
-  // classes (each marked paid/unpaid), the unpaid count + total, and the
-  // unpaid summary by month; "Paid করুন" creates the payment record, and
-  // those classes stop showing as unpaid. The rate shown is the teacher's
-  // stored rate; changing it here changes ONLY this payment's rate — the
-  // teacher's stored rate is set in the Users tab. Paid history (all
-  // teachers, newest first) is at the bottom.
-  // State lives in JS variables (not just the inputs) so a language toggle
-  // re-render never loses what the office typed.
-  let salaryTeachers = null;
-  let salaryTeacherId = '';
-  let salaryFrom = '';
-  let salaryTo = '';
-  let salaryRate = 200;
-  let salaryDetailData = null;
-  let salaryAllPayments = null;
+  // ---------- salary tab: শিক্ষকের বেতন পরিচালনা ----------
+  // Two kinds of TEACHER pay only (student fees live in Taqwa IOMBD App;
+  // students never see any salary/fee data here):
+  //  (ক) কোরআন ক্লাসের শিক্ষক — monthly per assigned student, Due per
+  //      student-month, pay month-wise/partial, memo/invoice.
+  //  (খ) আলেম ক্লাসের শিক্ষক — per class from recordings, rate editable,
+  //      pay by class count or amount, oldest due classes first.
+  // A teacher may do BOTH (e.g. Hammad) — both sections work for the
+  // same teacher; totals combine. Data loads only when the tab opens.
+  let salSubTab = 'quran';
+  let salOverview = null;
+  let salTeachers = null;
+  let salQuranStudents = [];
+  let salQuranBooks = [];
+  let salTeacherId = '';
+  let salDetail = null; // /api/admin/salary?teacher_id=... (alim+quran+memos+routine)
+  let salSearch = '';
+  let salRoutineStudent = '';
+  let salRoutineRows = null;
 
-  function salaryMonthRange() {
-    const today = window.todayKey(); // Dhaka 'YYYY-MM-DD'
-    const y = today.slice(0, 4), m = today.slice(5, 7);
-    const last = new Date(Date.UTC(Number(y), Number(m), 0)).getUTCDate();
-    return { start: `${y}-${m}-01`, end: `${y}-${m}-${String(last).padStart(2, '0')}` };
+  const SAL_METHODS = ['বিকাশ', 'নগদ', 'ব্যাংক', 'রকেট', 'PhonePe', 'নগদ টাকা', 'অন্যান্য'];
+  function salMethodOptions() {
+    return SAL_METHODS.map((m) => `<option>${m}</option>`).join('');
   }
-  function salaryMonthLabel(monthKey) {
+  function salTeacherOptions(selected) {
+    const list = (salTeachers || []).filter((t) =>
+      !salSearch || t.name.includes(salSearch) || t.id.toLowerCase().includes(salSearch.toLowerCase()));
+    return `<option value="">শিক্ষক বেছে নিন…</option>` + list.map((t) =>
+      `<option value="${esc(t.id)}" ${t.id === selected ? 'selected' : ''}>${esc(t.name)} (${esc(t.id)})</option>`).join('');
+  }
+  function salDueBadge(due, paid) {
+    if (due > 0 && paid > 0) return '<span class="badge badge-gold">আংশিক</span>';
+    if (due > 0) return '<span class="badge badge-red">Due</span>';
+    return '<span class="badge badge-done">Paid ✓</span>';
+  }
+
+  async function loadSalaryTab() {
+    const host = document.getElementById('tab-salary');
     try {
-      return new Date(monthKey + '-01T00:00:00Z').toLocaleDateString('bn-BD', { timeZone: 'Asia/Dhaka', month: 'long', year: 'numeric' });
-    } catch { return monthKey; }
-  }
-  function salaryPayRow(p) {
-    return `<tr><td><b>${esc(p.teacher_name || p.teacher_id || '—')}</b>${p.teacher_id ? `<br><span class="muted">${esc(p.teacher_id)}</span>` : ''}</td>
-      <td>${esc(window.fmtDay(p.period_start + 'T00:00:00Z'))} — ${esc(window.fmtDay(p.period_end + 'T00:00:00Z'))}</td>
-      <td>${bn(p.class_count)}</td><td>${bn(p.rate)}</td><td><b>${bn(p.total)}</b></td>
-      <td>${esc(window.fmtDay(p.paid_at))}</td></tr>`;
-  }
-  function renderSalaryDetail() {
-    const d = salaryDetailData;
-    const box = document.getElementById('salDetail');
-    if (!box) return;
-    if (!d) {
-      box.innerHTML = salaryTeacherId ? `<p class="empty">${window.t('common.loading')}</p>` : '';
+      const [ov, tu, q, qb] = await Promise.all([
+        window.api('/api/admin/salary/overview'),
+        window.api('/api/admin/users?role=teacher'),
+        window.api('/api/admin/salary/quran'),
+        window.api('/api/admin/salary/quran/books'),
+      ]);
+      salOverview = ov;
+      salTeachers = (tu.users || []).filter((u) => u.role === 'teacher');
+      salQuranStudents = q.students || [];
+      salQuranBooks = qb.books || [];
+    } catch (ex) {
+      host.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
       return;
     }
-    const total = d.unpaid_count * salaryRate;
-    const unpaidMonths = d.unpaid_by_month.length
-      ? `<h3>${window.t('admin.salUnpaidSummary')}</h3><div class="tbl-wrap"><table class="tbl card"><thead><tr><th>${window.t('admin.salMonth')}</th><th>${window.t('admin.salClassCount')}</th><th>${window.t('admin.salTotal')}</th></tr></thead><tbody>
-        ${d.unpaid_by_month.map((m) => `<tr><td><b>${esc(salaryMonthLabel(m.month))}</b></td><td>${bn(m.count)}</td><td><b>${bn(m.amount)}</b></td></tr>`).join('')}
-        </tbody></table></div><p><b>${window.t('admin.salUnpaid')}: ${bn(d.unpaid_total.count)} ${window.t('admin.salClassCount')} · ${bn(d.unpaid_total.amount)} ${window.t('admin.salTotalCol')}</b></p>`
-      : `<p class="muted">${window.t('admin.salNoUnpaid')}</p>`;
-    box.innerHTML = `<div class="card"><p style="font-size:1.25rem">${esc(d.teacher.name)} · ${window.t('admin.salClassCount')}: <b>${bn(d.classes.length)}</b> · ${window.t('admin.salUnpaid')}: <b>${bn(d.unpaid_count)}</b> · ${window.t('admin.salPaid')}: <b>${bn(d.paid_count)}</b></p>
-      <p style="font-size:1.25rem">${window.t('admin.salTotal')}: <b>${bn(total)}</b> (${bn(d.unpaid_count)} × ${bn(salaryRate)})</p>
-      ${d.unpaid_count ? `<button class="btn btn-em" id="salPayBtn">${window.t('admin.salPayBtn')}</button>` : ''}</div>
-      <h3>${window.t('admin.salClasses')}</h3>
-      ${d.classes.length ? `<div class="tbl-wrap"><table class="tbl card"><thead><tr><th>${window.t('admin.salDateCol')}</th><th>${window.t('admin.salBookCol')}</th><th></th></tr></thead><tbody>
-        ${d.classes.map((c) => `<tr><td>${esc(window.fmtDay(c.class_date + 'T00:00:00Z'))}</td><td>${esc(c.book)}</td>
-        <td>${c.paid ? `<span class="badge badge-done">${window.t('admin.salPaid')}</span>` : `<span class="badge badge-closed">${window.t('admin.salUnpaid')}</span>`}</td></tr>`).join('')}
-        </tbody></table></div>` : `<p class="muted">${window.t('admin.salNoClasses')}</p>`}
-      ${unpaidMonths}`;
-    const payBtn = document.getElementById('salPayBtn');
-    if (payBtn) payBtn.addEventListener('click', async () => {
-      if (!confirm(`${window.t('admin.salPayConfirm')}\n${esc(d.teacher.name)} · ${salaryFrom} — ${salaryTo} · ${bn(d.unpaid_count)} ${window.t('admin.salClassCount')} · ${bn(total)}`)) return;
+    if (salTeacherId) await loadSalDetail();
+    renderSalaryTab();
+  }
+  async function loadSalDetail() {
+    if (!salTeacherId) { salDetail = null; return; }
+    try {
+      salDetail = await window.api(`/api/admin/salary?teacher_id=${encodeURIComponent(salTeacherId)}&from=0001-01-01&to=9999-12-31`);
+    } catch (ex) {
+      salDetail = null;
+      window.toast(ex.message, true);
+    }
+  }
+  async function refreshSalary() {
+    salOverview = await window.api('/api/admin/salary/overview');
+    const q = await window.api('/api/admin/salary/quran');
+    salQuranStudents = q.students || [];
+    await loadSalDetail();
+    renderSalaryTab();
+  }
+
+  function renderSalaryTab() {
+    const host = document.getElementById('tab-salary');
+    if (!host || !salOverview) return;
+    const t = salOverview.totals;
+    host.innerHTML = `<h2>💰 শিক্ষকের বেতন পরিচালনা</h2>
+      <p class="muted">শুধু শিক্ষকের বেতন — শিক্ষার্থীদের ফি এখানে নয়, তা Taqwa IOMBD App-এ পরিচালনা হয়।</p>
+      ${salOverview.notice ? `<div class="card"><p style="color:#8c1d1d"><b>${esc(salOverview.notice)}</b></p></div>` : ''}
+      <div class="sal-stats">
+        <div class="sal-stat"><small>মোট পরিশোধিত</small><b>৳${bn(t.paid_amount)}</b></div>
+        <div class="sal-stat due"><small>মোট বকেয়া (Due)</small><b>৳${bn(t.due_amount)}</b></div>
+        <div class="sal-stat"><small>কোরআন ক্লাস Due</small><b>৳${bn(t.quran_due)}</b></div>
+        <div class="sal-stat"><small>আলেম ক্লাস Due</small><b>৳${bn(t.alim_due)}</b></div>
+      </div>
+      <div class="subtabs">
+        <button type="button" data-sal-sub="quran" class="${salSubTab === 'quran' ? 'on' : ''}">কোরআন ক্লাসের শিক্ষক</button>
+        <button type="button" data-sal-sub="alim" class="${salSubTab === 'alim' ? 'on' : ''}">আলেম ক্লাসের শিক্ষক</button>
+      </div>
+      <div class="card">
+        <div class="grid2">
+          <div class="field"><label>শিক্ষক search করুন</label><input id="salSearch" value="${esc(salSearch)}" placeholder="নাম বা আইডি লিখুন…"></div>
+          <div class="field"><label>শিক্ষক</label><select id="salTeacher">${salTeacherOptions(salTeacherId)}</select></div>
+        </div>
+        ${salOverview.teachers.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>শিক্ষক</th><th>কোরআন Due</th><th>আলেম Due</th><th>মোট Due</th><th></th></tr></thead><tbody>
+          ${salOverview.teachers.filter((x) => !salSearch || x.name.includes(salSearch) || x.id.toLowerCase().includes(salSearch.toLowerCase())).map((x) => `<tr>
+            <td><b>${esc(x.name)}</b><br><span class="muted">${esc(x.id)}</span></td>
+            <td>৳${bn(x.quran.due_amount)}</td><td>৳${bn(x.alim.due_amount)}</td>
+            <td><b>৳${bn(x.due_amount)}</b></td>
+            <td>${salDueBadge(x.due_amount, x.paid_amount)}</td></tr>`).join('')}
+        </tbody></table></div>` : '<p class="muted">কোনো শিক্ষক নেই।</p>'}
+      </div>
+      <div id="salSection">${salSubTab === 'quran' ? salQuranHtml() : salAlimHtml()}</div>
+      <div id="salMemos">${salMemosHtml()}</div>`;
+    host.querySelectorAll('[data-sal-sub]').forEach((b) => b.addEventListener('click', () => {
+      salSubTab = b.dataset.salSub;
+      renderSalaryTab();
+    }));
+    const search = document.getElementById('salSearch');
+    search.addEventListener('input', () => {
+      salSearch = search.value;
+      const sel = document.getElementById('salTeacher');
+      sel.innerHTML = salTeacherOptions(salTeacherId);
+      // Re-render the overview table only on blur/enter to keep typing smooth.
+    });
+    search.addEventListener('change', renderSalaryTab);
+    document.getElementById('salTeacher').addEventListener('change', async (e) => {
+      salTeacherId = e.target.value;
+      await loadSalDetail();
+      renderSalaryTab();
+    });
+    if (salSubTab === 'quran') bindSalQuran();
+    else bindSalAlim();
+    bindSalMemos();
+    if (window.applyExamLang) window.applyExamLang();
+  }
+
+  function salMemosHtml() {
+    if (!salTeacherId) return '';
+    const memos = (salDetail && salDetail.memos) || [];
+    const old = (salDetail && salDetail.payments) || [];
+    return `<h3>আগের Memo / পেমেন্ট</h3>
+      ${memos.length ? memos.map((m) => `<div class="card">
+        <div class="row between"><div><b>${esc(m.memo_no)}</b> · ${m.kind === 'quran' ? 'কোরআন ক্লাস' : 'আলেম ক্লাস'}${m.method ? ` · ${esc(m.method)}` : ''}
+        <p class="muted">${esc(window.fmtDay(m.paid_at))} · বাকি Due ৳${bn(m.due_after)}</p></div>
+        <div style="text-align:right"><b>৳${bn(m.total_amount)}</b><br>
+        <button class="btn btn-ghost btn-sm" data-print-memo="${esc(m.id)}">Memo Download / Print</button></div></div>
+      </div>`).join('') : '<p class="muted">এখনো কোনো memo হয়নি।</p>'}
+      ${old.length ? `<h3>আগের পেমেন্ট (পুরোনো হিসাব)</h3><div class="tbl-wrap"><table class="tbl card"><thead><tr><th>সময়</th><th>ক্লাস</th><th>হার</th><th>মোট</th><th>পরিশোধের তারিখ</th></tr></thead><tbody>
+        ${old.map((p) => `<tr><td>${esc(window.fmtDay(p.period_start + 'T00:00:00Z'))} — ${esc(window.fmtDay(p.period_end + 'T00:00:00Z'))}</td><td>${bn(p.class_count)}</td><td>${bn(p.rate)}</td><td><b>${bn(p.total)}</b></td><td>${esc(window.fmtDay(p.paid_at))}</td></tr>`).join('')}
+      </tbody></table></div>` : ''}`;
+  }
+  function bindSalMemos() {
+    document.querySelectorAll('[data-print-memo]').forEach((b) => b.addEventListener('click', () => {
+      const memo = ((salDetail && salDetail.memos) || []).find((m) => m.id === b.dataset.printMemo);
+      if (memo) window.printSalaryMemo(memo);
+    }));
+  }
+
+  // ---- Quran section ----
+  function salQuranHtml() {
+    const q = salDetail && salDetail.quran;
+    const assignments = q ? q.assignments : [];
+    const detail = !salTeacherId
+      ? '<div class="card"><p class="muted">উপরে শিক্ষক বেছে নিলে তাঁর কোরআন শিক্ষার্থী, মাস অনুযায়ী Due/Paid আর পরিশোধের option আসবে।</p></div>'
+      : `<div class="card"><h3>${esc(salDetail.teacher.name)} — কোরআন ক্লাস</h3>
+        <p>শিক্ষার্থী: <b>${bn(q ? q.totals.students : 0)} জন</b> · পরিশোধিত: <b>৳${bn(q ? q.totals.paid_amount : 0)}</b> · বকেয়া: <b style="color:#b3261e">৳${bn(q ? q.totals.due_amount : 0)}</b></p>
+        ${assignments.length ? assignments.map((a) => `<div class="card">
+          <div class="row between"><div><b>${esc(a.student_name || a.student_id)}</b> <span class="muted">(${esc(a.student_id)})</span>
+          <p class="muted">শুরু: ${esc(window.fmtDay(a.start_date + 'T00:00:00Z'))}${a.end_date ? ` · শেষ: ${esc(window.fmtDay(a.end_date + 'T00:00:00Z'))}` : ''} · মাসিক ৳${bn(a.monthly_amount)}${a.pending_amount ? ` · আগামী মাস থেকে ৳${bn(a.pending_amount)}` : ''}</p></div>
+          ${salDueBadge(a.due_amount, a.paid_amount)}</div>
+          ${a.dues.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>মাস</th><th>প্রাপ্য</th><th>পরিশোধিত</th><th>বাকি</th><th></th><th></th></tr></thead><tbody>
+            ${a.dues.map((d) => `<tr><td>${esc(window.salMonthLabel(d.month))}</td><td>৳${bn(d.amount)}</td><td>৳${bn(d.paid_amount)}</td><td><b>৳${bn(d.remaining)}</b></td>
+              <td>${window.salBadge(d.status)}</td>
+              <td><button class="btn btn-ghost btn-sm" data-due-edit="${esc(d.id)}" data-due-amount="${d.amount}">টাকা বদলান</button></td></tr>`).join('')}
+          </tbody></table></div>` : '<p class="muted">এখনো কোনো মাসের হিসাব তৈরি হয়নি।</p>'}
+          <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
+            <input type="number" min="1" step="1" placeholder="নতুন মাসিক বেতন (আগামী মাস থেকে)" data-assign-amount="${esc(a.id)}" style="width:230px;padding:9px;border:1.5px solid #ddd2b8;border-radius:8px">
+            <button class="btn btn-ghost btn-sm" data-assign-amount-save="${esc(a.id)}">বেতন বদলান</button>
+            ${a.active
+              ? `<button class="btn btn-ghost btn-sm" data-assign-end="${esc(a.id)}" style="color:#8c1d1d">দায়িত্ব শেষ করুন</button>`
+              : `<button class="btn btn-ghost btn-sm" data-assign-reopen="${esc(a.id)}">আবার চালু করুন</button>`}
+          </div>
+        </div>`).join('') : '<p class="muted">এই শিক্ষকের দায়িত্বে এখনো কোনো কোরআন শিক্ষার্থী নেই — নিচে যোগ করুন।</p>'}
+        ${q && q.totals.due_amount > 0 ? `<form id="salQuranPayForm">
+          <div class="grid2">
+            <div class="field"><label>কত টাকা পরিশোধ করবেন</label><input name="amount" type="number" min="1" step="1" value="${q.totals.due_amount}" required></div>
+            <div class="field"><label>মাধ্যম</label><select name="method">${salMethodOptions()}</select></div>
+          </div>
+          <p class="muted">সবচেয়ে পুরোনো বকেয়া মাস থেকে আগে কাটা হবে। আংশিক টাকা দিলে বাকিটা Due থেকে যাবে।</p>
+          <button class="btn btn-gold" type="submit">Paid করুন ও Memo তৈরি করুন</button>
+        </form>` : ''}
+      </div>`;
+    return `${detail}
+    <div class="card"><h3>কোরআন শিক্ষার্থী যোগ করুন</h3>
+      <form id="salAssignForm">
+        <div class="field"><label>শিক্ষকের নাম select করুন</label><select name="teacher_id" required>${salTeacherOptions(salTeacherId)}</select></div>
+        <div class="field"><label>আগের শিক্ষার্থী বেছে নিন (কোরআন ক্লাস)</label>
+          <select name="student_id"><option value="">— নতুন শিক্ষার্থী নিচে লিখুন —</option>
+          ${salQuranStudents.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.id)})</option>`).join('')}</select></div>
+        <div class="grid2">
+          <div class="field"><label>নতুন শিক্ষার্থীর নাম</label><input name="new_name" placeholder="যেমন: মুসাব"></div>
+          <div class="field"><label>নতুন শিক্ষার্থীর ID (login-এর জন্য)</label><input name="new_id" placeholder="যেমন: Q-101"></div>
+        </div>
+        <div class="grid2">
+          <div class="field"><label>শ্রেণী / বর্ষ</label><select disabled><option>কোরআন ক্লাস</option></select></div>
+          <div class="field"><label>ক্লাস শুরুর তারিখ</label><input name="start_date" type="date" required></div>
+        </div>
+        <div class="field"><label>শিক্ষকের মাসিক বেতন (এই শিক্ষার্থীর জন্য, টাকা)</label>
+          <input name="monthly_amount" type="number" min="1" step="1" value="1000" required>
+          <p class="muted">যার যেমন — ৫০০ / ৭০০ / ১,০০০ / ১,৫০০। নতুন শিক্ষার্থী প্রথম login-এ নিজে password তৈরি করবেন।</p></div>
+        <button class="btn btn-em" type="submit">শিক্ষার্থী যোগ করুন</button>
+      </form>
+    </div>
+    <div class="card"><h3>কোরআন ক্লাসের রুটিন তৈরি</h3>
+      <div class="grid2">
+        <div class="field"><label>শিক্ষার্থীর নাম select করুন</label>
+          <select id="salRoutineStudent"><option value="">শিক্ষার্থী বেছে নিন…</option>
+          ${salQuranStudents.map((s) => `<option value="${esc(s.id)}" ${s.id === salRoutineStudent ? 'selected' : ''}>${esc(s.name)} (${esc(s.id)})</option>`).join('')}</select></div>
+        <div class="field"><label>শিক্ষক select করুন</label><select id="salRoutineTeacher">${salTeacherOptions(salTeacherId)}</select></div>
+      </div>
+      <p class="muted">সপ্তাহের কোন কোন দিন ক্লাস হবে — দিন select করে ঘণ্টা (12, 1, 2 … 11), মিনিট ও AM/PM select করুন। হাতে সময় লিখতে হবে না।</p>
+      <div id="salRoutineDays">${salRoutineDaysHtml()}</div>
+      <button class="btn btn-em" id="salRoutineSave" type="button">রুটিন সেভ করুন</button>
+    </div>
+    <div class="card"><h3>কোরআন ক্লাসের বই ডাউনলোড</h3>
+      <p class="muted">বই Google Drive-এ থাকে — এখানে শুধু নাম আর Drive link দিন। যেমন: নূরানী কায়দা, কোরআন শরীফ ১–১০ পারা, ১–১৫ পারা, ১৫–৩০ পারা। কোরআন ক্লাসের শিক্ষার্থীরাই শুধু দেখতে পাবেন।</p>
+      <form id="salQBookForm">
+        <div class="grid2">
+          <div class="field"><label>বইয়ের নাম</label><input name="title" required placeholder="যেমন: নূরানী কায়দা"></div>
+          <div class="field"><label>ক্রম (ছোট সংখ্যা আগে)</label><input name="sort_order" type="number" value="0"></div>
+        </div>
+        <div class="field"><label>Google Drive লিংক</label><input name="drive_link" required placeholder="https://drive.google.com/file/d/XXXX/view"></div>
+        <button class="btn btn-em" type="submit">বই যোগ করুন</button>
+      </form>
+      ${salQuranBooks.length ? salQuranBooks.map((b) => `<div class="row between" style="padding:8px 0;border-bottom:1px dashed #ddd2b8">
+        <div><b>${esc(b.title)}</b></div>
+        <div class="row" style="gap:6px"><a class="btn btn-ghost btn-sm" href="${esc(b.download_url)}" target="_blank" rel="noopener">ডাউনলোড লিংক</a>
+        <button class="btn btn-ghost btn-sm" data-qbook-del="${esc(b.id)}" style="color:#8c1d1d">মুছুন</button></div></div>`).join('')
+        : '<p class="muted">এখনো কোনো বই দেওয়া হয়নি — উপরে নাম ও Drive link দিয়ে যোগ করুন।</p>'}
+    </div>`;
+  }
+  function salRoutineDaysHtml() {
+    const byDay = new Map((salRoutineRows || []).map((r) => [r.day, r]));
+    const hours = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    return window.DAY_NAMES_BN.map((name, day) => {
+      const r = byDay.get(day);
+      const hour = r ? r.hour : 4, minute = r ? r.minute : 0, ampm = r ? r.ampm : 'PM';
+      return `<div class="routine-day">
+        <input type="checkbox" data-routine-on="${day}" ${r ? 'checked' : ''} aria-label="${name}">
+        <span class="day-name">${name}</span>
+        <select data-routine-hour="${day}">${hours.map((h) => `<option value="${h}" ${h === hour ? 'selected' : ''}>${h}</option>`).join('')}</select>
+        <select data-routine-minute="${day}">${[0, 15, 30, 45].map((m) => `<option value="${m}" ${m === minute ? 'selected' : ''}>:${String(m).padStart(2, '0')}</option>`).join('')}</select>
+        <select data-routine-ampm="${day}">${['AM', 'PM'].map((x) => `<option ${x === ampm ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      </div>`;
+    }).join('');
+  }
+  function bindSalQuran() {
+    const assignForm = document.getElementById('salAssignForm');
+    if (assignForm) assignForm.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const payload = {
+        teacher_id: f.get('teacher_id'),
+        start_date: f.get('start_date'),
+        monthly_amount: Number(f.get('monthly_amount')),
+      };
+      if (f.get('student_id')) payload.student_id = f.get('student_id');
+      else payload.new_student = { id: String(f.get('new_id') || '').trim(), name: String(f.get('new_name') || '').trim() };
       try {
-        const pd = await window.api('/api/admin/salary/pay', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ teacher_id: salaryTeacherId, period_start: salaryFrom, period_end: salaryTo, rate: salaryRate }) });
-        window.toast(pd && pd.email_status === 'sent' ? window.t('admin.salEmailSent') : pd && pd.email_status === 'no-email' ? window.t('admin.salEmailMissing') : pd && pd.email_status === 'failed' ? window.t('admin.salEmailFailed') : window.t('admin.salPaidOk'));
-        salaryDetailData = null;
-        await loadSalaryDetail();
-        salaryAllPayments = null;
-        await renderSalaryHistory();
+        await window.api('/api/admin/salary/quran', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+        window.toast('শিক্ষার্থী যোগ হয়েছে — মাসিক হিসাব তৈরি হয়েছে।');
+        salTeacherId = payload.teacher_id;
+        await refreshSalary();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    const payForm = document.getElementById('salQuranPayForm');
+    if (payForm) payForm.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      if (!confirm(`কোরআন ক্লাসের বেতন ৳${bn(Number(f.get('amount')))} পরিশোধ করা হয়েছে — নিশ্চিত?`)) return;
+      try {
+        const d = await window.api('/api/admin/salary/quran/pay', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ teacher_id: salTeacherId, amount: Number(f.get('amount')), method: f.get('method') }),
+        });
+        window.toast(d.email_status === 'sent' ? 'পেমেন্ট হয়েছে — Memo তৈরি হয়েছে, ইমেইল পাঠানো হয়েছে।'
+          : d.email_status === 'no-email' ? 'পেমেন্ট হয়েছে — Memo তৈরি হয়েছে (শিক্ষকের ইমেইল নেই)।'
+          : 'পেমেন্ট হয়েছে — Memo তৈরি হয়েছে, ইমেইল পাঠানো যায়নি।');
+        await refreshSalary();
+        if (d.memo) window.printSalaryMemo(d.memo);
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    document.querySelectorAll('[data-due-edit]').forEach((b) => b.addEventListener('click', async () => {
+      const val = prompt('এই মাসের প্রাপ্য টাকা কত হবে? (আংশিক মাস হলে কমিয়ে দিন)', b.dataset.dueAmount);
+      if (val === null) return;
+      try {
+        await window.api('/api/admin/salary/quran/due', {
+          method: 'PUT', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ due_id: b.dataset.dueEdit, amount: Number(val) }),
+        });
+        window.toast('এই মাসের টাকা বদলানো হয়েছে।');
+        await refreshSalary();
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
+    document.querySelectorAll('[data-assign-amount-save]').forEach((b) => b.addEventListener('click', async () => {
+      const input = document.querySelector(`[data-assign-amount="${b.dataset.assignAmountSave}"]`);
+      const val = Number(input && input.value);
+      if (!val) { window.toast('নতুন মাসিক বেতন লিখুন।', true); return; }
+      try {
+        await window.api(`/api/admin/salary/quran/${encodeURIComponent(b.dataset.assignAmountSave)}`, {
+          method: 'PUT', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ monthly_amount: val }),
+        });
+        window.toast('বেতন বদলানো হয়েছে — আগামী মাস থেকে কার্যকর হবে।');
+        await refreshSalary();
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
+    document.querySelectorAll('[data-assign-end]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('এই শিক্ষার্থীর দায়িত্ব শেষ করবেন? এই মাসের পর নতুন মাসের হিসাব আর তৈরি হবে না।')) return;
+      try {
+        await window.api(`/api/admin/salary/quran/${encodeURIComponent(b.dataset.assignEnd)}`, {
+          method: 'PUT', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ end_date: window.todayKey() }),
+        });
+        window.toast('দায়িত্ব শেষ করা হয়েছে।');
+        await refreshSalary();
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
+    document.querySelectorAll('[data-assign-reopen]').forEach((b) => b.addEventListener('click', async () => {
+      try {
+        await window.api(`/api/admin/salary/quran/${encodeURIComponent(b.dataset.assignReopen)}`, {
+          method: 'PUT', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ end_date: null }),
+        });
+        window.toast('দায়িত্ব আবার চালু হয়েছে।');
+        await refreshSalary();
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
+    const routineStudent = document.getElementById('salRoutineStudent');
+    if (routineStudent) routineStudent.addEventListener('change', async () => {
+      salRoutineStudent = routineStudent.value;
+      salRoutineRows = null;
+      if (salRoutineStudent) {
+        try {
+          const d = await window.api(`/api/admin/salary/quran/routine?student_id=${encodeURIComponent(salRoutineStudent)}`);
+          salRoutineRows = d.routine || [];
+          if (salRoutineRows.length) {
+            const tsel = document.getElementById('salRoutineTeacher');
+            if (tsel) tsel.value = salRoutineRows[0].teacher_id;
+          }
+        } catch (ex) { window.toast(ex.message, true); }
+      }
+      const box = document.getElementById('salRoutineDays');
+      if (box) box.innerHTML = salRoutineDaysHtml();
+    });
+    const routineSave = document.getElementById('salRoutineSave');
+    if (routineSave) routineSave.addEventListener('click', async () => {
+      const studentId = document.getElementById('salRoutineStudent').value;
+      const teacherId = document.getElementById('salRoutineTeacher').value;
+      if (!studentId || !teacherId) { window.toast('শিক্ষার্থী ও শিক্ষক বেছে নিন।', true); return; }
+      const days = window.DAY_NAMES_BN.map((_, day) => ({
+        day,
+        on: document.querySelector(`[data-routine-on="${day}"]`).checked,
+        hour: Number(document.querySelector(`[data-routine-hour="${day}"]`).value),
+        minute: Number(document.querySelector(`[data-routine-minute="${day}"]`).value),
+        ampm: document.querySelector(`[data-routine-ampm="${day}"]`).value,
+      }));
+      try {
+        const d = await window.api('/api/admin/salary/quran/routine', {
+          method: 'PUT', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ student_id: studentId, teacher_id: teacherId, days }),
+        });
+        salRoutineRows = d.routine || [];
+        window.toast('রুটিন সেভ হয়েছে — শিক্ষার্থী ও শিক্ষক দুজনেই দেখতে পাবেন।');
+        renderSalaryTab();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    const bookForm = document.getElementById('salQBookForm');
+    if (bookForm) bookForm.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      try {
+        const d = await window.api('/api/admin/salary/quran/books', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ title: f.get('title'), drive_link: f.get('drive_link'), sort_order: Number(f.get('sort_order') || 0) }),
+        });
+        salQuranBooks = d.books || [];
+        window.toast('বই যোগ হয়েছে।');
+        renderSalaryTab();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    document.querySelectorAll('[data-qbook-del]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('এই বইয়ের link মুছবেন? Drive-এর আসল ফাইল মোছা হবে না।')) return;
+      try {
+        const d = await window.api(`/api/admin/salary/quran/books/${encodeURIComponent(b.dataset.qbookDel)}`, { method: 'DELETE' });
+        salQuranBooks = d.books || [];
+        window.toast('বই মোছা হয়েছে।');
+        renderSalaryTab();
+      } catch (ex) { window.toast(ex.message, true); }
+    }));
+  }
+
+  // ---- Alim section ----
+  function salAlimHtml() {
+    if (!salTeacherId || !salDetail) {
+      return '<div class="card"><p class="muted">উপরে শিক্ষক বেছে নিলে তাঁর আলেম ক্লাস, Due ক্লাসের তালিকা আর পরিশোধের option আসবে। ক্লাস রেকর্ড upload করলেই (শিক্ষক ও বই select করে YouTube link submit) ক্লাস সংখ্যা ও প্রাপ্য টাকা automatic বেড়ে যাবে।</p></div>';
+    }
+    const d = salDetail;
+    const a = d.alim;
+    const dueClasses = (d.all_classes || []).filter((c) => c.remaining > 0);
+    return `<div class="card"><h3>${esc(d.teacher.name)} — আলেম ক্লাস</h3>
+      <div class="sal-stats">
+        <div class="sal-stat"><small>মোট ক্লাস</small><b>${bn(a.total_classes)}টি</b></div>
+        <div class="sal-stat"><small>Paid ক্লাস</small><b>${bn(a.paid_classes)}টি</b></div>
+        <div class="sal-stat due"><small>Due ক্লাস</small><b>${bn(a.due_classes)}টি</b></div>
+        <div class="sal-stat due"><small>বকেয়া টাকা</small><b>৳${bn(a.due_amount)}</b></div>
+      </div>
+      <form id="salRateForm"><div class="grid2">
+        <div class="field"><label>প্রতি ক্লাস বেতন (টাকা) — ২০০ বা ১৫০, edit করা যাবে</label>
+          <input name="rate" type="number" min="0" step="1" value="${d.teacher.rate}"></div>
+        <div class="field"><label>&nbsp;</label><button class="btn btn-ghost" type="submit">রেট সেভ করুন</button></div>
+      </div></form>
+      <h3>Due ক্লাসের তালিকা</h3>
+      ${dueClasses.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>তারিখ</th><th>বই</th><th>বাকি</th><th></th></tr></thead><tbody>
+        ${dueClasses.map((c) => `<tr><td>${esc(window.fmtDay(c.class_date + 'T00:00:00Z'))}</td><td>${esc(c.book)}</td>
+          <td><b>৳${bn(c.remaining)}</b>${c.paid_amount ? `<br><span class="muted">দেওয়া হয়েছে ৳${bn(c.paid_amount)}</span>` : ''}</td>
+          <td>${window.salBadge(c.status)}</td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="muted">কোনো বকেয়া ক্লাস নেই।</p>'}
+      ${a.due_amount > 0 ? `<form id="salAlimPayForm">
+        <div class="grid2">
+          <div class="field"><label>কয়টি ক্লাসের বেতন দেবেন</label><input name="class_count" type="number" min="1" step="1" placeholder="যেমন: ৮"></div>
+          <div class="field"><label>অথবা কত টাকা দেবেন</label><input name="amount" type="number" min="1" step="1" placeholder="যেমন: ১৬০০"></div>
+        </div>
+        <div class="field"><label>মাধ্যম</label><select name="method">${salMethodOptions()}</select></div>
+        <p class="muted">সবচেয়ে পুরোনো Due ক্লাস থেকে আগে কাটা হবে। যতগুলো ক্লাসের টাকা দেওয়া হবে ততগুলো কেটে যাবে, বাকি Due থাকবে।</p>
+        <button class="btn btn-gold" type="submit">Paid করুন ও Memo তৈরি করুন</button>
+      </form>` : ''}
+    </div>`;
+  }
+  function bindSalAlim() {
+    const rateForm = document.getElementById('salRateForm');
+    if (rateForm) rateForm.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const rate = Number(new FormData(ev.target).get('rate'));
+      try {
+        await window.api(`/api/admin/users/${encodeURIComponent(salTeacherId)}`, {
+          method: 'PUT', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ per_class_rate: rate }),
+        });
+        window.toast('রেট সেভ হয়েছে।');
+        salTeachers = null;
+        await loadSalaryTab();
+      } catch (ex) { window.toast(ex.message, true); }
+    });
+    const payForm = document.getElementById('salAlimPayForm');
+    if (payForm) payForm.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const payload = { teacher_id: salTeacherId, method: f.get('method') };
+      if (f.get('class_count')) payload.class_count = Number(f.get('class_count'));
+      else if (f.get('amount')) payload.amount = Number(f.get('amount'));
+      else { window.toast('কয়টি ক্লাস অথবা কত টাকা — যেকোনো একটা দিন।', true); return; }
+      if (!confirm('আলেম ক্লাসের বেতন পরিশোধ করা হয়েছে — নিশ্চিত?')) return;
+      try {
+        const d = await window.api('/api/admin/salary/alim/pay', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        window.toast(d.email_status === 'sent' ? 'পেমেন্ট হয়েছে — Memo তৈরি হয়েছে, ইমেইল পাঠানো হয়েছে।'
+          : d.email_status === 'no-email' ? 'পেমেন্ট হয়েছে — Memo তৈরি হয়েছে (শিক্ষকের ইমেইল নেই)।'
+          : 'পেমেন্ট হয়েছে — Memo তৈরি হয়েছে, ইমেইল পাঠানো যায়নি।');
+        await refreshSalary();
+        if (d.memo) window.printSalaryMemo(d.memo);
       } catch (ex) { window.toast(ex.message, true); }
     });
   }
-  async function renderSalaryHistory() {
-    const box = document.getElementById('salHistory');
-    if (!box) return;
-    if (!salaryAllPayments) {
-      try { salaryAllPayments = (await window.api('/api/admin/salary/payments')).payments || []; }
-      catch (ex) { box.innerHTML = `<p class="empty">${esc(ex.message)}</p>`; return; }
-    }
-    box.innerHTML = `<h3>${window.t('admin.salHistory')}</h3>
-      ${salaryAllPayments.length ? `<div class="tbl-wrap"><table class="tbl card"><thead><tr><th>${window.t('admin.salTeacher')}</th><th>${window.t('admin.salPeriodCol')}</th><th>${window.t('admin.salClassCount')}</th><th>${window.t('admin.salRateCol')}</th><th>${window.t('admin.salTotalCol')}</th><th>${window.t('admin.salPaidAtCol')}</th></tr></thead><tbody>
-      ${salaryAllPayments.map(salaryPayRow).join('')}</tbody></table></div>` : `<p class="muted">${window.t('admin.salNoHistory')}</p>`}`;
-  }
-  async function loadSalaryDetail() {
-    if (!salaryTeacherId) { salaryDetailData = null; renderSalaryDetail(); return; }
-    try {
-      const d = await window.api(`/api/admin/salary?teacher_id=${encodeURIComponent(salaryTeacherId)}&from=${encodeURIComponent(salaryFrom)}&to=${encodeURIComponent(salaryTo)}`);
-      salaryDetailData = d;
-      // The rate input follows the teacher's stored rate when the teacher
-      // changes; a rate the office typed for this payment is kept on a
-      // plain reload (only the teacher change resets it — see the select
-      // handler below).
-      renderSalaryDetail();
-    } catch (ex) {
-      salaryDetailData = null;
-      const box = document.getElementById('salDetail');
-      if (box) box.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
-    }
-  }
-  async function loadSalaryTab() {
-    const host = document.getElementById('tab-salary');
-    if (!salaryFrom || !salaryTo) { const r = salaryMonthRange(); salaryFrom = r.start; salaryTo = r.end; }
-    if (!salaryTeachers) {
-      try { salaryTeachers = (await window.api('/api/admin/users?role=teacher')).users || []; }
-      catch (ex) { host.innerHTML = `<p class="empty">${esc(ex.message)}</p>`; return; }
-    }
-    host.innerHTML = `<h2>${window.t('admin.salTitle')}</h2>
-      <div class="card"><p class="muted">${window.t('admin.salNote')}</p>
-      <div class="grid2">
-        <div class="field"><label>${window.t('admin.salTeacher')}</label>
-          <select id="salTeacher"><option value="">${window.t('admin.salPickTeacher')}</option>
-          ${salaryTeachers.map((t) => `<option value="${esc(t.id)}" ${t.id === salaryTeacherId ? 'selected' : ''}>${esc(t.name)} (${esc(t.id)})</option>`).join('')}</select></div>
-        <div class="field"><label>${window.t('admin.salRate')}</label>
-          <input id="salRate" type="number" min="0" step="1" value="${salaryRate}">
-          <p class="muted">${window.t('admin.salRateHint')}</p></div>
-      </div>
-      <div class="grid2">
-        <div class="field"><label>${window.t('admin.salFrom')}</label><input id="salFrom" type="date" value="${salaryFrom}"></div>
-        <div class="field"><label>${window.t('admin.salTo')}</label><input id="salTo" type="date" value="${salaryTo}"></div>
-      </div>
-      <button class="btn btn-em" id="salShow">${window.t('admin.salShow')}</button></div>
-      <div id="salDetail"></div>
-      <div id="salHistory"></div>`;
-    document.getElementById('salTeacher').addEventListener('change', async (e) => {
-      salaryTeacherId = e.target.value;
-      salaryDetailData = null;
-      if (salaryTeacherId) {
-        const t = salaryTeachers.find((x) => x.id === salaryTeacherId);
-        salaryRate = t && t.per_class_rate !== undefined && t.per_class_rate !== null ? t.per_class_rate : 200;
-        const rateInput = document.getElementById('salRate');
-        if (rateInput) rateInput.value = salaryRate;
-      }
-      renderSalaryDetail();
-      await loadSalaryDetail();
-    });
-    document.getElementById('salFrom').addEventListener('change', (e) => { salaryFrom = e.target.value; });
-    document.getElementById('salTo').addEventListener('change', (e) => { salaryTo = e.target.value; });
-    document.getElementById('salRate').addEventListener('input', (e) => {
-      const n = Number(e.target.value);
-      if (Number.isFinite(n) && n >= 0) { salaryRate = Math.floor(n); renderSalaryDetail(); }
-    });
-    document.getElementById('salShow').addEventListener('click', async () => { await loadSalaryDetail(); });
-    renderSalaryDetail();
-    if (salaryTeacherId && !salaryDetailData) await loadSalaryDetail();
-    await renderSalaryHistory();
-    if (window.applyExamLang) window.applyExamLang();
-  }
+
 
   // ---------- live class links tab (Google Meet, one link per year) ----------
   // The office sets one Meet link per year. Students see only their own

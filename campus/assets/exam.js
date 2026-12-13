@@ -162,6 +162,54 @@
     return `<span class="muted">${window.starsHtml(my.stars)} ${bn(my.stars)} / ${bn(5)}${c}</span>`;
   };
 
+
+  // ---------- teacher salary / Quran class helpers ----------
+  window.DAY_NAMES_BN = ['শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার'];
+  window.routineTime = function (r) {
+    return r.time || (r.hour + ':' + String(r.minute).padStart(2, '0') + ' ' + r.ampm);
+  };
+  window.salMonthLabel = function (monthKey) {
+    try {
+      return new Date(monthKey + '-01T00:00:00Z').toLocaleDateString('bn-BD', { timeZone: 'Asia/Dhaka', month: 'long', year: 'numeric' });
+    } catch { return monthKey; }
+  };
+  window.salBadge = function (status) {
+    if (status === 'paid') return '<span class="badge badge-done">Paid ✓</span>';
+    if (status === 'partial') return '<span class="badge badge-gold">আংশিক</span>';
+    return '<span class="badge badge-red">Due</span>';
+  };
+  // Printable salary memo/invoice (generated on demand, never stored).
+  window.salaryMemoHtml = function (memo) {
+    const kindBn = memo.kind === 'quran' ? 'কোরআন ক্লাস (মাসিক)' : 'আলেম ক্লাস (ক্লাসভিত্তিক)';
+    const rows = (memo.items || []).map((i) =>
+      `<tr><td>${esc(i.label)}${i.detail ? `<br><small>${esc(i.detail)}</small>` : ''}</td><td style="text-align:right">৳${bn(i.amount)}</td></tr>`).join('');
+    return `<div style="font-family:sans-serif;color:#1d2b25;max-width:640px;margin:0 auto;padding:20px">
+      <div style="text-align:center;border-bottom:2px solid #c9a227;padding-bottom:10px;margin-bottom:12px">
+        <div style="font-size:20px;font-weight:800;color:#0e4d33">ইসলামিক অনলাইন মাদ্রাসা বাংলাদেশ</div>
+        <div style="color:#7a6200;font-weight:700">শিক্ষকের বেতন পরিশোধের Memo</div>
+        <small>Memo নং: ${esc(memo.memo_no)} · তারিখ: ${esc(window.fmtDay(memo.paid_at))}</small>
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:15px">
+        <tr><td>শিক্ষক</td><td style="text-align:right"><b>${esc(memo.teacher_name || memo.teacher_id || '')}</b></td></tr>
+        <tr><td>ধরন</td><td style="text-align:right"><b>${kindBn}</b></td></tr>
+        ${memo.method ? `<tr><td>মাধ্যম</td><td style="text-align:right"><b>${esc(memo.method)}</b></td></tr>` : ''}
+        ${rows}
+        <tr style="border-top:2px solid #0e4d33"><td><b>মোট পরিশোধিত</b></td><td style="text-align:right"><b>৳${bn(memo.total_amount)}</b></td></tr>
+        <tr><td>বাকি (Due)</td><td style="text-align:right"><b>৳${bn(memo.due_after || 0)}</b></td></tr>
+      </table>
+      ${memo.note ? `<p>নোট: ${esc(memo.note)}</p>` : ''}
+      <p style="color:#555;font-size:13px">তলাবা ক্যাম্পাস · iombd.com · অফিস: 01647399303</p>
+    </div>`;
+  };
+  window.printSalaryMemo = function (memo) {
+    const w = window.open('', '_blank');
+    if (!w) { window.toast('Memo খুলতে পারলাম না — popup allow করুন।', true); return; }
+    w.document.write('<!doctype html><html lang="bn"><head><meta charset="utf-8"><title>' +
+      esc(memo.memo_no) + '</title></head><body>' + window.salaryMemoHtml(memo) +
+      '<script>window.onload=function(){window.print()}<\/script></body></html>');
+    w.document.close();
+  };
+
   let toastTimer = null;
   window.toast = function (msg, isErr) {
     let t = document.querySelector('.toast');

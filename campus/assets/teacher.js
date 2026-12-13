@@ -595,36 +595,71 @@
     const host = document.getElementById('salaryWrap');
     if (!host) return;
     const cm = d.current_month;
-    const curCard = cm.paid
-      ? `<div class="card"><p style="font-size:1.25rem">${window.t('teacher.salThisMonth')} (${esc(salaryMonthLabel(cm.month))}): <span class="badge badge-done">${window.t('teacher.salPaid')}</span></p>
-        <p class="muted">${window.t('teacher.salClasses')}: ${bn(cm.class_count)} · ${bn(cm.payment ? cm.payment.total : 0)} (${bn(cm.class_count)} × ${bn(d.teacher.rate)}) · ${esc(window.fmtDay(cm.payment.paid_at))}</p></div>`
-      : `<div class="card"><p style="font-size:1.25rem">${window.t('teacher.salThisMonth')} (${esc(salaryMonthLabel(cm.month))}): <b>${bn(cm.total)}</b></p>
-        <p class="muted">${window.t('teacher.salClasses')}: ${bn(cm.class_count)} · ${window.t('teacher.salUnpaid')}: ${bn(cm.unpaid_count)} · ${window.t('teacher.salRate')}: ${bn(d.teacher.rate)}</p></div>`;
-    const unpaid = d.unpaid_total.count
-      ? `<div class="card"><p style="font-size:1.25rem">${window.t('teacher.salUnpaidTotal')}: <b>${bn(d.unpaid_total.amount)}</b> (${bn(d.unpaid_total.count)} ${window.t('teacher.salClasses')})</p>
-        ${d.unpaid_by_month.map((m) => `<p>${esc(salaryMonthLabel(m.month))}: ${bn(m.count)} ${window.t('teacher.salClasses')} · <b>${bn(m.amount)}</b></p>`).join('')}</div>`
-      : `<p class="muted">${window.t('teacher.salNoUnpaid')}</p>`;
+    const profile = d.profile || { this_month_payable: cm.total, total_due: d.unpaid_total.amount, quran_due: 0, alim_due: d.unpaid_total.amount };
+    const head = `${d.notice ? `<div class="card"><p style="color:#8c1d1d"><b>${esc(d.notice)}</b></p></div>` : ''}
+      <div class="sal-stats">
+        <div class="sal-stat"><small>এই মাসে পাবেন (${esc(salaryMonthLabel(cm.month))})</small><b>৳${bn(profile.this_month_payable)}</b></div>
+        <div class="sal-stat due"><small>বকেয়া (Due)</small><b>৳${bn(profile.total_due)}</b></div>
+      </div>`;
+    // ---- Alim section (class-based) — shown when the teacher has classes ----
     const range = d.range;
-    const rangeHtml = `<h3>${window.t('teacher.salPeriod')} (${esc(window.fmtDay(range.from + 'T00:00:00Z'))} — ${esc(window.fmtDay(range.to + 'T00:00:00Z'))})</h3>
-      <div class="card"><p>${window.t('teacher.salClasses')}: <b>${bn(range.classes.length)}</b> · ${window.t('teacher.salUnpaid')}: <b>${bn(range.unpaid_count)}</b> · ${window.t('teacher.salTotal')}: <b>${bn(range.total)}</b> ${range.paid ? `<span class="badge badge-done">${window.t('teacher.salPaid')}</span>` : ''}</p></div>
-      ${range.classes.length ? `<div class="tbl-wrap"><table class="tbl card"><thead><tr><th>${window.t('admin.salDateCol')}</th><th>${window.t('admin.salBookCol')}</th><th></th></tr></thead><tbody>
+    const alimHtml = `<h3>আলেম ক্লাসের বেতন (ক্লাস অনুযায়ী)</h3>
+      <div class="card">
+        <p>মোট ক্লাস: <b>${bn(d.alim ? d.alim.total_classes : range.classes.length)}টি</b> · Paid: <b>${bn(d.alim ? d.alim.paid_classes : range.paid_count)}টি</b> · Due: <b>${bn(d.alim ? d.alim.due_classes : range.unpaid_count)}টি</b> · প্রতি ক্লাস: <b>৳${bn(d.teacher.rate)}</b></p>
+        <p>আলেম বকেয়া (সব মাস): <b style="color:#b3261e">৳${bn(profile.alim_due)}</b> (${bn(d.unpaid_total.count)} ক্লাস)</p>
+        ${d.unpaid_by_month.length ? d.unpaid_by_month.map((m) => `<p>${esc(salaryMonthLabel(m.month))}: ${bn(m.count)} ক্লাস · <b>৳${bn(m.amount)}</b></p>`).join('') : '<p class="muted">আলেম ক্লাসে কোনো বকেয়া নেই।</p>'}
+      </div>
+      <div class="card"><div class="grid2">
+        <div class="field"><label>${window.t('teacher.salFrom')}</label><input id="salTFrom" type="date" value="${salaryFrom}"></div>
+        <div class="field"><label>${window.t('teacher.salTo')}</label><input id="salTTo" type="date" value="${salaryTo}"></div>
+        </div><button class="btn btn-em btn-sm" id="salTShow">${window.t('teacher.salShow')}</button>
+        <p class="muted">${window.t('teacher.salPeriod')} (${esc(window.fmtDay(range.from + 'T00:00:00Z'))} — ${esc(window.fmtDay(range.to + 'T00:00:00Z'))}): ${bn(range.classes.length)} ক্লাস · বকেয়া ৳${bn(range.total)}</p>
+      </div>
+      ${range.classes.length ? `<div class="tbl-wrap"><table class="tbl card"><thead><tr><th>${window.t('admin.salDateCol')}</th><th>${window.t('admin.salBookCol')}</th><th>বাকি</th><th></th></tr></thead><tbody>
         ${range.classes.map((c) => `<tr><td>${esc(window.fmtDay(c.class_date + 'T00:00:00Z'))}</td><td>${esc(c.book)}</td>
-        <td>${c.paid ? `<span class="badge badge-done">${window.t('teacher.salPaid')}</span>` : `<span class="badge badge-closed">${window.t('teacher.salUnpaid')}</span>`}</td></tr>`).join('')}
+        <td>${c.remaining ? `<b>৳${bn(c.remaining)}</b>` : '—'}</td>
+        <td>${window.salBadge(c.status || (c.paid ? 'paid' : 'due'))}</td></tr>`).join('')}
         </tbody></table></div>` : `<p class="muted">${window.t('teacher.salNoClasses')}</p>`}`;
-    const history = `<h3>${window.t('teacher.salHistory')}</h3>` + (d.payments.length ? d.payments.map((p) => `<div class="card">
-      <div class="row between"><div><b>${esc(window.fmtDay(p.period_start + 'T00:00:00Z'))} — ${esc(window.fmtDay(p.period_end + 'T00:00:00Z'))}</b></div><b>${bn(p.total)}</b></div>
-      <p class="muted">${bn(p.class_count)} ${window.t('teacher.salClasses')} × ${bn(p.rate)} · ${esc(window.fmtDay(p.paid_at))}</p></div>`).join('') : `<p class="muted">${window.t('teacher.salNoHistory')}</p>`);
-    const form = `<div class="card"><div class="grid2">
-      <div class="field"><label>${window.t('teacher.salFrom')}</label><input id="salTFrom" type="date" value="${salaryFrom}"></div>
-      <div class="field"><label>${window.t('teacher.salTo')}</label><input id="salTTo" type="date" value="${salaryTo}"></div>
-      </div><button class="btn btn-em btn-sm" id="salTShow">${window.t('teacher.salShow')}</button></div>`;
-    host.innerHTML = curCard + unpaid + form + rangeHtml + history;
+    // ---- Quran section (student + month based) ----
+    const q = d.quran;
+    const routineByStudent = {};
+    (d.routine || []).forEach((r) => { (routineByStudent[r.student_id] = routineByStudent[r.student_id] || []).push(r); });
+    const quranHtml = q && q.assignments.length ? `<h3>কোরআন ক্লাসের বেতন (শিক্ষার্থী ও মাস অনুযায়ী)</h3>
+      <div class="card">
+        <p>শিক্ষার্থী: <b>${bn(q.totals.students)} জন</b> · এই মাসে পাবেন: <b>৳${bn(q.totals.this_month_amount)}</b> · কোরআন বকেয়া: <b style="color:#b3261e">৳${bn(q.totals.due_amount)}</b></p>
+      </div>
+      ${q.assignments.map((a) => `<div class="card">
+        <div class="row between"><div><b>${esc(a.student_name || a.student_id)}</b>
+        <p class="muted">মাসিক ৳${bn(a.monthly_amount)}${a.pending_amount ? ` · আগামী মাস থেকে ৳${bn(a.pending_amount)}` : ''}${a.end_date ? ` · দায়িত্ব শেষ ${esc(window.fmtDay(a.end_date + 'T00:00:00Z'))}` : ''}</p>
+        ${(routineByStudent[a.student_id] || []).length ? `<p class="muted">🕐 ${(routineByStudent[a.student_id]).map((r) => `${esc(r.day_name)} ${esc(window.routineTime(r))}`).join(' · ')}</p>` : ''}
+        </div>${a.due_amount > 0 ? (a.paid_amount > 0 ? '<span class="badge badge-gold">আংশিক</span>' : '<span class="badge badge-red">Due</span>') : '<span class="badge badge-done">Paid ✓</span>'}</div>
+        ${a.dues.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>মাস</th><th>প্রাপ্য</th><th>পরিশোধিত</th><th>বাকি</th><th></th></tr></thead><tbody>
+          ${a.dues.map((x) => `<tr><td>${esc(window.salMonthLabel(x.month))}</td><td>৳${bn(x.amount)}</td><td>৳${bn(x.paid_amount)}</td><td><b>৳${bn(x.remaining)}</b></td><td>${window.salBadge(x.status)}</td></tr>`).join('')}
+        </tbody></table></div>` : ''}
+      </div>`).join('')}` : '';
+    // ---- Memos + old payments ----
+    const memos = d.memos || [];
+    const memoHtml = `<h3>আগের Memo</h3>` + (memos.length ? memos.map((m) => `<div class="card">
+      <div class="row between"><div><b>${esc(m.memo_no)}</b> · ${m.kind === 'quran' ? 'কোরআন ক্লাস' : 'আলেম ক্লাস'}${m.method ? ` · ${esc(m.method)}` : ''}
+      <p class="muted">${esc(window.fmtDay(m.paid_at))} · বাকি Due ৳${bn(m.due_after)}</p></div>
+      <div style="text-align:right"><b>৳${bn(m.total_amount)}</b><br>
+      <button class="btn btn-ghost btn-sm" data-print-memo="${esc(m.id)}">Memo Download / Print</button></div></div>
+    </div>`).join('') : '<p class="muted">এখনো কোনো memo হয়নি।</p>');
+    const history = d.payments.length ? `<h3>${window.t('teacher.salHistory')} (পুরোনো হিসাব)</h3>` + d.payments.map((p) => `<div class="card">
+      <div class="row between"><div><b>${esc(window.fmtDay(p.period_start + 'T00:00:00Z'))} — ${esc(window.fmtDay(p.period_end + 'T00:00:00Z'))}</b></div><b>৳${bn(p.total)}</b></div>
+      <p class="muted">${bn(p.class_count)} ${window.t('teacher.salClasses')} × ৳${bn(p.rate)} · ${esc(window.fmtDay(p.paid_at))}</p></div>`).join('') : '';
+    host.innerHTML = head + alimHtml + quranHtml + memoHtml + history;
     document.getElementById('salTShow').addEventListener('click', async () => {
       salaryFrom = document.getElementById('salTFrom').value;
       salaryTo = document.getElementById('salTTo').value;
       await loadSalary(true);
     });
+    host.querySelectorAll('[data-print-memo]').forEach((b) => b.addEventListener('click', () => {
+      const memo = memos.find((m) => m.id === b.dataset.printMemo);
+      if (memo) { memo.teacher_name = d.teacher.name; window.printSalaryMemo(memo); }
+    }));
   }
+
 
   async function loadSalary(force) {
     const host = document.getElementById('salaryWrap');

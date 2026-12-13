@@ -18,7 +18,7 @@
 //       months do NOT appear in the unpaid views — only here. }
 // Dates are YYYY-MM-DD. from/to default to the current Dhaka month.
 import { json, error, auth } from '../_lib/util.js';
-import { validDate, salaryDetail, currentDhakaMonth } from '../_lib/salary.js';
+import { validDate, salaryDetail, currentDhakaMonth, quranForTeacher, getMemos, getRoutineForTeacher, salaryTablesReady, SALARY_MIGRATION_NOTICE } from '../_lib/salary.js';
 
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -44,7 +44,19 @@ export async function onRequestGet(context) {
   const curPayment = curPaid
     ? (curDetail.payments.find((p) => p.period_start <= cur.start && cur.end <= p.period_end) || null)
     : null;
+  const ready = await salaryTablesReady(env.EXAM_DB);
+  const quran = ready ? await quranForTeacher(env.EXAM_DB, me) : null;
+  const memos = ready ? await getMemos(env.EXAM_DB, me) : [];
+  const routine = ready ? await getRoutineForTeacher(env.EXAM_DB, me) : [];
   return json({
+    ready, notice: ready ? null : SALARY_MIGRATION_NOTICE,
+    quran, memos, routine, alim: range.alim,
+    profile: {
+      this_month_payable: (quran ? quran.totals.this_month_amount : 0) + curDetail.total + (curPaid ? (curPayment ? curPayment.total : 0) : 0),
+      total_due: range.unpaid_total.amount + (quran ? quran.totals.due_amount : 0),
+      quran_due: quran ? quran.totals.due_amount : 0,
+      alim_due: range.unpaid_total.amount,
+    },
     teacher: range.teacher,
     current_month: {
       month: cur.month, class_count: curClasses.length,

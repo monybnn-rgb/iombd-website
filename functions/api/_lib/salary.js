@@ -85,55 +85,375 @@ export async function getAllPayments(db) {
   return rows.results || [];
 }
 
-// The full salary picture for one teacher in one date range.
-// Returns null when the teacher does not exist (or is not a teacher).
-//   { teacher: { id, name, rate }, from, to,
-//     classes: [{ id, book, class_date, year, paid, payment_id }],
-//     unpaid_count, paid_count, total (unpaid x rate),
-//     unpaid_by_month: [{ month: 'YYYY-MM', count, amount }] — ALL unpaid
-//       classes for this teacher, not just the range, oldest month first.
-//     unpaid_total: { count, amount },
-//     payments: [publicPayment...] (this teacher's, newest first) }
-// paid_count counts the classes in the range already covered by a payment.
-// unpaid_by_month is what the "বকেয়া" (still owed) summary shows: if two
-// months are unpaid, both appear here with their own counts and amounts.
+// ---- salary module (2026-12-13): Quran monthly + Alim partial + memos ----
+// New tables (see campus/schema.sql): quran_assignments,
+// quran_monthly_dues, salary_memos, salary_memo_items. A memo item is
+// also the allocation record: kind 'alim_class' (ref_id = recording id)
+// or 'quran_due' (ref_id = due id), amount = taka allocated by that
+// payment. Old period payments (teacher_payments) still fully cover the
+// classes in their period and are never double-counted: allocations are
+// only ever made on classes NOT covered by a period payment.
+// Every read of the new tables is guarded: before the live migration the
+// tables may not exist, and the salary tab must show a notice instead of
+// crashing (salaryTablesReady / safe queries returning empty).
+
+export function validMonth(s) {
+  return typeof s === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
+}
+export function addMonths(month, n) {
+  const [y, m] = month.split('-').map(Number);
+  const t = y * 12 + (m - 1) + n;
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`;
+}
+// Inclusive list of 'YYYY-MM' from startMonth to endMonth (capped).
+export function monthList(startMonth, endMonth, cap = 240) {
+  const out = [];
+  let cur = startMonth;
+  while (cur <= endMonth && out.length < cap) { out.push(cur); cur = addMonths(cur, 1); }
+  return out;
+}
+// Months a Quran assignment owes for: start month .. min(end month,
+// throughMonth). A mid-month start still owes the start month (the
+// office overrides that month's amount for part-month cases).
+export function quranMonths(startDate, endDate, throughMonth) {
+  const startMonth = monthOf(startDate);
+  let last = throughMonth;
+  if (endDate && monthOf(endDate) < last) last = monthOf(endDate);
+  if (last < startMonth) return [];
+  return monthList(startMonth, last);
+}
+export function dueStatus(amount, paidAmount) {
+  if (paidAmount >= amount) return 'paid';
+  if (paidAmount > 0) return 'partial';
+  return 'due';
+}
+// Validate a positive whole-taka amount (Quran monthly / payment amount).
+export function validateAmount(d, label = 'টাকার পরিমাণ') {
+  const n = Number(d);
+  if (d === undefined || d === null || d === '' || !Number.isFinite(n) || !Number.isInteger(n) || n <= 0) {
+    return { ok: false, error: `${label} সঠিক টাকার অংকে দিন (যেমন: ১০০০)।` };
+  }
+  return { ok: true, value: n };
+}
+// Allocate `amount` taka oldest-first over items [{id, remaining}].
+// Returns [{id, amount}] — the last item may be partial. Pure.
+export function allocateOldest(items, amount) {
+  const out = [];
+  let left = amount;
+  for (const it of items) {
+    if (left <= 0) break;
+    if (!it.remaining || it.remaining <= 0) continue;
+    const take = Math.min(it.remaining, left);
+    out.push({ id: it.id, amount: take });
+    left -= take;
+  }
+  return out;
+}
+
+export async function salaryTablesReady(db) {
+  try {
+    await db.prepare('SELECT id FROM quran_assignments LIMIT 1').all();
+    await db.prepare('SELECT id FROM salary_memos LIMIT 1').all();
+    return true;
+  } catch { return false; }
+}
+export const SALARY_MIGRATION_NOTICE = 'বেতন পরিচালনার নতুন হিসাব এখনো চালু হয়নি — অফিসকে জানান (ডাটাবেজ আপডেট বাকি)।';
+
+// Memo items for one teacher (allocations). Empty before migration.
+export async function getMemoItems(db, teacherId) {
+  try {
+    const rows = await db.prepare(
+      'SELECT * FROM salary_memo_items WHERE teacher_id = ? ORDER BY created_at ASC'
+    ).bind(teacherId).all();
+    return rows.results || [];
+  } catch { return []; }
+}
+
+// Compute per-class pay state. recordings sorted oldest first.
+// A class covered by an old period payment is fully paid (paid_amount =
+// that payment's rate); otherwise paid_amount = memo allocations and
+// remaining = max(rate - paid_amount, 0) at the CURRENT rate.
+export function computeClasses(recordings, payments, memoItems, rate) {
+  const alloc = new Map();
+  for (const it of memoItems || []) {
+    if (it.kind !== 'alim_class') continue;
+    alloc.set(it.ref_id, (alloc.get(it.ref_id) || 0) + Number(it.amount || 0));
+  }
+  return (recordings || []).map((r) => {
+    const p = coveringPayment(payments, r.class_date);
+    if (p) {
+      return { id: r.id, book: r.book, class_date: r.class_date, year: r.year,
+        paid: true, status: 'paid', payment_id: p.id,
+        paid_amount: p.rate, remaining: 0, rate: p.rate };
+    }
+    const paidAmount = alloc.get(r.id) || 0;
+    const remaining = Math.max(rate - paidAmount, 0);
+    const status = remaining === 0 ? 'paid' : paidAmount > 0 ? 'partial' : 'due';
+    return { id: r.id, book: r.book, class_date: r.class_date, year: r.year,
+      paid: status === 'paid', status, payment_id: null,
+      paid_amount: paidAmount, remaining, rate };
+  });
+}
+export function alimTotals(classes, payments, memoItems) {
+  const memoPaid = (memoItems || []).filter((i) => i.kind === 'alim_class')
+    .reduce((t, i) => t + Number(i.amount || 0), 0);
+  const periodPaid = (payments || []).reduce((t, p) => t + Number(p.total || 0), 0);
+  return {
+    total_classes: classes.length,
+    paid_classes: classes.filter((c) => c.status === 'paid').length,
+    partial_classes: classes.filter((c) => c.status === 'partial').length,
+    due_classes: classes.filter((c) => c.remaining > 0).length,
+    payable_amount: classes.reduce((t, c) => t + c.remaining, 0),
+    paid_amount: periodPaid + memoPaid,
+    due_amount: classes.reduce((t, c) => t + c.remaining, 0),
+  };
+}
+
+// The full Alim salary picture for one teacher in one date range, plus
+// all-time totals. Returns null when the teacher does not exist.
+// Back-compat fields (unpaid_count/total/unpaid_by_month/unpaid_total/
+// payments) keep their old meaning, now partial-aware: unpaid = not
+// fully paid, amounts = remaining taka.
 export async function salaryDetail(db, teacherId, from, to) {
   const user = await db.prepare('SELECT * FROM users WHERE id = ?').bind(teacherId).first();
   if (!user || user.role !== 'teacher') return null;
   const rate = teacherRate(user);
   const payments = await getPayments(db, teacherId);
-  const inRange = await db.prepare(
-    `SELECT id, book, class_date, year FROM recordings
-     WHERE teacher_id = ? AND class_date >= ? AND class_date <= ? ORDER BY class_date ASC`
-  ).bind(teacherId, from, to).all();
-  const classes = (inRange.results || []).map((r) => {
-    const p = coveringPayment(payments, r.class_date);
-    return { id: r.id, book: r.book, class_date: r.class_date, year: r.year, paid: !!p, payment_id: p ? p.id : null };
-  });
-  const unpaidInRange = classes.filter((c) => !c.paid);
-  // All unpaid classes (every period, not just the range) for the summary.
+  const memoItems = await getMemoItems(db, teacherId);
   const allRecs = await db.prepare(
-    'SELECT id, book, class_date, year FROM recordings WHERE teacher_id = ? ORDER BY class_date ASC'
+    'SELECT id, book, class_date, year FROM recordings WHERE teacher_id = ? ORDER BY class_date ASC, id ASC'
   ).bind(teacherId).all();
+  const allClasses = computeClasses(allRecs.results || [], payments, memoItems, rate);
+  const classes = allClasses.filter((c) => c.class_date >= from && c.class_date <= to);
+  const dueInRange = classes.filter((c) => c.remaining > 0);
   const byMonth = new Map();
-  for (const r of (allRecs.results || [])) {
-    if (coveringPayment(payments, r.class_date)) continue;
-    const m = monthOf(r.class_date);
-    byMonth.set(m, (byMonth.get(m) || 0) + 1);
+  for (const c of allClasses) {
+    if (c.remaining <= 0) continue;
+    const m = monthOf(c.class_date);
+    const cur = byMonth.get(m) || { month: m, count: 0, amount: 0 };
+    cur.count += 1; cur.amount += c.remaining;
+    byMonth.set(m, cur);
   }
-  const unpaidByMonth = [...byMonth.entries()]
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([month, count]) => ({ month, count, amount: count * rate }));
-  const unpaidTotal = unpaidByMonth.reduce((t, m) => ({ count: t.count + m.count, amount: t.amount + m.amount }), { count: 0, amount: 0 });
+  const unpaidByMonth = [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month));
+  const unpaidTotal = unpaidByMonth.reduce(
+    (t, m) => ({ count: t.count + m.count, amount: t.amount + m.amount }), { count: 0, amount: 0 });
   return {
     teacher: { id: user.id, name: user.name, rate },
     from, to, classes,
-    unpaid_count: unpaidInRange.length,
-    paid_count: classes.length - unpaidInRange.length,
-    total: unpaidInRange.length * rate,
+    unpaid_count: dueInRange.length,
+    paid_count: classes.length - dueInRange.length,
+    total: dueInRange.reduce((t, c) => t + c.remaining, 0),
     unpaid_by_month: unpaidByMonth,
     unpaid_total: unpaidTotal,
+    alim: alimTotals(allClasses, payments, memoItems),
+    all_classes: allClasses,
     payments: payments.map((p) => publicPayment(p, user.name)),
+  };
+}
+
+// ---- Quran assignments + monthly dues ----
+export function assignmentAmountForMonth(a, month) {
+  if (a.pending_amount && a.pending_from_month && month >= a.pending_from_month) {
+    return Number(a.pending_amount);
+  }
+  return Number(a.monthly_amount);
+}
+// Materialise due rows up to throughMonth (default: current Dhaka
+// month). INSERT OR IGNORE on UNIQUE(assignment_id, month) makes this
+// idempotent and never rewrites an existing (possibly paid/overridden)
+// month.
+export async function ensureQuranDues(db, assignment, throughMonth) {
+  const through = throughMonth || currentDhakaMonth().month;
+  const months = quranMonths(assignment.start_date, assignment.end_date, through);
+  for (const month of months) {
+    await db.prepare(
+      `INSERT OR IGNORE INTO quran_monthly_dues
+       (id, assignment_id, teacher_id, student_id, month, amount, paid_amount, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 0, ?)`
+    ).bind(uid(), assignment.id, assignment.teacher_id, assignment.student_id,
+      month, assignmentAmountForMonth(assignment, month), nowIso()).run();
+  }
+  return months;
+}
+export function publicDue(d) {
+  const amount = Number(d.amount), paid = Number(d.paid_amount || 0);
+  return {
+    id: d.id, assignment_id: d.assignment_id, teacher_id: d.teacher_id,
+    student_id: d.student_id, student_name: d.student_name || null,
+    month: d.month, amount, paid_amount: paid,
+    remaining: Math.max(amount - paid, 0),
+    status: dueStatus(amount, paid),
+  };
+}
+export function publicAssignment(a, dues) {
+  const list = (dues || []).map(publicDue);
+  return {
+    id: a.id, teacher_id: a.teacher_id, student_id: a.student_id,
+    student_name: a.student_name || null,
+    start_date: a.start_date, end_date: a.end_date || null,
+    monthly_amount: Number(a.monthly_amount),
+    pending_amount: a.pending_amount ? Number(a.pending_amount) : null,
+    pending_from_month: a.pending_from_month || null,
+    active: !a.end_date,
+    dues: list,
+    paid_amount: list.reduce((t, d) => t + d.paid_amount, 0),
+    due_amount: list.reduce((t, d) => t + d.remaining, 0),
+  };
+}
+// One teacher's Quran picture (assignments + dues + totals), or null
+// before migration.
+export async function quranForTeacher(db, teacherId) {
+  if (!(await salaryTablesReady(db))) return null;
+  const rows = await db.prepare(
+    `SELECT a.*, u.name AS student_name FROM quran_assignments a
+     LEFT JOIN users u ON u.id = a.student_id
+     WHERE a.teacher_id = ? ORDER BY a.start_date ASC, a.created_at ASC`
+  ).bind(teacherId).all();
+  const assignments = [];
+  for (const a of rows.results || []) {
+    await ensureQuranDues(db, a);
+    const dues = await db.prepare(
+      `SELECT d.*, u.name AS student_name FROM quran_monthly_dues d
+       LEFT JOIN users u ON u.id = d.student_id
+       WHERE d.assignment_id = ? ORDER BY d.month ASC`
+    ).bind(a.id).all();
+    assignments.push(publicAssignment(a, dues.results || []));
+  }
+  const allDues = assignments.flatMap((a) => a.dues);
+  return {
+    assignments,
+    totals: {
+      students: assignments.filter((a) => a.active).length,
+      paid_amount: allDues.reduce((t, d) => t + d.paid_amount, 0),
+      due_amount: allDues.reduce((t, d) => t + d.remaining, 0),
+      due_months: allDues.filter((d) => d.remaining > 0).length,
+      this_month_amount: allDues.filter((d) => d.month === currentDhakaMonth().month)
+        .reduce((t, d) => t + d.amount, 0),
+      this_month_due: allDues.filter((d) => d.month === currentDhakaMonth().month)
+        .reduce((t, d) => t + d.remaining, 0),
+    },
+  };
+}
+
+// ---- memos ----
+export function publicMemo(m, items) {
+  return {
+    id: m.id, memo_no: m.memo_no, teacher_id: m.teacher_id,
+    teacher_name: m.teacher_name || null, kind: m.kind,
+    total_amount: Number(m.total_amount), due_after: Number(m.due_after || 0), method: m.method || null,
+    note: m.note || null, paid_at: m.paid_at, paid_by: m.paid_by || null,
+    items: (items || []).map((i) => ({
+      id: i.id, kind: i.kind, ref_id: i.ref_id, label: i.label,
+      month: i.month || null, amount: Number(i.amount),
+      detail: i.detail || null,
+    })),
+  };
+}
+// Create a memo + its allocation items atomically (D1 batch when
+// available). memo_no: IOMBD-SAL-YYYY-NNNN, sequential per year.
+export async function createMemo(db, { teacherId, kind, items, dueAfter, paidBy, note, method }) {
+  const total = items.reduce((t, i) => t + i.amount, 0);
+  const year = currentDhakaMonth().month.slice(0, 4);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const cnt = await db.prepare(
+      'SELECT COUNT(*) AS n FROM salary_memos WHERE memo_no LIKE ?'
+    ).bind(`IOMBD-SAL-${year}-%`).first();
+    const memoNo = `IOMBD-SAL-${year}-${String(Number(cnt?.n || 0) + 1 + attempt).padStart(4, '0')}`;
+    const id = uid();
+    const paidAt = nowIso();
+    const stmts = [
+      db.prepare(
+        `INSERT INTO salary_memos (id, memo_no, teacher_id, kind, total_amount, due_after, method, note, paid_at, paid_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(id, memoNo, teacherId, kind, total, dueAfter || 0, method || null, note || null, paidAt, paidBy || null),
+      ...items.map((i) => db.prepare(
+        `INSERT INTO salary_memo_items (id, memo_id, teacher_id, kind, ref_id, label, month, amount, detail, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(uid(), id, teacherId, i.kind, i.ref_id, i.label, i.month || null,
+        i.amount, i.detail || null, paidAt)),
+    ];
+    try {
+      if (typeof db.batch === 'function') await db.batch(stmts);
+      else for (const st of stmts) await st.run();
+    } catch (e) {
+      if (/unique|constraint/i.test(String(e && e.message)) && attempt < 4) continue;
+      throw e;
+    }
+    const row = await db.prepare('SELECT * FROM salary_memos WHERE id = ?').bind(id).first();
+    const itemRows = await db.prepare(
+      'SELECT * FROM salary_memo_items WHERE memo_id = ? ORDER BY created_at ASC, label ASC'
+    ).bind(id).all();
+    return publicMemo(row, itemRows.results || []);
+  }
+  throw new Error('memo number conflict');
+}
+export async function getMemos(db, teacherId) {
+  try {
+    const rows = teacherId
+      ? await db.prepare(
+          `SELECT m.*, u.name AS teacher_name FROM salary_memos m
+           LEFT JOIN users u ON u.id = m.teacher_id
+           WHERE m.teacher_id = ? ORDER BY m.paid_at DESC`).bind(teacherId).all()
+      : await db.prepare(
+          `SELECT m.*, u.name AS teacher_name FROM salary_memos m
+           LEFT JOIN users u ON u.id = m.teacher_id
+           ORDER BY m.paid_at DESC LIMIT 200`).all();
+    const memos = [];
+    for (const m of rows.results || []) {
+      const items = await db.prepare(
+        'SELECT * FROM salary_memo_items WHERE memo_id = ? ORDER BY label ASC'
+      ).bind(m.id).all();
+      memos.push(publicMemo(m, items.results || []));
+    }
+    return memos;
+  } catch { return []; }
+}
+export async function getMemo(db, memoId) {
+  try {
+    const m = await db.prepare(
+      `SELECT m.*, u.name AS teacher_name FROM salary_memos m
+       LEFT JOIN users u ON u.id = m.teacher_id WHERE m.id = ?`
+    ).bind(memoId).first();
+    if (!m) return null;
+    const items = await db.prepare(
+      'SELECT * FROM salary_memo_items WHERE memo_id = ? ORDER BY label ASC'
+    ).bind(memoId).all();
+    return publicMemo(m, items.results || []);
+  } catch { return null; }
+}
+
+// Admin overview: every teacher, Quran + Alim paid/due, grand totals.
+export async function salaryOverview(db) {
+  const ready = await salaryTablesReady(db);
+  const teachers = await db.prepare(
+    "SELECT * FROM users WHERE role = 'teacher' ORDER BY name ASC"
+  ).all();
+  const out = [];
+  for (const t of teachers.results || []) {
+    const detail = await salaryDetail(db, t.id, '0001-01-01', '9999-12-31');
+    const quran = ready ? await quranForTeacher(db, t.id) : null;
+    const qPaid = quran ? quran.totals.paid_amount : 0;
+    const qDue = quran ? quran.totals.due_amount : 0;
+    out.push({
+      id: t.id, name: t.name, rate: teacherRate(t),
+      alim: detail.alim,
+      quran: quran ? quran.totals : { students: 0, paid_amount: 0, due_amount: 0, due_months: 0 },
+      paid_amount: detail.alim.paid_amount + qPaid,
+      due_amount: detail.alim.due_amount + qDue,
+    });
+  }
+  return {
+    ready,
+    notice: ready ? null : SALARY_MIGRATION_NOTICE,
+    teachers: out,
+    totals: {
+      paid_amount: out.reduce((s, t) => s + t.paid_amount, 0),
+      due_amount: out.reduce((s, t) => s + t.due_amount, 0),
+      quran_paid: out.reduce((s, t) => s + t.quran.paid_amount, 0),
+      quran_due: out.reduce((s, t) => s + t.quran.due_amount, 0),
+      alim_paid: out.reduce((s, t) => s + t.alim.paid_amount, 0),
+      alim_due: out.reduce((s, t) => s + t.alim.due_amount, 0),
+    },
   };
 }
 
@@ -163,4 +483,79 @@ export async function insertPayment(db, { teacherId, periodStart, periodEnd, cla
   ).bind(id, teacherId, periodStart, periodEnd, classCount, rate, total, nowIso(), paidBy || null, note || null).run();
   const row = await db.prepare('SELECT * FROM teacher_payments WHERE id = ?').bind(id).first();
   return row;
+}
+
+// ---- payment method ----
+export const PAYMENT_METHODS = ['বিকাশ', 'নগদ', 'ব্যাংক', 'রকেট', 'PhonePe', 'নগদ টাকা', 'অন্যান্য'];
+export function validateMethod(raw) {
+  const m = String(raw || '').trim();
+  if (!m) return { ok: true, value: null };
+  if (!PAYMENT_METHODS.includes(m)) return { ok: false, error: 'পরিশোধের মাধ্যম ঠিকমতো বেছে নিন।' };
+  return { ok: true, value: m };
+}
+
+// ---- Quran weekly routine ----
+// day 0..6 = শনিবার..শুক্রবার. Time ONLY from dropdowns: hour 12,1..11,
+// minute 0/15/30/45, AM/PM (Nazrin, 2026-12-13 — never free text).
+export const DAY_NAMES_BN = ['শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার'];
+export function formatRoutineTime(hour, minute, ampm) {
+  return `${hour}:${String(minute).padStart(2, '0')} ${ampm}`;
+}
+export function validateRoutine(days) {
+  if (!Array.isArray(days)) return { ok: false, error: 'রুটিন ঠিকমতো দিন।' };
+  const seen = new Set();
+  const out = [];
+  for (const d of days) {
+    if (!d || d.on === false) continue;
+    const day = Number(d.day), hour = Number(d.hour), minute = Number(d.minute);
+    const ampm = String(d.ampm || '').trim().toUpperCase();
+    if (!Number.isInteger(day) || day < 0 || day > 6) return { ok: false, error: 'সপ্তাহের দিন ঠিকমতো বেছে নিন।' };
+    if (seen.has(day)) return { ok: false, error: 'একই দিন দুবার দেওয়া যাবে না।' };
+    seen.add(day);
+    if (!Number.isInteger(hour) || hour < 1 || hour > 12) return { ok: false, error: 'ক্লাসের ঘণ্টা select করুন (12, 1, 2 … 11)।' };
+    if (![0, 15, 30, 45].includes(minute)) return { ok: false, error: 'ক্লাসের মিনিট select করুন (:00, :15, :30, :45)।' };
+    if (ampm !== 'AM' && ampm !== 'PM') return { ok: false, error: 'AM বা PM select করুন।' };
+    out.push({ day, hour, minute, ampm });
+  }
+  out.sort((a, b) => a.day - b.day);
+  return { ok: true, value: out };
+}
+export function publicRoutineRow(r) {
+  return {
+    day: Number(r.day), day_name: DAY_NAMES_BN[Number(r.day)] || '',
+    hour: Number(r.hour), minute: Number(r.minute), ampm: r.ampm,
+    time: formatRoutineTime(Number(r.hour), Number(r.minute), r.ampm),
+    student_id: r.student_id, teacher_id: r.teacher_id,
+    student_name: r.student_name || null, teacher_name: r.teacher_name || null,
+  };
+}
+export async function getRoutineForStudent(db, studentId) {
+  try {
+    const rows = await db.prepare(
+      `SELECT r.*, u.name AS teacher_name FROM quran_routine r
+       LEFT JOIN users u ON u.id = r.teacher_id
+       WHERE r.student_id = ? ORDER BY r.day ASC`).bind(studentId).all();
+    return (rows.results || []).map(publicRoutineRow);
+  } catch { return []; }
+}
+export async function getRoutineForTeacher(db, teacherId) {
+  try {
+    const rows = await db.prepare(
+      `SELECT r.*, u.name AS student_name FROM quran_routine r
+       LEFT JOIN users u ON u.id = r.student_id
+       WHERE r.teacher_id = ? ORDER BY r.day ASC, u.name ASC`).bind(teacherId).all();
+    return (rows.results || []).map(publicRoutineRow);
+  } catch { return []; }
+}
+
+// ---- Quran books (Drive links only) ----
+export async function getQuranBooks(db) {
+  try {
+    const rows = await db.prepare(
+      'SELECT * FROM quran_books ORDER BY sort_order ASC, title ASC').all();
+    return (rows.results || []).map((b) => ({
+      id: b.id, title: b.title, download_url: b.drive_link,
+      drive_link: b.drive_link, sort_order: b.sort_order,
+    }));
+  } catch { return []; }
 }

@@ -16,7 +16,7 @@
 // classes + December: 3 classes at once. Dates are YYYY-MM-DD; from/to
 // default to the current Dhaka month when omitted.
 import { json, error, auth } from '../_lib/util.js';
-import { validDate, salaryDetail, currentDhakaMonth } from '../_lib/salary.js';
+import { validDate, salaryDetail, currentDhakaMonth, quranForTeacher, getMemos, getRoutineForTeacher, salaryTablesReady, SALARY_MIGRATION_NOTICE } from '../_lib/salary.js';
 
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -32,5 +32,11 @@ export async function onRequestGet(context) {
   if (from > to) return error('শুরুর তারিখ শেষের তারিখের পরে হতে পারে না।', 400);
   const d = await salaryDetail(env.EXAM_DB, teacherId, from, to);
   if (!d) return error('শিক্ষক পাওয়া যায়নি।', 404);
+  const ready = await salaryTablesReady(env.EXAM_DB);
+  d.ready = ready;
+  d.notice = ready ? null : SALARY_MIGRATION_NOTICE;
+  d.quran = ready ? await quranForTeacher(env.EXAM_DB, teacherId) : null;
+  d.memos = ready ? await getMemos(env.EXAM_DB, teacherId) : [];
+  d.routine = ready ? await getRoutineForTeacher(env.EXAM_DB, teacherId) : [];
   return json(d);
 }

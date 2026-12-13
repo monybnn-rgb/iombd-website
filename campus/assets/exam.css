@@ -212,3 +212,35 @@ table.tbl th{color:#0b3d2e;font-size:.9rem}
   .asst-panel{left:12px;right:12px;bottom:84px;width:auto;max-height:65vh}
   .asst-fab{right:12px;bottom:12px}
 }
+
+/* Teacher salary + Quran class module (2026-12-13) */
+.sal-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.sal-stat{background:#f5efe0;border:1px solid #ddd2b8;border-radius:var(--radius);padding:14px;text-align:center;color:#1d2b25}
+.sal-stat small{color:#44544c}
+.sal-stat b{display:block;font-size:1.5rem;color:#0b3d2e}
+.sal-stat.due b{color:#b3261e}
+.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.subtabs button{border:1.5px solid #0b3d2e;background:#f5efe0;color:#0b3d2e;border-radius:999px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer;min-height:44px}
+.subtabs button.on{background:#c9a86a;color:#0b2e1f;border-color:#c9a86a}
+.routine-day{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed #ddd2b8;flex-wrap:wrap}
+.routine-day:last-child{border-bottom:none}
+.routine-day .day-name{min-width:92px;font-weight:700}
+.routine-day select{padding:8px;border:1.5px solid #ddd2b8;border-radius:8px;font:inherit;background:#fff;color:#1d2b25}
+.routine-day input[type="checkbox"]{width:22px;height:22px;accent-color:#0b3d2e}
+/* Salary tables must FIT a 390px phone — no horizontal cut-off.
+   Override the generic .tbl-wrap max-content/scroll rule inside the
+   salary areas only: table takes the card width, cells wrap, badges
+   and the small edit button shrink/wrap instead of pushing wide. */
+#tab-salary .tbl-wrap, #salaryWrap .tbl-wrap{overflow-x:visible}
+#tab-salary .tbl-wrap table.tbl, #salaryWrap .tbl-wrap table.tbl{width:100%;min-width:0}
+#tab-salary table.tbl, #salaryWrap table.tbl{font-size:.82rem}
+#tab-salary table.tbl th, #tab-salary table.tbl td,
+#salaryWrap table.tbl th, #salaryWrap table.tbl td{padding:6px 3px;overflow-wrap:break-word}
+#tab-salary table.tbl .badge, #salaryWrap table.tbl .badge{padding:2px 6px;font-size:.75rem;white-space:normal;text-align:center}
+#tab-salary table.tbl .btn-sm, #salaryWrap table.tbl .btn-sm{padding:6px 5px;font-size:.78rem;line-height:1.25;white-space:normal}
+@media(max-width:640px){
+  /* Nested assignment cards: less padding = more room for the table. */
+  #tab-salary .card .card, #salaryWrap .card .card{padding:10px}
+}
+.routine-day .day-name{min-width:76px}
+.routine-day select{padding:7px 4px}

@@ -90,3 +90,26 @@ export async function sendEmail({ to, toName, subject, text, fetchFn, env, apiKe
   if (res.ok) return { ok: true, status: res.status };
   return { ok: false, status: res.status, error: String(bodyText || '').slice(0, 300) };
 }
+
+// Salary memo email (Quran monthly or Alim per-class payment with a memo).
+// lines: [{ label, amount }] as printed on the memo. Failure never blocks
+// the payment — callers report email_status only.
+export function buildSalaryMemoEmail({ teacherName, memo }) {
+  const kindBn = memo.kind === 'quran' ? 'কোরআন ক্লাসের' : 'আলেম ক্লাসের';
+  const subject = `আপনার ${kindBn} বেতন পরিশোধ করা হয়েছে — ৳${toBnDigits(memo.total_amount)} (Memo ${memo.memo_no})`;
+  const lines = (memo.items || []).map((i) => `- ${i.label}: ৳${toBnDigits(i.amount)}`).join('\n');
+  const text = `আসসালামু আলাইকুম ${teacherName},\n\nআপনার ${kindBn} বেতন ৳${toBnDigits(memo.total_amount)} পরিশোধ করা হয়েছে।\nMemo নং: ${memo.memo_no}${memo.method ? `\nমাধ্যম: ${memo.method}` : ''}\n\nবিস্তারিত:\n${lines}\n\nবাকি (Due): ৳${toBnDigits(memo.due_after || 0)}\nআপনার বেতন প্যানেলে (আমার বেতন) memo-টি দেখতে ও download করতে পারবেন।\n\n— Islamic Online Madrasa Bangladesh\nঅফিস: 01647399303`;
+  return { subject, text };
+}
+
+// Send the memo email if the teacher has an email; never throws.
+// Returns 'sent' | 'failed' | 'no-email'.
+export async function sendSalaryMemoEmail(env, user, memo) {
+  const to = String((user && user.email) || '').trim();
+  if (!to) return 'no-email';
+  try {
+    const mail = buildSalaryMemoEmail({ teacherName: user.name, memo });
+    const sent = await sendEmail({ to, toName: user.name, subject: mail.subject, text: mail.text, env });
+    return sent.ok ? 'sent' : 'failed';
+  } catch { return 'failed'; }
+}

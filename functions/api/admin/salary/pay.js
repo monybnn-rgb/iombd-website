@@ -19,7 +19,7 @@
 // Response: 201 { payment: {...}, email_sent: true/false,
 //   email_status: 'sent' | 'failed' | 'no-email' }.
 import { json, error, auth, checkOrigin, body } from '../../_lib/util.js';
-import { validDate, periodsOverlap, coveringPayment, validateRate, teacherRate, getPayments, publicPayment, insertPayment } from '../../_lib/salary.js';
+import { validDate, periodsOverlap, coveringPayment, validateRate, teacherRate, getPayments, publicPayment, insertPayment, getMemoItems } from '../../_lib/salary.js';
 import { sendEmail, buildSalaryPaymentEmail } from '../../_lib/email.js';
 
 export async function onRequestPost(context) {
@@ -59,6 +59,11 @@ export async function onRequestPost(context) {
     `SELECT id, class_date FROM recordings
      WHERE teacher_id = ? AND class_date >= ? AND class_date <= ? ORDER BY class_date ASC`
   ).bind(teacherId, periodStart, periodEnd).all();
+  const memoItems = await getMemoItems(env.EXAM_DB, teacherId);
+  const allocated = new Set(memoItems.filter((i) => i.kind === 'alim_class').map((i) => i.ref_id));
+  if ((recs.results || []).some((r) => allocated.has(r.id))) {
+    return error('এই সময়ের কিছু ক্লাসের টাকা memo দিয়ে আগেই দেওয়া হয়েছে — বাকিটা বেতন পরিচালনা থেকে ক্লাস/টাকা অনুযায়ী পরিশোধ করুন।', 400);
+  }
   const unpaid = (recs.results || []).filter((r) => !coveringPayment(payments, r.class_date));
   if (!unpaid.length) return error('এই সময়ে এই শিক্ষকের কোনো বকেয়া ক্লাস নেই — পরিশোধ করার মতো কিছু নেই।', 400);
   const row = await insertPayment(env.EXAM_DB, {
