@@ -343,7 +343,9 @@ export async function parseBookXlsx(arrayBuffer) {
 // then keeps any email already saved). A badly written email is reported
 // as a warning (not an error: the row is not skipped), and the student is
 // still imported without it.
-// Returns { students: [{ id, name, year, email }], errors, warnings } — one error per bad row;
+// The password column is optional too (used for NEW students, or students
+// who have no password yet — see admin/users/import.js).
+// Returns { students: [{ id, name, year, email, password }], errors, warnings } — one error per bad row;
 // bad rows are skipped, good rows are still returned.
 const STUDENT_HEADERS = {
   'edufy id': 'id', 'edufy আইডি': 'id', 'আইডি': 'id', 'id': 'id',
@@ -355,7 +357,10 @@ const STUDENT_HEADERS = {
   'year': 'year', 'ক্লাস': 'year', 'বর্ষ/শ্রেণি': 'year', 'year/class': 'year',
   'ইমেইল': 'email', 'ই-মেইল': 'email', 'ইমেল': 'email', 'email': 'email', 'e-mail': 'email',
   'email address': 'email', 'mail': 'email', 'gmail': 'email', 'ইমেইল ঠিকানা': 'email',
+  'পাসওয়ার্ড': 'password', 'পাসওয়ার্ড': 'password', 'password': 'password', 'pass': 'password',
+  'পাসওয়ার্ড (ঐচ্ছিক)': 'password', 'পাসওয়ার্ড (ঐচ্ছিক)': 'password',
 };
+const STUDENT_HEADERS_NFC = Object.fromEntries(Object.entries(STUDENT_HEADERS).map(([k, v]) => [k.normalize('NFC'), v]));
 const YEAR_NAMES = { 1: '১ম বর্ষ', 2: '২য় বর্ষ', 3: '৩য় বর্ষ', 4: '৪র্থ বর্ষ', 5: '৫ম বর্ষ' };
 const BN_TO_LATIN_DIGIT = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
 const YEAR_WORDS = { 'প্রথম': 1, 'দ্বিতীয়': 2, 'তৃতীয়': 3, 'চতুর্থ': 4, 'পঞ্চম': 5 };
@@ -367,7 +372,7 @@ export function normalizeYear(raw) {
   if (s.includes('কোরআন') || /quran/i.test(s)) return 'কোরআন ক্লাস';
   if (YEAR_NAMES[1] === s || YEAR_NAMES[2] === s || YEAR_NAMES[3] === s || YEAR_NAMES[4] === s || YEAR_NAMES[5] === s) return s;
   for (const [w, n] of Object.entries(YEAR_WORDS)) {
-    if (s.includes(w)) return YEAR_NAMES[n];
+    if (s.normalize('NFC').includes(w.normalize('NFC'))) return YEAR_NAMES[n];
   }
   const latin = s.replace(/[০-৯]/g, (d) => BN_TO_LATIN_DIGIT[d]);
   const m = latin.match(/(\d+)/);
@@ -389,7 +394,8 @@ export async function parseStudentXlsx(arrayBuffer) {
 
   const colMap = {};
   rows[0].forEach((h, i) => {
-    const key = STUDENT_HEADERS[String(h || '').trim().toLowerCase()];
+    // NFC: "য়" can be typed as one character or two — compare one form.
+    const key = STUDENT_HEADERS_NFC[String(h || '').normalize('NFC').trim().toLowerCase()];
     if (key && colMap[key] === undefined) colMap[key] = i;
   });
   for (const need of ['id', 'name', 'year']) {
@@ -420,7 +426,8 @@ export async function parseStudentXlsx(arrayBuffer) {
       if (v.ok) email = v.value;
       else { warnings.push(`সারি ${line}: ইমেইল ঠিক নয় (‘${email}’) — শিক্ষার্থী যোগ হয়েছে, কিন্তু ইমেইল ছাড়া`); email = ''; }
     }
-    students.push({ id, name, year, email });
+    const password = norm(get('password')).slice(0, 100);
+    students.push({ id, name, year, email, password });
   });
   return { students, errors, warnings };
 }

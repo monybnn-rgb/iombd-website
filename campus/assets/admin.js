@@ -688,7 +688,7 @@
         <button class="btn btn-em" type="submit">ব্যবহারকারী বানান</button>
       </form></div>
       <div class="card" id="bulkCard"><h3>একসাথে অনেককে বাছাই করে কাজ করুন</h3>
-        <p class="muted">টেবিলের বাম পাশের ঘরে টিক দিয়ে, অথবা নিচের বোতাম দিয়ে শিক্ষার্থী/শিক্ষক বাছাই করুন — তারপর Active, Inactive বা মুছুন। অ্যাডমিন অ্যাকাউন্ট কখনো বাছাই হয় না।</p>
+        <p class="muted">টেবিলের বাম পাশের ঘরে টিক দিয়ে, অথবা নিচের বোতাম দিয়ে শিক্ষার্থী/শিক্ষক বাছাই করুন — তারপর Active, Inactive, মুছুন, অথবা ইমেইলে লগইন তথ্য বা নোটিশ পাঠান। অ্যাডমিন অ্যাকাউন্ট কখনো বাছাই হয় না।</p>
         <div class="row" style="flex-wrap:wrap;gap:.4rem">
           <button type="button" class="btn btn-ghost btn-sm" data-pick="students">সব শিক্ষার্থী বাছুন</button>
           <button type="button" class="btn btn-ghost btn-sm" data-pick="teachers">সব শিক্ষক বাছুন</button>
@@ -716,6 +716,13 @@
           <button type="button" class="btn btn-ghost btn-sm" data-bulk="deactivate" disabled>⛔ বাছাইকৃতদের Inactive করুন</button>
           <button type="button" class="btn btn-ghost btn-sm" data-bulk="delete" disabled style="color:#8c1d1d">🗑 বাছাইকৃতদের মুছুন</button>
         </div>
+        <div class="row" style="flex-wrap:wrap;gap:.4rem;margin-top:.4rem">
+          <button type="button" class="btn btn-ghost btn-sm" data-mail="login" disabled>📧 বাছাইকৃতদের লগইন তথ্য ইমেইলে পাঠান</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-mail="notice" disabled>📢 বাছাইকৃতদের নোটিশ ইমেইলে পাঠান</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="mailLogBtn">📜 পাঠানো ইমেইলের তালিকা</button>
+        </div>
+        <div id="mailPanel" hidden style="margin-top:.7rem;padding:.8rem;border:2px solid #1d6b3a;border-radius:10px;background:rgba(29,107,58,.05)"></div>
+        <div id="mailLog" hidden style="margin-top:.7rem"></div>
         <div id="bulkConfirm" hidden style="margin-top:.7rem;padding:.8rem;border:2px solid #8c1d1d;border-radius:10px;background:rgba(140,29,29,.06)"></div>
       </div>
       <div class="tbl-wrap"><table class="tbl card"><thead><tr><th><input type="checkbox" id="uPickVisible" title="এখন দেখানো সবাইকে বাছুন" aria-label="এখন দেখানো সবাইকে বাছুন"></th><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>অবস্থা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th data-i18n="admin.rateCol">বেতন/ক্লাস</th><th data-i18n="admin.emailLabel">ইমেইল</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
@@ -984,8 +991,10 @@
       document.getElementById('bulkCount').textContent = picked.size
         ? `বাছাই করা হয়েছে: ${bnN(picked.size)} জন (শিক্ষার্থী ${bnN(s)}, শিক্ষক ${bnN(t)})`
         : 'কেউ বাছাই হয়নি।';
-      host.querySelectorAll('[data-bulk]').forEach((b) => { b.disabled = picked.size === 0; });
+      host.querySelectorAll('[data-bulk], [data-mail]').forEach((b) => { b.disabled = picked.size === 0; });
       hideConfirm();
+      const mp = document.getElementById('mailPanel');
+      if (mp) { mp.hidden = true; mp.innerHTML = ''; }
     }
     host.querySelectorAll('[data-pick-user]').forEach((cb) => cb.addEventListener('change', () => {
       if (cb.checked) picked.add(cb.dataset.pickUser); else picked.delete(cb.dataset.pickUser);
@@ -1190,6 +1199,173 @@
         runBulk(action, extra);
       });
     }
+    // ---------- email: login details / notice to the selected people ----------
+    // Nothing is sent until the admin presses the send button in the panel;
+    // the panel lists every selected person and why anyone is left out.
+    const mailBox = document.getElementById('mailPanel');
+    function hideMail() { mailBox.hidden = true; mailBox.innerHTML = ''; }
+    const MAIL_REASON = {
+      'no-email': 'ইমেইল নেই', inactive: 'Inactive — পাঠানো হয়নি', admin: 'অ্যাডমিন', 'not-found': 'পাওয়া যায়নি',
+      limit: 'আজকের সীমা শেষ — আগামীকাল আবার পাঠান',
+      mismatch: 'পাসওয়ার্ড মেলেনি — সঠিক পাসওয়ার্ড লিখুন, অথবা নিচের ঘরে টিক দিন',
+    };
+    const NOTICE_TEMPLATES = {
+      exam: ['পরীক্ষার নোটিশ', 'আসসালামু আলাইকুম {নাম},\n\nআগামী [তারিখ] থেকে [পরীক্ষার নাম] শুরু হবে। পরীক্ষা তলাবা ক্যাম্পাসে অনলাইনে নেওয়া হবে: https://iombd.com/campus/\nআপনার আইডি: {আইডি}\n\nসময়মতো লগইন করে পরীক্ষায় অংশ নিন।'],
+      fee: ['মাসিক ফি পরিশোধের অনুরোধ', 'আসসালামু আলাইকুম {নাম},\n\n[মাসের নাম] মাসের মাসিক ফি পরিশোধের জন্য আপনাকে অনুরোধ করা হচ্ছে। অনুগ্রহ করে [তারিখ]-এর মধ্যে ফি পরিশোধ করুন।\n\nইতিমধ্যে পরিশোধ করে থাকলে এই বার্তাটি উপেক্ষা করুন।'],
+      class: ['ক্লাসের সময় পরিবর্তন', 'আসসালামু আলাইকুম {নাম},\n\n[কিতাব বা ক্লাসের নাম] ক্লাসের সময় পরিবর্তন করা হয়েছে।\nনতুন সময়: [দিন ও সময়]\n\nক্লাসের লিংক ক্যাম্পাসের লাইভ ক্লাস অংশে পাবেন: https://iombd.com/campus/'],
+      info: ['গুরুত্বপূর্ণ তথ্য', 'আসসালামু আলাইকুম {নাম},\n\n[এখানে আপনার বার্তা লিখুন]'],
+    };
+    const MAIL_SIGNATURE = '\n\n— Islamic Online Madrasa Bangladesh\nঅফিস: 01647399303';
+    const fillPh = (text, u) => String(text || '')
+      .replace(/\{\s*(নাম|name)\s*\}/gi, u.name || '').replace(/\{\s*(আইডি|id)\s*\}/gi, u.id || '').replace(/\{\s*(বর্ষ|year)\s*\}/gi, u.year || '');
+    const okEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || '').trim());
+    async function mailQuota() {
+      try { const q = await window.api('/api/admin/email/log'); return q; } catch { return null; }
+    }
+    const quotaText = (q) => (q ? `আজ পাঠানো হয়েছে ${bnN(q.sent_today)}টি · আজ আরও ${bnN(Math.max(0, q.limit - q.sent_today))}টি পাঠানো যাবে (দিনে সর্বোচ্চ ${bnN(q.limit)}টি)` : '');
+    const postMail = (payload) => window.api('/api/admin/email/send', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    // Sends items in batches of 10; onResult(result) per person.
+    async function sendInBatches(base, items, onResult, onProgress) {
+      let last = null;
+      for (let i = 0; i < items.length; i += 10) {
+        const r = await postMail({ ...base, items: items.slice(i, i + 10) });
+        (r.results || []).forEach(onResult);
+        last = r;
+        if (onProgress) onProgress(Math.min(i + 10, items.length), items.length, r);
+      }
+      return last;
+    }
+    function mailRowsHtml(list, withPw) {
+      return `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>আইডি</th><th>নাম</th><th>ইমেইল</th>${withPw ? '<th>পাসওয়ার্ড</th>' : ''}<th>ফল</th></tr></thead><tbody>
+        ${list.map((u) => {
+          const bad = u.active === false ? 'Inactive — পাঠানো হবে না' : !okEmail(u.email) ? 'ইমেইল নেই — ব্যবহারকারী টেবিলে যোগ করুন' : '';
+          return `<tr data-mrow="${esc(u.id)}"${bad ? ' style="opacity:.6"' : ''}><td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${okEmail(u.email) ? esc(u.email) : '<span style="color:#8c1d1d">—</span>'}</td>
+          ${withPw ? `<td>${bad ? '' : `<input data-mpw="${esc(u.id)}" autocomplete="off" style="min-width:9rem" placeholder="${u.has_password ? 'সেট করা আছে — লিখুন' : 'সেট নেই — লিখলে এটাই হবে'}">`}</td>` : ''}
+          <td data-mres="${esc(u.id)}" class="muted">${bad}</td></tr>`;
+        }).join('')}</tbody></table></div>`;
+    }
+    function showMailResult(r) {
+      const cell = mailBox.querySelector(`[data-mres="${CSS.escape(r.id)}"]`);
+      if (!cell) return;
+      cell.classList.remove('muted');
+      if (r.status === 'sent') { cell.style.color = '#1d6b3a'; cell.textContent = '✅ পাঠানো হয়েছে' + (r.password_set ? ' (পাসওয়ার্ড সেট হয়েছে)' : ''); }
+      else { cell.style.color = '#8c1d1d'; cell.textContent = (r.status === 'failed' ? '❌ যায়নি: ' : '⚠️ ') + (MAIL_REASON[r.reason] || r.reason || ''); }
+    }
+    function summarize(counts) {
+      return `পাঠানো হয়েছে: ${bnN(counts.sent)} জন` + (counts.skipped ? ` · বাদ: ${bnN(counts.skipped)} জন` : '') + (counts.failed ? ` · যায়নি: ${bnN(counts.failed)} জন` : '');
+    }
+    async function openMail(kind) {
+      hideConfirm();
+      const list = [...picked].map((id) => byId.get(id)).filter(Boolean);
+      if (!list.length) return;
+      const ready = list.filter((u) => u.active !== false && okEmail(u.email));
+      const q = await mailQuota();
+      mailBox.hidden = false;
+      const head = kind === 'login'
+        ? `<h3>📧 লগইন তথ্য পাঠান — ${bnN(list.length)} জন বাছাই করা</h3>
+           <p class="muted">ইমেইলে যাবে: ক্যাম্পাসের লিংক (iombd.com/campus), আইডি আর পাসওয়ার্ড। প্রত্যেকের পাসওয়ার্ড ঘরে সেই পাসওয়ার্ড লিখুন যেটা তাকে দিয়েছেন (যেমন মোবাইল নম্বরের শেষ ৬ সংখ্যা)।</p>
+           <ul class="muted" style="margin:.2rem 0 .6rem 1.1rem">
+             <li><b>পাসওয়ার্ড আগে থেকে সেট করা থাকলে</b> — আপনার লেখাটা মিলিয়ে দেখা হবে; মিললে পাঠানো হবে, না মিললে পাঠানো হবে না (ভুল পাসওয়ার্ড যেন না যায়)।</li>
+             <li><b>পাসওয়ার্ড সেট করা না থাকলে</b> — আপনার লেখা পাসওয়ার্ডটাই সেট হবে এবং ইমেইলে যাবে।</li>
+             <li><b>ঘর ফাঁকা রাখলে</b> — পাসওয়ার্ড ছাড়া শুধু লিংক ও আইডি যাবে।</li>
+           </ul>`
+        : `<h3>📢 নোটিশ পাঠান — ${bnN(list.length)} জন বাছাই করা</h3>
+           <div class="field"><label>নমুনা বেছে নিন (ঐচ্ছিক)</label><select id="mailTpl"><option value="">— নিজে লিখব —</option>
+             <option value="exam">পরীক্ষার নোটিশ</option><option value="fee">মাসিক ফি</option><option value="class">ক্লাসের সময় পরিবর্তন</option><option value="info">গুরুত্বপূর্ণ তথ্য</option></select></div>
+           <div class="field"><label>বিষয় (Subject)</label><input id="mailSubject" maxlength="200" style="width:100%"></div>
+           <div class="field"><label>বার্তা</label><textarea id="mailText" rows="9" style="width:100%"></textarea>
+             <p class="muted" style="margin:.2rem 0 0"><b>{নাম}</b>, <b>{আইডি}</b>, <b>{বর্ষ}</b> লিখলে প্রত্যেকের ইমেইলে তার নিজের নাম/আইডি/বর্ষ বসে যাবে। নিচে অফিসের নাম ও নম্বর নিজে থেকেই যোগ হবে।</p></div>
+           <details><summary>প্রথম জনের ইমেইল কেমন দেখাবে</summary><pre id="mailPreview" style="white-space:pre-wrap;font:inherit;background:rgba(0,0,0,.04);padding:.6rem;border-radius:8px"></pre></details>`;
+      mailBox.innerHTML = `${head}
+        ${mailRowsHtml(list, kind === 'login')}
+        ${kind === 'login' ? `<label style="display:flex;gap:.4rem;align-items:flex-start;margin:.5rem 0"><input type="checkbox" id="mailOverwrite"> <span>পাসওয়ার্ড না মিললে আমার লেখা পাসওয়ার্ডটাই নতুন করে সেট করে পাঠান <span class="muted">(তখন শিক্ষার্থীর আগের পাসওয়ার্ড আর কাজ করবে না)</span></span></label>` : ''}
+        <p style="margin:.5rem 0"><b>পাঠানো যাবে: ${bnN(ready.length)} জনকে</b>${list.length - ready.length ? ` · ${bnN(list.length - ready.length)} জন বাদ যাবে (ইমেইল নেই বা Inactive)` : ''}</p>
+        <p class="muted" id="mailQuota">${quotaText(q)}</p>
+        <div id="mailConfirm"></div>
+        <div class="row" style="gap:.5rem;flex-wrap:wrap"><button type="button" class="btn btn-em btn-sm" id="mailSend" ${ready.length ? '' : 'disabled'}>${kind === 'login' ? '📧 লগইন তথ্য পাঠান' : '📢 নোটিশ পাঠান'}</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="mailClose">বন্ধ করুন</button></div>
+        <p id="mailStatus" style="font-weight:600;margin:.5rem 0 0"></p>`;
+      let changedPasswords = false;
+      const doneIds = new Set(); // already sent in this panel — never sent twice
+      document.getElementById('mailClose').addEventListener('click', () => { hideMail(); if (changedPasswords) loadUsers(); });
+      const sendBtn = document.getElementById('mailSend');
+      const status = document.getElementById('mailStatus');
+      if (kind === 'notice') {
+        const subj = document.getElementById('mailSubject');
+        const txt = document.getElementById('mailText');
+        const preview = () => {
+          const u = ready[0] || list[0];
+          document.getElementById('mailPreview').textContent = `বিষয়: ${fillPh(subj.value, u)}\n\n${fillPh(txt.value, u)}${MAIL_SIGNATURE}`;
+        };
+        document.getElementById('mailTpl').addEventListener('change', (e) => {
+          const t = NOTICE_TEMPLATES[e.target.value];
+          if (t) { subj.value = t[0]; txt.value = t[1]; }
+          preview();
+        });
+        subj.addEventListener('input', preview);
+        txt.addEventListener('input', preview);
+        preview();
+      }
+      const confirmArea = document.getElementById('mailConfirm');
+      sendBtn.addEventListener('click', () => {
+        const todo = ready.filter((u) => !doneIds.has(u.id));
+        if (!todo.length) { window.toast('তালিকার সবাইকে পাঠানো হয়ে গেছে।'); return; }
+        let warn = '';
+        if (kind === 'notice') {
+          const s = document.getElementById('mailSubject').value.trim();
+          const t = document.getElementById('mailText').value.trim();
+          if (!s || !t) { window.toast('বিষয় ও বার্তা — দুটোই লিখুন।', true); return; }
+          if (/\[[^\]\n]+\]/.test(s + t)) warn = '<p style="color:#8c1d1d">⚠️ বার্তায় এখনো [ ] বন্ধনীর অংশ আছে (যেমন [তারিখ]) — নমুনার এই অংশগুলো বদলেছেন কি?</p>';
+        }
+        confirmArea.innerHTML = `<div style="margin:.5rem 0;padding:.7rem;border:2px solid #1d6b3a;border-radius:10px">${warn}
+          <p style="margin:0 0 .4rem">${bnN(todo.length)} জনকে ${kind === 'login' ? 'লগইন তথ্য' : 'এই নোটিশ'} পাঠাবেন?</p>
+          <button type="button" class="btn btn-em btn-sm" id="mailYes">হ্যাঁ, পাঠান</button> <button type="button" class="btn btn-ghost btn-sm" id="mailNo">না</button></div>`;
+        document.getElementById('mailNo').addEventListener('click', () => { confirmArea.innerHTML = ''; });
+        document.getElementById('mailYes').addEventListener('click', async () => {
+          confirmArea.innerHTML = '';
+          sendBtn.disabled = true;
+          mailBox.querySelectorAll('input,select,textarea').forEach((el) => { el.disabled = true; });
+          const items = todo.map((u) => (kind === 'login'
+            ? { id: u.id, password: (mailBox.querySelector(`[data-mpw="${CSS.escape(u.id)}"]`) || {}).value || '' }
+            : { id: u.id }));
+          const base = kind === 'login'
+            ? { kind, overwrite: !!(document.getElementById('mailOverwrite') || {}).checked }
+            : { kind, subject: document.getElementById('mailSubject').value.trim(), text: document.getElementById('mailText').value.trim() };
+          const counts = { sent: 0, skipped: 0, failed: 0 };
+          status.textContent = 'পাঠানো হচ্ছে…';
+          try {
+            const last = await sendInBatches(base, items, (r) => {
+              counts[r.status] = (counts[r.status] || 0) + 1;
+              if (r.password_set) changedPasswords = true;
+              if (r.status === 'sent') doneIds.add(r.id);
+              showMailResult(r);
+            }, (done, total) => { status.textContent = `পাঠানো হচ্ছে… ${bnN(done)}/${bnN(total)}`; });
+            status.textContent = '✔ শেষ — ' + summarize(counts);
+            if (last) document.getElementById('mailQuota').textContent = quotaText({ sent_today: last.sent_today, limit: last.limit });
+            window.toast(summarize(counts));
+          } catch (ex) {
+            status.textContent = '❌ ' + ex.message + (counts.sent ? ` (তার আগে ${bnN(counts.sent)} জনকে পাঠানো হয়েছে)` : '');
+            window.toast(ex.message, true);
+          }
+          // Allow fixing a row (e.g. a mistyped password) and sending again.
+          mailBox.querySelectorAll('input,select,textarea').forEach((el) => { el.disabled = false; });
+          sendBtn.disabled = false;
+        });
+      });
+    }
+    host.querySelectorAll('[data-mail]').forEach((b) => b.addEventListener('click', () => openMail(b.dataset.mail)));
+    document.getElementById('mailLogBtn').addEventListener('click', async () => {
+      const box = document.getElementById('mailLog');
+      if (!box.hidden) { box.hidden = true; return; }
+      box.hidden = false;
+      box.innerHTML = '<p class="muted">লোড হচ্ছে…</p>';
+      try {
+        const q = await window.api('/api/admin/email/log');
+        box.innerHTML = `<p class="muted">${quotaText(q)}</p>` + (q.log.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>সময়</th><th>কাকে</th><th>ধরন</th><th>বিষয়</th><th>ফল</th></tr></thead><tbody>
+          ${q.log.map((l) => `<tr><td>${esc(new Date(l.created_at).toLocaleString('bn-BD'))}</td><td>${esc(l.user_id || '')} ${esc(l.name || '')}<br><span class="muted">${esc(l.to_email)}</span></td><td>${l.kind === 'login' ? 'লগইন তথ্য' : 'নোটিশ'}</td><td>${esc(l.subject)}</td><td>${l.status === 'sent' ? '✅' : `❌ <span class="muted">${esc(l.error || '')}</span>`}</td></tr>`).join('')}
+          </tbody></table></div>` : '<p class="muted">এখনো কোনো ইমেইল পাঠানো হয়নি।</p>');
+      } catch (ex) { box.innerHTML = `<p style="color:#8c1d1d">${esc(ex.message)}</p>`; }
+    });
     // Per-row "মুছুন" for a student/teacher: the same safe flow as the bulk
     // delete (checks exam/salary records first). Admin rows keep the old
     // two-step button below.
@@ -1215,7 +1391,8 @@
     const host = document.getElementById('tab-import');
     host.innerHTML = `<div class="card"><h3 data-i18n="admin.importTitle">শিক্ষার্থী আমদানি (Excel)</h3>
       <p class="muted">Edufy থেকে শিক্ষার্থীর আইডি, নাম আর বর্ষ Excel ফাইলে ডাউনলোড করে এখানে আপলোড করুন। নমুনা ফাইল: <a href="/campus/assets/IOMBD_Student_Import_Template.xlsx" download>Excel নমুনা ফাইল ডাউনলোড করুন</a> — নমুনা সারি দুটো মুছে আপনার তালিকা লিখুন। শিরোনাম বাংলায় বা ইংরেজিতে লেখা যায় (Edufy ID / আইডি, নাম / Name, বর্ষ / Class — বর্ষের ঘরে ১ম–৫ম বর্ষ অথবা কোরআন ক্লাস)। চাইলে <b>ইমেইল / Email</b> কলামও দিন — ঐচ্ছিক; ফাঁকা থাকলে আগের ইমেইল যেমন আছে থাকবে।</p>
-      <p class="muted">নতুন শিক্ষার্থীর অ্যাকাউন্ট হবে <b>পাসওয়ার্ড ছাড়া</b> — সে প্রথম লগইনে নিজে পাসওয়ার্ড তৈরি করবে। আইডি আগেই থাকলে শুধু নাম আর বর্ষ আপডেট হবে — <b>পুরোনো পাসওয়ার্ডে হাত দেওয়া হবে না</b>।</p>
+      <p class="muted">চাইলে <b>পাসওয়ার্ড / Password</b> কলামও দিন (ঐচ্ছিক) — নতুন শিক্ষার্থীর এই পাসওয়ার্ড সেট হবে। ঘর ফাঁকা থাকলে অ্যাকাউন্ট হবে পাসওয়ার্ড ছাড়া — সে প্রথম লগইনে নিজে তৈরি করবে। আইডি আগেই থাকলে নাম, বর্ষ ও ইমেইল আপডেট হবে; <b>আগে থেকে সেট করা পাসওয়ার্ডে হাত দেওয়া হবে না</b>। মোবাইল নম্বরের অংশ পাসওয়ার্ড হলে Excel-এ কলামটা <b>Text</b> ফরম্যাটে রাখুন, নইলে শুরুর ০ বাদ পড়ে যেতে পারে।</p>
+      <label style="display:flex;gap:.4rem;align-items:center;margin:.3rem 0 .6rem"><input type="checkbox" id="stuSendLogin"> নতুন যোগ হওয়া শিক্ষার্থীদের (যাদের ইমেইল আছে) এখনই লগইন তথ্য ইমেইলে পাঠান</label>
       <div class="row"><input type="file" id="stuFile" accept=".xlsx">
       <button class="btn btn-em btn-sm" id="stuUpload">${window.t('admin.upload')}</button></div>
       <div id="stuResult"></div>
@@ -1232,6 +1409,7 @@
           <div class="field"><label data-i18n="admin.importPw">পাসওয়ার্ড</label><input name="password" id="singleStuPw" autocomplete="off"><p class="muted">${window.t('admin.importPwNote')}</p></div>
         </div>
         <div class="field"><label for="singleStuEmail">ইমেইল <span class="muted">(ঐচ্ছিক)</span></label><input name="email" id="singleStuEmail" type="email" placeholder="name@example.com" autocomplete="off"><p class="muted">দিলে এই ঠিকানায় নোটিশ ও লগইনের তথ্য পাঠানো যাবে। পরে ব্যবহারকারী ট্যাব থেকেও যোগ বা বদলানো যায়।</p></div>
+        <label style="display:flex;gap:.4rem;align-items:center;margin:.2rem 0 .6rem"><input type="checkbox" id="singleStuSend" checked> ইমেইল দিলে এখনই লগইন তথ্য (লিংক, আইডি, পাসওয়ার্ড) ইমেইলে পাঠান</label>
         <button class="btn btn-em" type="submit" data-i18n="admin.importCreateBtn">শিক্ষার্থী তৈরি করুন</button>
       </form>
       <div id="singleStuResult"></div>
@@ -1243,11 +1421,14 @@
       out.innerHTML = '<p class="muted">' + window.t('admin.uploading') + '</p>';
       const fd = new FormData();
       fd.append('file', file);
+      if (document.getElementById('stuSendLogin').checked) fd.append('send_login', '1');
       try {
         const d = await window.apiRaw('/api/admin/users/import', { method: 'POST', body: fd }).then((r) => r.json());
         out.innerHTML = `<div class="card" style="margin-top:12px">
           <h3>${window.t('admin.importDone')}</h3>
           <p>✅ নতুন: <b>${bn(d.added || 0)} জন</b> · আপডেট: <b>${bn(d.updated || 0)} জন</b> · বাদ গেছে: <b>${bn(d.skipped || 0)} সারি</b></p>
+          ${d.login_mail ? (d.login_mail.error ? `<p style="color:#8c1d1d">লগইন তথ্যের ইমেইল যায়নি: ${esc(d.login_mail.error)}</p>`
+            : `<p>📧 লগইন তথ্য পাঠানো হয়েছে: <b>${bn(d.login_mail.sent)} জন</b>${d.login_mail.no_email ? ` · ইমেইল নেই: ${bn(d.login_mail.no_email)} জন` : ''}${d.login_mail.over_limit ? ` · আজকের সীমা শেষ হওয়ায় বাকি: ${bn(d.login_mail.over_limit)} জন (ব্যবহারকারী ট্যাব থেকে আগামীকাল পাঠান)` : ''}${d.login_mail.failed ? ` · যায়নি: ${bn(d.login_mail.failed)} জন` : ''}</p>`) : ''}
           ${d.errors && d.errors.length ? `<p style="color:#8c1d1d">${d.errors.map(esc).join('<br>')}</p>` : '<p class="muted">কোনো ভুল নেই — নতুন শিক্ষার্থীরা প্রথম লগইনে নিজের পাসওয়ার্ড তৈরি করতে পারবে।</p>'}
         </div>`;
         window.toast(`আমদানি শেষ — নতুন ${bn(d.added || 0)} জন, আপডেট ${bn(d.updated || 0)} জন।`);
@@ -1286,11 +1467,22 @@
       if (!name) { window.toast(window.t('admin.importNeedName'), true); return; }
       try {
         await window.api('/api/admin/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, name, role: 'student', year, password, ...(email ? { email } : {}) }) });
+        // Login email right away (the password was just set, so it matches).
+        let mailLine = '';
+        if (email && document.getElementById('singleStuSend').checked) {
+          try {
+            const r = await window.api('/api/admin/email/send', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'login', items: [{ id, password }] }) });
+            const res = (r.results || [])[0] || {};
+            mailLine = res.status === 'sent' ? `<p style="color:#1d6b3a">📧 লগইন তথ্য ${esc(email)}-এ পাঠানো হয়েছে।</p>`
+              : `<p style="color:#8c1d1d">📧 লগইন তথ্যের ইমেইল যায়নি (${esc(res.reason === 'limit' ? 'আজকের সীমা শেষ — ব্যবহারকারী ট্যাব থেকে পরে পাঠান' : res.reason || '')})।</p>`;
+          } catch (ex) { mailLine = `<p style="color:#8c1d1d">📧 লগইন তথ্যের ইমেইল যায়নি: ${esc(ex.message)}</p>`; }
+        }
         out.innerHTML = `<div class="card" style="margin-top:12px">
           <h3>${window.t('admin.importCreated')}</h3>
           <p><b>${esc(id)}</b> — ${esc(name)} (${esc(year)})${email ? ` · ${esc(email)}` : ''}</p>
           <p>${window.t('admin.importInitialPw')}: <b>${esc(password)}</b></p>
           <p class="muted">${window.t('admin.importCreatedNote')}</p>
+          ${mailLine}
         </div>`;
         window.toast(window.t('admin.importCreated'));
         ev.target.reset();
