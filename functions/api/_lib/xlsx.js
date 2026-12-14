@@ -357,8 +357,8 @@ const STUDENT_HEADERS = {
   'year': 'year', 'ক্লাস': 'year', 'বর্ষ/শ্রেণি': 'year', 'year/class': 'year',
   'ইমেইল': 'email', 'ই-মেইল': 'email', 'ইমেল': 'email', 'email': 'email', 'e-mail': 'email',
   'email address': 'email', 'mail': 'email', 'gmail': 'email', 'ইমেইল ঠিকানা': 'email',
-  'পাসওয়ার্ড': 'password', 'পাসওয়ার্ড': 'password', 'password': 'password', 'pass': 'password',
-  'পাসওয়ার্ড (ঐচ্ছিক)': 'password', 'পাসওয়ার্ড (ঐচ্ছিক)': 'password',
+  'পাসওয়ার্ড': 'password', 'password': 'password', 'pass': 'password',
+  'পাসওয়ার্ড (ঐচ্ছিক)': 'password',
 };
 const STUDENT_HEADERS_NFC = Object.fromEntries(Object.entries(STUDENT_HEADERS).map(([k, v]) => [k.normalize('NFC'), v]));
 const YEAR_NAMES = { 1: '১ম বর্ষ', 2: '২য় বর্ষ', 3: '৩য় বর্ষ', 4: '৪র্থ বর্ষ', 5: '৫ম বর্ষ' };
