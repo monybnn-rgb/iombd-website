@@ -648,8 +648,10 @@
     const history = d.payments.length ? `<h3>${window.t('teacher.salHistory')} (পুরোনো হিসাব)</h3>` + d.payments.map((p) => `<div class="card">
       <div class="row between"><div><b>${esc(window.fmtDay(p.period_start + 'T00:00:00Z'))} — ${esc(window.fmtDay(p.period_end + 'T00:00:00Z'))}</b></div><b>৳${bn(p.total)}</b></div>
       <p class="muted">${bn(p.class_count)} ${window.t('teacher.salClasses')} × ৳${bn(p.rate)} · ${esc(window.fmtDay(p.paid_at))}</p></div>`).join('') : '';
-    host.innerHTML = head + alimHtml + quranHtml + memoHtml + history;
-    document.getElementById('salTShow').addEventListener('click', async () => {
+    const hideAlim = quranOnly && !(d.alim && d.alim.total_classes) && !range.classes.length && !d.unpaid_total.count && !d.payments.length;
+    host.innerHTML = head + (hideAlim ? '' : alimHtml) + quranHtml + memoHtml + history;
+    const salShowBtn = document.getElementById('salTShow');
+    if (salShowBtn) salShowBtn.addEventListener('click', async () => {
       salaryFrom = document.getElementById('salTFrom').value;
       salaryTo = document.getElementById('salTTo').value;
       await loadSalary(true);
@@ -688,7 +690,7 @@
   // One section visible at a time; the rest are hidden. All sections
   // still load at login, so switching tabs is instant. Exposed on
   // window so the test harness can drive it.
-  const TEACHER_VIEWS = ['scripts', 'live', 'routine', 'syllabus', 'questions', 'bank', 'ratings', 'salary'];
+  const TEACHER_VIEWS = ['quran', 'scripts', 'live', 'routine', 'syllabus', 'questions', 'bank', 'ratings', 'salary'];
   window.setTeacherView = function (v) {
     if (!TEACHER_VIEWS.includes(v)) return;
     document.querySelectorAll('#teacherTabs button').forEach((b) => {
@@ -711,6 +713,7 @@
   bindTeacherTabs();
 
   if (window.onExamLangChange) window.onExamLangChange(() => {
+    if (quranOnly) { applyQuranMode(); renderTeacherQuran(); if (salaryLoaded) refreshSalary(); return; }
     load();
     if (liveLoaded) refreshLiveClass();
     if (lastRoutineExams) renderRoutine(lastRoutineExams, lastRoutineTeacher);
@@ -720,5 +723,70 @@
     if (salaryLoaded) refreshSalary();
   });
 
-  window.guard(['teacher']).then((user) => { me = user; load(); loadSyllabus(user); initQuestionForm(user); initPaperForm(user); loadMyQuestions(); loadMyPapers(); loadLiveClass(); loadRatings(); loadSalary(); }).catch(() => { /* redirect handled in guard */ });
+  // ---------- কোরআন ক্লাস (teacher) ----------
+  // GET /api/teacher/quran: my Quran students, weekly routine, books — no
+  // money. A Quran-only teacher (all subjects are Quran subjects, no Alim
+  // year) sees ONLY this tab and "আমার বেতন"; the Alim tabs are hidden and
+  // their data is not loaded. A teacher who teaches both sees every tab.
+  let quranOnly = false;
+  let quranData = null;
+  const ALIM_VIEWS = ['scripts', 'live', 'routine', 'syllabus', 'questions', 'bank', 'ratings'];
+
+  function renderTeacherQuran() {
+    const host = document.getElementById('quranWrap');
+    if (!host || !quranData) return;
+    const d = quranData;
+    const byStudent = {};
+    (d.routine || []).forEach((r) => { (byStudent[r.student_id] = byStudent[r.student_id] || []).push(r); });
+    const active = (d.students || []).filter((s) => s.active);
+    const past = (d.students || []).filter((s) => !s.active);
+    const stuCard = (s) => `<div class="card"><div class="row between"><div><b>${esc(s.name)}</b> <span class="muted">· ${esc(s.id)}</span>
+      <p class="muted">${s.start_date ? 'ক্লাস শুরু ' + esc(window.fmtDay(s.start_date + 'T00:00:00Z')) : ''}${s.end_date ? ' · শেষ ' + esc(window.fmtDay(s.end_date + 'T00:00:00Z')) : ''}</p>
+      ${(byStudent[s.id] || []).length ? '<p>🕐 ' + byStudent[s.id].map((r) => esc(r.day_name) + ' ' + esc(window.routineTime(r))).join(' · ') + '</p>' : '<p class="muted">রুটিন এখনো দেওয়া হয়নি।</p>'}
+      </div>${s.active ? '' : '<span class="badge badge-closed">আগের</span>'}</div></div>`;
+    // Weekly routine grouped by day (শনিবার → শুক্রবার).
+    const byDay = {};
+    (d.routine || []).forEach((r) => { (byDay[r.day] = byDay[r.day] || []).push(r); });
+    const days = Object.keys(byDay).map(Number).sort((a, b) => a - b);
+    const routineHtml = days.length ? `<div class="tbl-wrap"><table class="tbl card"><thead><tr><th>দিন</th><th>সময় ও শিক্ষার্থী</th></tr></thead><tbody>
+      ${days.map((day) => `<tr><td><b>${esc(byDay[day][0].day_name)}</b></td><td>${byDay[day].map((r) => esc(window.routineTime(r)) + ' — ' + esc(r.student_name || r.student_id)).join('<br>')}</td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="muted">এখনো কোনো রুটিন দেওয়া হয়নি।</p>';
+    const books = d.books || [];
+    const booksHtml = books.length ? '<div class="card">' + books.map((b) => `<p>📘 <a href="${esc(b.download_url)}" target="_blank" rel="noopener">${esc(b.title)}</a></p>`).join('') + '</div>' : '<p class="muted">এখনো কোনো বই যোগ করা হয়নি।</p>';
+    host.innerHTML = (d.notice ? `<div class="card"><p style="color:#8c1d1d"><b>${esc(d.notice)}</b></p></div>` : '')
+      + `<h3>আমার শিক্ষার্থী (${bn(active.length)} জন)</h3>`
+      + (active.length ? active.map(stuCard).join('') : '<p class="muted">এখনো কোনো শিক্ষার্থী আপনার সাথে যুক্ত করা হয়নি।</p>')
+      + `<h3>সাপ্তাহিক রুটিন</h3>` + routineHtml
+      + `<h3>কোরআন ক্লাসের বই</h3>` + booksHtml
+      + (past.length ? `<h3>আগের শিক্ষার্থী</h3>` + past.map(stuCard).join('') : '');
+  }
+
+  function applyQuranMode() {
+    const tabs = document.getElementById('teacherTabs');
+    const qBtn = tabs && tabs.querySelector('button[data-view="quran"]');
+    const hasQuran = quranData && (quranOnly || (quranData.students || []).length);
+    if (qBtn) qBtn.hidden = !hasQuran;
+    if (!quranOnly) return;
+    ALIM_VIEWS.forEach((v) => { const b = tabs && tabs.querySelector('button[data-view="' + v + '"]'); if (b) b.hidden = true; });
+    const h1 = document.querySelector('main h1');
+    if (h1) { h1.removeAttribute('data-i18n'); h1.textContent = 'আমার কোরআন ক্লাস'; }
+    const lede = document.querySelector('main .lede');
+    if (lede) { lede.removeAttribute('data-i18n'); lede.textContent = 'আপনার কোরআন ক্লাসের শিক্ষার্থী, রুটিন, বই আর বেতন — সব এখানে।'; }
+    document.title = 'আমার কোরআন ক্লাস | তলাবা ক্যাম্পাস';
+    window.setTeacherView('quran');
+  }
+
+  function loadAlim(user) { load(); loadSyllabus(user); initQuestionForm(user); initPaperForm(user); loadMyQuestions(); loadMyPapers(); loadLiveClass(); loadRatings(); }
+
+  window.guard(['teacher']).then(async (user) => {
+    me = user;
+    try {
+      quranData = await window.api('/api/teacher/quran');
+      quranOnly = !!quranData.quran_only;
+    } catch { quranData = null; quranOnly = false; }
+    applyQuranMode();
+    renderTeacherQuran();
+    if (!quranOnly) loadAlim(user);
+    loadSalary();
+  }).catch(() => { /* redirect handled in guard */ });
 })();

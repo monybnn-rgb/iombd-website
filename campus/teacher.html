@@ -15,6 +15,7 @@
   <h1 data-i18n="teacher.title">খাতা দেখুন</h1>
   <p class="lede" data-i18n="teacher.lede">শুধু আপনার বিষয়ের জমা দেওয়া খাতাগুলো এখানে দেখা যাবে। টিক-মার্কের নম্বর আপনা-আপনি হয়ে গেছে — লিখিত উত্তরে নম্বর আর মতামত দিন।</p>
   <div class="tabs" id="teacherTabs">
+    <button type="button" data-view="quran" hidden>📖 আমার কোরআন ক্লাস</button>
     <button type="button" class="on" data-view="scripts" data-i18n="teacher.title">খাতা দেখুন</button>
     <button type="button" data-view="live" data-i18n="teacher.liveTitle">🔴 লাইভ ক্লাস</button>
     <button type="button" data-view="routine" data-i18n="teacher.routineTitle">পরীক্ষার রুটিন</button>
@@ -24,6 +25,12 @@
     <button type="button" data-view="ratings" data-i18n="teacher.rateTitle">⭐ ক্লাস রেটিং</button>
     <button type="button" data-view="salary" data-i18n="teacher.salTitle">💰 আমার বেতন</button>
   </div>
+  <section id="tv-quran" hidden>
+  <h2>📖 আমার কোরআন ক্লাস</h2>
+  <p class="muted">আপনার কোরআন ক্লাসের শিক্ষার্থী, সাপ্তাহিক রুটিন আর বই — সব এখানে।</p>
+  <div id="quranWrap"><p class="empty">লোড হচ্ছে…</p></div>
+  </section>
+
   <section id="tv-scripts">
   <div id="scriptList"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
   </section>
@@ -110,7 +117,7 @@
 <div id="examFooter"></div>
 <script src="/campus/assets/exam.js"></script>
 <script src="/campus/assets/i18n.js?v=4"></script>
-<script src="/campus/assets/teacher.js?v=7"></script>
+<script src="/campus/assets/teacher.js?v=8"></script>
 <script src="/campus/assets/assistant.js?v=1"></script>
 </body>
 </html>

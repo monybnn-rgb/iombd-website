@@ -679,7 +679,8 @@
         <div class="grid2">
           <div class="field" id="uYearWrap"><label>বর্ষ</label><select name="year"><option>১ম বর্ষ</option><option>২য় বর্ষ</option><option>৩য় বর্ষ</option><option>৪র্থ বর্ষ</option><option>৫ম বর্ষ</option><option>কোরআন ক্লাস</option></select></div>
           <div class="field" id="uSubjectWrap" hidden><label data-i18n="admin.teacherSubjects">বিষয়সমূহ</label>
-            <span id="uSubjBox">${subjCheckboxes(examSubjects, [])}</span>
+            <span id="uSubjBox">${subjCheckboxes([...new Set([...examSubjects, 'কোরআন ক্লাস'])], [])}</span>
+            <p class="muted">কোরআন ক্লাসের শিক্ষক হলে শুধু “কোরআন ক্লাস” টিক দিন — তিনি লগইন করলে শুধু নিজের কোরআন ক্লাস (শিক্ষার্থী, রুটিন, বই) আর বেতন দেখবেন।</p>
             ${examSubjects.length ? '' : `<p class="muted" data-i18n="admin.noExamSubjects">এখনো কোনো পরীক্ষা তৈরি হয়নি — নিচে নতুন বিষয় লিখে যোগ করুন।</p>`}
             <span class="row"><input id="uSubjCustom" data-i18n-ph="admin.subjectAddPh" placeholder="নতুন বিষয় লিখুন…"> <button type="button" class="btn btn-ghost btn-sm" id="uSubjAdd" data-i18n="admin.subjectAdd">যোগ করুন</button></span></div>
         </div>
