@@ -71,7 +71,30 @@
         <div class="field"><label>${window.t('student.pwNew')}</label><input type="password" name="new_password" required minlength="6" autocomplete="new-password"></div>
         <div class="field"><label>${window.t('student.pwConfirm')}</label><input type="password" name="confirm" required minlength="6" autocomplete="new-password"></div>
         <button class="btn btn-em" type="submit">${window.t('student.pwBtn')}</button>
+      </form></div>
+      <div class="card"><h3>📧 ইমেইল পরীক্ষা</h3>
+      <p class="muted">ইমেইল পাঠানোর ব্যবস্থা ঠিকমতো কাজ করছে কি না দেখতে নিজের ইমেইলে একটি পরীক্ষামূলক ইমেইল পাঠান। Inbox-এ না পেলে Spam ফোল্ডারও দেখুন।</p>
+      <form id="testMailForm">
+        <div class="field"><label>যে ঠিকানায় পাঠাবেন</label><input type="email" name="to" required placeholder="name@gmail.com" autocomplete="email"></div>
+        <button class="btn btn-em" type="submit">পরীক্ষামূলক ইমেইল পাঠান</button>
+        <p class="muted" id="testMailMsg"></p>
       </form></div>`;
+    document.getElementById('testMailForm').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const msg = document.getElementById('testMailMsg');
+      const btn = ev.target.querySelector('button');
+      const to = String(new FormData(ev.target).get('to') || '').trim();
+      btn.disabled = true; msg.textContent = 'পাঠানো হচ্ছে…';
+      try {
+        await window.api('/api/admin/email/test', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ to }),
+        });
+        msg.textContent = `✅ ${to}-এ ইমেইল পাঠানো হয়েছে। কয়েক মিনিটের মধ্যে inbox (বা Spam) দেখুন।`;
+      } catch (ex) { msg.textContent = '❌ ' + ex.message; }
+      btn.disabled = false;
+    });
     document.getElementById('adminPwForm').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
