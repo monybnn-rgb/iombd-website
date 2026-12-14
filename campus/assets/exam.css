@@ -244,3 +244,5 @@ table.tbl th{color:#0b3d2e;font-size:.9rem}
 }
 .routine-day .day-name{min-width:76px}
 .routine-day select{padding:7px 4px}
+/* Merged add-student form: day time selects sit side by side, not full-width. */
+#salAssignDays .routine-day select{width:auto;flex:1;min-width:0}

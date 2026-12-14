@@ -2273,7 +2273,12 @@
         <div class="field"><label>শিক্ষকের মাসিক বেতন (এই শিক্ষার্থীর জন্য, টাকা)</label>
           <input name="monthly_amount" type="number" min="1" step="1" value="1000" required>
           <p class="muted">যার যেমন — ৫০০ / ৭০০ / ১,০০০ / ১,৫০০। নতুন শিক্ষার্থী প্রথম login-এ নিজে password তৈরি করবেন।</p></div>
-        <button class="btn btn-em" type="submit">শিক্ষার্থী যোগ করুন</button>
+        <div class="field"><label>সপ্তাহে কতদিন ও কোন কোন বার ক্লাস হবে</label>
+          <p class="muted">ক্লাসের দিনগুলোতে টিক দিয়ে প্রতিদিনের সময় select করুন (ঘণ্টা, মিনিট ও AM/PM)। এখন না দিলেও চলবে — পরে নিচের রুটিন কার্ড থেকে দেওয়া যাবে।</p>
+          <div id="salAssignDays">${salAssignDaysHtml()}</div>
+          <p class="muted" id="salAssignDaysCount">কোনো দিন select করা হয়নি — রুটিন পরে আলাদা কার্ড থেকেও দেওয়া যাবে।</p>
+        </div>
+        <button class="btn btn-em" type="submit">শিক্ষার্থী ও রুটিন যোগ করুন</button>
       </form>
     </div>
     <div class="card"><h3>কোরআন ক্লাসের রুটিন তৈরি</h3>
@@ -2319,8 +2324,27 @@
       </div>`;
     }).join('');
   }
+  function salAssignDaysHtml() {
+    const hours = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    return window.DAY_NAMES_BN.map((name, day) => `<div class="routine-day">
+        <input type="checkbox" data-assign-on="${day}" aria-label="${name}">
+        <span class="day-name">${name}</span>
+        <select data-assign-hour="${day}">${hours.map((h) => `<option value="${h}" ${h === 4 ? 'selected' : ''}>${h}</option>`).join('')}</select>
+        <select data-assign-minute="${day}">${[0, 15, 30, 45].map((m) => `<option value="${m}">:${String(m).padStart(2, '0')}</option>`).join('')}</select>
+        <select data-assign-ampm="${day}">${['AM', 'PM'].map((x) => `<option ${x === 'PM' ? 'selected' : ''}>${x}</option>`).join('')}</select>
+      </div>`).join('');
+  }
   function bindSalQuran() {
     const assignForm = document.getElementById('salAssignForm');
+    const assignDayBoxes = assignForm ? [...assignForm.querySelectorAll('[data-assign-on]')] : [];
+    const updateAssignDayCount = () => {
+      const n = assignDayBoxes.filter((b) => b.checked).length;
+      const el = document.getElementById('salAssignDaysCount');
+      if (el) el.textContent = n
+        ? `সপ্তাহে ${bn(n)} দিন ক্লাস হবে।`
+        : 'কোনো দিন select করা হয়নি — রুটিন পরে আলাদা কার্ড থেকেও দেওয়া যাবে।';
+    };
+    assignDayBoxes.forEach((b) => b.addEventListener('change', updateAssignDayCount));
     if (assignForm) assignForm.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
@@ -2331,10 +2355,30 @@
       };
       if (f.get('student_id')) payload.student_id = f.get('student_id');
       else payload.new_student = { id: String(f.get('new_id') || '').trim(), name: String(f.get('new_name') || '').trim() };
+      const assignDays = window.DAY_NAMES_BN.map((_, day) => ({
+        day,
+        on: assignForm.querySelector(`[data-assign-on="${day}"]`).checked,
+        hour: Number(assignForm.querySelector(`[data-assign-hour="${day}"]`).value),
+        minute: Number(assignForm.querySelector(`[data-assign-minute="${day}"]`).value),
+        ampm: assignForm.querySelector(`[data-assign-ampm="${day}"]`).value,
+      }));
       try {
-        await window.api('/api/admin/salary/quran', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
-        window.toast('শিক্ষার্থী যোগ হয়েছে — মাসিক হিসাব তৈরি হয়েছে।');
+        const created = await window.api('/api/admin/salary/quran', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
         salTeacherId = payload.teacher_id;
+        const studentId = (created.assignment && created.assignment.student_id) || payload.student_id || (payload.new_student && payload.new_student.id);
+        if (assignDays.some((d) => d.on)) {
+          try {
+            await window.api('/api/admin/salary/quran/routine', {
+              method: 'PUT', headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ student_id: studentId, teacher_id: payload.teacher_id, days: assignDays }),
+            });
+            window.toast('শিক্ষার্থী ও রুটিন যোগ হয়েছে — মাসিক হিসাব তৈরি হয়েছে।');
+          } catch (rex) {
+            window.toast(`শিক্ষার্থী যোগ হয়েছে, কিন্তু রুটিন সেভ হয়নি (${rex.message}) — নিচের রুটিন কার্ড থেকে আবার দিন, শিক্ষার্থী আবার যোগ করবেন না।`, true);
+          }
+        } else {
+          window.toast('শিক্ষার্থী যোগ হয়েছে — মাসিক হিসাব তৈরি হয়েছে।');
+        }
         await refreshSalary();
       } catch (ex) { window.toast(ex.message, true); }
     });
