@@ -1388,6 +1388,176 @@
   // আপলোড করলে নতুন শিক্ষার্থীর অ্যাকাউন্ট হয় (পাসওয়ার্ড ছাড়া — সে প্রথম
   // লগইনে নিজে তৈরি করবে); পুরোনো আইডি থাকলে নাম/বর্ষ আপডেট হয়, কিন্তু
   // পাসওয়ার্ডে কখনো হাত দেওয়া হয় না।
+  // ---------- ফাঁকা ইমেইল পূরণ (নাম মিলিয়ে) ----------
+  // The admin uploads one or more lists (Edufy's "download.xls" — really an
+  // HTML table — or CSV) with name + email (+ roll, ignored). Each row is
+  // matched to a campus STUDENT (Active or Inactive) by NAME only. The admin
+  // sees every match first and ticks what to save; only students whose
+  // email box is empty are ever filled (the server re-checks). Nothing else
+  // changes and no email is sent.
+  const FILL_DROP = new Set(['md', 'mohammad', 'mohammed', 'muhammad', 'muhammed', 'mohd', 'mst', 'mosammat', 'most', 'hafez', 'hafiz', 'qari', 'mawlana', 'maulana',
+    'মোঃ', 'মো', 'মোহাম্মদ', 'মোহাম্মাদ', 'মুহাম্মদ', 'মুহাম্মাদ', 'মোছাঃ', 'মোছা', 'মোসাঃ', 'মোসাম্মৎ', 'মোছাম্মৎ', 'হাফেজ', 'হাঃ', 'হা', 'ক্বারী', 'কারী', 'মাওলানা', 'আলেমা']);
+  function fillNorm(x) {
+    return String(x || '').normalize('NFC').toLowerCase()
+      .replace(/[.,:;“”"'()[\]\-_/\\|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function fillCore(x) {
+    return fillNorm(x).split(' ').filter((t) => t && !FILL_DROP.has(t));
+  }
+  function fillParseFile(text) {
+    const rows = [];
+    if (/<table/i.test(text)) {
+      const doc = new DOMParser().parseFromString(text, 'text/html');
+      doc.querySelectorAll('tr').forEach((tr) => {
+        rows.push([...tr.querySelectorAll('th,td')].map((c) => c.textContent.trim()));
+      });
+    } else {
+      text.split(/\r?\n/).forEach((line) => { if (line.trim()) rows.push(line.split(/[,\t;]/).map((c) => c.replace(/^"|"$/g, '').trim())); });
+    }
+    if (!rows.length) return [];
+    const head = rows[0].map((h) => fillNorm(h));
+    let iName = head.findIndex((h) => h === 'নাম' || h.includes('name'));
+    let iMail = head.findIndex((h) => h.includes('ইমেইল') || h.includes('ই মেইল') || h.includes('email') || h.includes('e mail'));
+    const iRoll = head.findIndex((h) => h.includes('রোল') || h.includes('roll'));
+    let body = rows.slice(1);
+    if (iName < 0 || iMail < 0) { // no header: guess (email = cell with @, name = first other text)
+      body = rows;
+      const sample = rows.find((r) => r.some((c) => c.includes('@'))) || rows[0];
+      iMail = sample.findIndex((c) => c.includes('@'));
+      iName = sample.findIndex((c, i) => i !== iMail && !/^\d*$/.test(c));
+    }
+    return body.map((r) => ({ name: r[iName] || '', email: (r[iMail] || '').trim().toLowerCase(), roll: iRoll >= 0 ? (r[iRoll] || '') : '' }))
+      .filter((r) => r.name || r.email);
+  }
+  function fillMatch(row, students) {
+    const full = fillNorm(row.name);
+    const core = fillCore(row.name);
+    const key = core.slice().sort().join(' ');
+    let level = 'exact';
+    let cands = full ? students.filter((u) => fillNorm(u.name) === full) : [];
+    if (!cands.length && key) { cands = students.filter((u) => fillCore(u.name).sort().join(' ') === key); level = 'core'; }
+    if (!cands.length && core.length) {
+      // Partial: every core word of the shorter name is in the longer one,
+      // at least two words, one of them 3+ letters. Only a suggestion.
+      cands = students.filter((u) => {
+        const uc = fillCore(u.name);
+        if (!uc.length) return false;
+        const [a, b] = uc.length <= core.length ? [uc, core] : [core, uc];
+        return a.length >= 2 && a.every((t) => b.includes(t)) && a.some((t) => t.length >= 3);
+      });
+      level = 'partial';
+    }
+    return { level: cands.length ? level : 'none', cands };
+  }
+  function initFillEmails(host) {
+    host.insertAdjacentHTML('beforeend', `<div class="card" id="fillCard"><h3>📧 ফাঁকা ইমেইল পূরণ করুন (নাম মিলিয়ে)</h3>
+      <p class="muted">Edufy থেকে নামানো তালিকা (নাম ও ইমেইল সহ — <b>.xls</b> বা CSV) এক বা একাধিক ফাইল একসাথে দিন। প্রতিটি সারি ক্যাম্পাসের শিক্ষার্থীর (Active বা Inactive) <b>নামের</b> সাথে মেলানো হবে — রোল নম্বর দেখা হয় না। আগে মিলগুলো দেখাবে; আপনি দেখে টিক দিলে <b>শুধু যাদের ইমেইলের ঘর ফাঁকা</b> তাদের ইমেইল বসবে। যাদের ইমেইল আগে থেকেই আছে, তা বদলাবে না। কাউকে কোনো ইমেইল পাঠানো হবে না।</p>
+      <div class="row"><input type="file" id="fillFiles" accept=".xls,.html,.htm,.csv,.txt" multiple>
+      <button class="btn btn-em btn-sm" id="fillCheck">মিলিয়ে দেখুন</button></div>
+      <div id="fillResult"></div></div>`);
+    const out = document.getElementById('fillResult');
+    let plan = [];
+    const levelBn = {
+      exact: '<span class="badge badge-done">নাম হুবহু মিলেছে</span>',
+      core: '<span class="badge badge-open">নাম মিলেছে (মোঃ/Md ইত্যাদি বাদে)</span>',
+      partial: '<span class="badge badge-soon">আংশিক মিল — যাচাই করুন</span>',
+      none: '<span class="badge badge-closed">মেলেনি</span>',
+    };
+    function markDups() {
+      const seen = {};
+      plan.forEach((p, i) => {
+        p.dupOf = null;
+        if (p.pick && !p.result) { if (seen[p.pick.id] != null) p.dupOf = seen[p.pick.id]; else seen[p.pick.id] = i; }
+      });
+      plan.forEach((p) => { if (p.dupOf != null) p.tick = false; });
+    }
+    function rowHtml(p, i) {
+      const u = p.pick;
+      const opt = (c) => `<option value="${esc(c.id)}" ${u && u.id === c.id ? 'selected' : ''}>${esc(c.name)} · ${esc(c.id)} · ${esc(c.year || '')}${(c.active === 0 || c.active === false) ? ' · Inactive' : ''}</option>`;
+      const who = p.cands.length > 1
+        ? `<select data-fill-pick="${i}"><option value="">— বেছে নিন —</option>${p.cands.map(opt).join('')}</select>`
+        : (u ? `<b>${esc(u.name)}</b><br><span class="muted">${esc(u.id)} · ${esc(u.year || '')}${(u.active === 0 || u.active === false) ? ' · Inactive' : ''}</span>` : '—');
+      const canTick = u && !p.hasEmail && p.email && !p.result;
+      const why = p.result ? p.result
+        : !p.email ? 'তালিকায় ইমেইল নেই'
+        : !u ? (p.cands.length > 1 ? 'একাধিক মিল — বেছে নিন' : 'ক্যাম্পাসে এই নাম পাওয়া যায়নি')
+        : p.hasEmail ? (p.hasEmail.toLowerCase() === p.email ? 'একই ইমেইল আগেই আছে' : 'আগেই অন্য ইমেইল আছে — বদলানো হবে না')
+        : p.dupOf != null ? '⚠️ এই শিক্ষার্থী আরেক সারিতেও মিলেছে — একটিই বেছে নিন' : '';
+      return `<tr><td>${canTick ? `<input type="checkbox" data-fill-tick="${i}" ${p.tick ? 'checked' : ''}>` : ''}</td>
+        <td>${esc(p.name)}${p.roll ? `<br><span class="muted">রোল ${esc(p.roll)}</span>` : ''}</td><td>${esc(p.email || '—')}</td>
+        <td>${who}</td><td>${u ? esc(u.email || '— ফাঁকা —') : ''}</td><td>${levelBn[p.level]}<br><span class="muted">${esc(why)}</span></td></tr>`;
+    }
+    function render() {
+      const ticked = plan.filter((p) => p.tick && !p.result).length;
+      const cnt = (f) => plan.filter(f).length;
+      out.innerHTML = `<p><b>${bn(plan.length)}</b> সারি · নিশ্চিত মিল <b>${bn(cnt((p) => p.level === 'exact' || p.level === 'core'))}</b> · আংশিক মিল <b>${bn(cnt((p) => p.level === 'partial'))}</b> · মেলেনি <b>${bn(cnt((p) => p.level === 'none'))}</b> · টিক দেওয়া <b>${bn(ticked)}</b></p>
+        <p class="muted">সবুজ/নীল মিলগুলোতে আপনা-আপনি টিক দেওয়া আছে। হলুদ (আংশিক) মিলগুলো নিজে দেখে টিক দিন। ভুল মনে হলে টিক তুলে দিন।</p>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>তালিকার নাম</th><th>তালিকার ইমেইল</th><th>ক্যাম্পাসের শিক্ষার্থী</th><th>ক্যাম্পাসে এখন ইমেইল</th><th>অবস্থা</th></tr></thead><tbody>
+        ${plan.map(rowHtml).join('')}
+        </tbody></table></div>
+        <div class="row" style="margin-top:.6rem"><button class="btn btn-em" id="fillSave" ${ticked ? '' : 'disabled'}>টিক দেওয়া ${bn(ticked)} জনের ইমেইল বসান</button></div>
+        <div id="fillConfirm"></div>`;
+      out.querySelectorAll('[data-fill-tick]').forEach((cb) => cb.addEventListener('change', () => { plan[+cb.dataset.fillTick].tick = cb.checked; render(); }));
+      out.querySelectorAll('[data-fill-pick]').forEach((sl) => sl.addEventListener('change', () => {
+        const p = plan[+sl.dataset.fillPick];
+        p.pick = p.cands.find((c) => c.id === sl.value) || null;
+        p.hasEmail = p.pick && p.pick.email && String(p.pick.email).trim() ? String(p.pick.email).trim() : '';
+        p.tick = !!(p.pick && !p.hasEmail && p.email);
+        markDups(); render();
+      }));
+      const saveBtn = document.getElementById('fillSave');
+      if (saveBtn) saveBtn.addEventListener('click', () => {
+        const items = plan.filter((p) => p.tick && !p.result && p.pick);
+        document.getElementById('fillConfirm').innerHTML = `<div class="card"><p><b>${bn(items.length)} জন শিক্ষার্থীর ফাঁকা ইমেইলের ঘরে ইমেইল বসবে।</b> কাউকে ইমেইল পাঠানো হবে না। নিশ্চিত?</p>
+          <button class="btn btn-em btn-sm" id="fillYes">হ্যাঁ, বসান</button> <button class="btn btn-ghost btn-sm" id="fillNo">না</button></div>`;
+        document.getElementById('fillNo').addEventListener('click', () => { document.getElementById('fillConfirm').innerHTML = ''; });
+        document.getElementById('fillYes').addEventListener('click', async () => {
+          const reasonBn = { 'not-found': 'শিক্ষার্থী পাওয়া যায়নি', 'not-student': 'শিক্ষার্থী নয়', 'has-email': 'আগেই ইমেইল আছে — বদলানো হয়নি', 'bad-email': 'ইমেইল ঠিক নেই' };
+          let filled = 0;
+          try {
+            for (let k = 0; k < items.length; k += 200) {
+              const chunk = items.slice(k, k + 200);
+              const r = await window.api('/api/admin/users/fill-emails', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: chunk.map((p) => ({ id: p.pick.id, email: p.email })) }) });
+              (r.results || []).forEach((x) => {
+                chunk.filter((p) => p.pick.id === x.id).forEach((p) => {
+                  p.result = x.status === 'filled' ? '✅ ইমেইল বসানো হয়েছে' : '⚠️ ' + (reasonBn[x.reason] || x.reason);
+                  if (x.status === 'filled') { filled++; p.pick.email = p.email; }
+                  p.tick = false;
+                });
+              });
+            }
+            window.toast(bn(filled) + ' জনের ইমেইল বসানো হয়েছে।');
+          } catch (ex) { window.toast(ex.message, true); }
+          render();
+        });
+      });
+    }
+    document.getElementById('fillCheck').addEventListener('click', async () => {
+      const files = [...(document.getElementById('fillFiles').files || [])];
+      if (!files.length) { window.toast('আগে ফাইল বেছে নিন।', true); return; }
+      out.innerHTML = '<p class="muted">মেলানো হচ্ছে…</p>';
+      try {
+        const d = await window.api('/api/admin/users?role=student');
+        const students = (d.users || []).filter((u) => u.role === 'student');
+        let rows = [];
+        for (const f of files) rows = rows.concat(fillParseFile(await f.text()));
+        if (!rows.length) { out.innerHTML = '<p class="empty">ফাইলে কোনো নাম/ইমেইল পাওয়া যায়নি।</p>'; return; }
+        plan = rows.map((r) => {
+          const m = fillMatch(r, students);
+          const pick = m.cands.length === 1 ? m.cands[0] : null;
+          const hasEmail = pick && pick.email && String(pick.email).trim() ? String(pick.email).trim() : '';
+          const sure = m.level === 'exact' || m.level === 'core';
+          return { ...r, level: m.level, cands: m.cands, pick, hasEmail, tick: !!(pick && sure && !hasEmail && r.email), result: '' };
+        });
+        // Rows that will change first, then ones needing a look, then the rest.
+        const order = (p) => (p.tick ? 0 : p.pick && !p.hasEmail && p.email ? 1 : p.cands.length > 1 ? 1 : p.cands.length ? 2 : 3);
+        plan.sort((a, b) => order(a) - order(b));
+        markDups();
+        render();
+      } catch (ex) { out.innerHTML = `<p class="empty">${esc(ex.message)}</p>`; }
+    });
+  }
+
   async function loadImport() {
     const host = document.getElementById('tab-import');
     host.innerHTML = `<div class="card"><h3 data-i18n="admin.importTitle">শিক্ষার্থী আমদানি (Excel)</h3>
@@ -1453,6 +1623,7 @@
       if (!singlePw.value || singlePw.value === lastSingleId) singlePw.value = cur;
       lastSingleId = cur;
     });
+    initFillEmails(host);
     document.getElementById('singleStuForm').addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
