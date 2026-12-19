@@ -504,6 +504,7 @@ export function formatRoutineTime(hour, minute, ampm) {
 // A day may have a SECOND class (d.second = {hour, minute, ampm}), e.g.
 // শনিবার 5:15 AM and 7:30 PM. It is stored in the same row (hour2, minute2,
 // ampm2); reading returns it as its own entry with second: true.
+const okMinute = (m) => Number.isInteger(m) && m >= 0 && m < 60 && m % 5 === 0;
 const minutesOf = (h, m, ap) => (h % 12) * 60 + m + (ap === 'PM' ? 720 : 0);
 let secondTimeReady = false;
 export async function ensureSecondTimeColumns(db) {
@@ -533,12 +534,12 @@ export function validateRoutine(days) {
     if (seen.has(day)) return { ok: false, error: 'একই দিন দুবার দেওয়া যাবে না।' };
     seen.add(day);
     if (!Number.isInteger(hour) || hour < 1 || hour > 12) return { ok: false, error: 'ক্লাসের ঘণ্টা select করুন (12, 1, 2 … 11)।' };
-    if (![0, 15, 30, 45].includes(minute)) return { ok: false, error: 'ক্লাসের মিনিট select করুন (:00, :15, :30, :45)।' };
+    if (!okMinute(minute)) return { ok: false, error: 'ক্লাসের মিনিট select করুন (:00, :05, :10 ... :55)।' };
     if (ampm !== 'AM' && ampm !== 'PM') return { ok: false, error: 'AM বা PM select করুন।' };
     let first = { hour, minute, ampm }, second = null;
     if (d.second) {
       const h = Number(d.second.hour), m = Number(d.second.minute), ap = String(d.second.ampm || '').trim().toUpperCase();
-      if (!Number.isInteger(h) || h < 1 || h > 12 || ![0, 15, 30, 45].includes(m) || (ap !== 'AM' && ap !== 'PM')) {
+      if (!Number.isInteger(h) || h < 1 || h > 12 || !okMinute(m) || (ap !== 'AM' && ap !== 'PM')) {
         return { ok: false, error: 'দ্বিতীয় ক্লাসের সময় ঠিকমতো select করুন।' };
       }
       second = { hour: h, minute: m, ampm: ap };

@@ -2484,7 +2484,7 @@
   // A day can have a second class: tick "২য় ক্লাস" to pick its time too.
   function salDayRowHtml(prefix, name, day, r, r2) {
     const sel = (n, t) => `<select data-${prefix}-hour${n}="${day}" aria-label="ঘণ্টা">${[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((h) => `<option value="${h}" ${h === t.hour ? 'selected' : ''}>${h}</option>`).join('')}</select>
-        <select data-${prefix}-minute${n}="${day}" aria-label="মিনিট">${[0, 15, 30, 45].map((m) => `<option value="${m}" ${m === t.minute ? 'selected' : ''}>:${String(m).padStart(2, '0')}</option>`).join('')}</select>
+        <select data-${prefix}-minute${n}="${day}" aria-label="মিনিট">${[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => `<option value="${m}" ${m === t.minute ? 'selected' : ''}>:${String(m).padStart(2, '0')}</option>`).join('')}</select>
         <select data-${prefix}-ampm${n}="${day}" aria-label="AM/PM">${['AM', 'PM'].map((x) => `<option ${x === t.ampm ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
     return `<div class="routine-day">
         <input type="checkbox" data-${prefix}-on="${day}" ${r ? 'checked' : ''} aria-label="${name}">

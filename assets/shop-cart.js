@@ -29,6 +29,8 @@
   var WEIGHT = {};
   var HOME = 'চাঁপাইনবাবগঞ্জ', FIRST_HOME = 55, FIRST_AWAY = 95, PER_KG = 20, EXTRA_PCT = 10, PACKING = 30;
   var DISTRICTS = ('কক্সবাজার কিশোরগঞ্জ কুড়িগ্রাম কুমিল্লা কুষ্টিয়া খাগড়াছড়ি খুলনা গাইবান্ধা গাজীপুর গোপালগঞ্জ চট্টগ্রাম চাঁদপুর চাঁপাইনবাবগঞ্জ চুয়াডাঙ্গা জয়পুরহাট জামালপুর ঝালকাঠি ঝিনাইদহ টাঙ্গাইল ঠাকুরগাঁও ঢাকা দিনাজপুর নওগাঁ নড়াইল নরসিংদী নাটোর নারায়ণগঞ্জ নীলফামারী নেত্রকোণা নোয়াখালী পঞ্চগড় পটুয়াখালী পাবনা পিরোজপুর ফরিদপুর ফেনী বগুড়া বরগুনা বরিশাল বাগেরহাট বান্দরবান ব্রাহ্মণবাড়িয়া ভোলা ময়মনসিংহ মাগুরা মাদারীপুর মানিকগঞ্জ মুন্সিগঞ্জ মেহেরপুর মৌলভীবাজার যশোর রংপুর রাঙ্গামাটি রাজবাড়ী রাজশাহী লক্ষ্মীপুর লালমনিরহাট শরীয়তপুর শেরপুর সাতক্ষীরা সিরাজগঞ্জ সিলেট সুনামগঞ্জ হবিগঞ্জ').split(' ');
+  // India: own address fields; delivery and payment are told by the office.
+  var IN_FIELDS = [['vill', 'গ্রাম / এলাকা', 'Village'], ['po', 'ডাকঘর', 'P.O.'], ['ps', 'থানা', 'P.S.'], ['pin', 'পিন কোড', 'PIN'], ['dist', 'জেলা', 'Dist'], ['state', 'রাজ্য', 'State'], ['land', 'ল্যান্ডমার্ক', 'Landmark']];
   // -> { grams, charge } or null when it cannot be worked out
   function delivery(list, district) {
     if (!district || !list.length || !list.every(function (l) { return WEIGHT[l.id] > 0; })) return null;
@@ -101,7 +103,9 @@
     '<div class="cart-back" id="cartBack" hidden><aside class="cart-panel" role="dialog" aria-modal="true" aria-labelledby="cartTitle">' +
     '<div class="cart-head"><h3 id="cartTitle">আপনার কার্ট</h3><button type="button" class="cart-x" id="cartClose" aria-label="বন্ধ করুন">×</button></div>' +
     '<div id="cartView"><div id="cartLines"></div>' +
-    '<div id="cartStep1"><label>কোন জেলায় বই যাবে?<select id="cartDist"><option value="">— জেলা বেছে নিন —</option>' + DISTRICTS.map(function (d) { return '<option>' + d + '</option>'; }).join('') + '</select></label>' +
+    '<div id="cartStep1"><fieldset class="cart-country"><legend>কোন দেশে বই যাবে?</legend>' +
+    '<label><input type="radio" name="cartCountry" value="BD" checked> বাংলাদেশ</label><label><input type="radio" name="cartCountry" value="IN"> ভারত (India)</label></fieldset>' +
+    '<label id="distBox">কোন জেলায় বই যাবে?<select id="cartDist"><option value="">— জেলা বেছে নিন —</option>' + DISTRICTS.map(function (d) { return '<option>' + d + '</option>'; }).join('') + '</select></label>' +
     '<div id="cartDeliv" aria-live="polite"></div>' +
     '<p class="cart-err" id="distErr" role="alert"></p>' +
     '<div class="memo-act"><button type="button" class="btn btn-em" id="cartNext">পরের ধাপ: নাম ও ঠিকানা →</button>' +
@@ -109,7 +113,8 @@
     '<form id="cartForm" novalidate hidden><div id="cartSum"></div><h4>কার কাছে পাঠাব?</h4>' +
     '<label>নাম<input id="cartName" autocomplete="name" maxlength="80"></label>' +
     '<label>মোবাইল নম্বর<input id="cartPhone" type="tel" autocomplete="tel" maxlength="20"></label>' +
-    '<label>পূর্ণ ঠিকানা<textarea id="cartAddr" rows="3" autocomplete="street-address" maxlength="300" placeholder="গ্রাম/বাসা, ডাকঘর, থানা"></textarea></label>' +
+    '<div id="inBox" hidden>' + IN_FIELDS.map(function (f) { return '<label>' + f[1] + ' <small>(' + f[2] + ')</small><input id="in_' + f[0] + '" maxlength="' + (f[0] === 'pin' ? 10 : 80) + '"' + (f[0] === 'pin' ? ' inputmode="numeric"' : '') + (f[0] === 'land' ? ' placeholder="কাছের পরিচিত জায়গা (না থাকলে খালি রাখুন)"' : '') + '></label>'; }).join('') + '</div>' +
+    '<label id="addrBox">পূর্ণ ঠিকানা<textarea id="cartAddr" rows="3" autocomplete="street-address" maxlength="300" placeholder="গ্রাম/বাসা, ডাকঘর, থানা"></textarea></label>' +
     '<p class="cart-err" id="cartErr" role="alert"></p>' +
     '<div class="memo-act"><button type="submit" class="btn btn-em">মেমো তৈরি করুন</button>' +
     '<button type="button" class="btn btn-ghost" id="cartPrev">← বই ও দামে ফিরুন</button></div></form></div>' +
@@ -146,26 +151,31 @@
     if (memo) renderMemo();
   }
 
+  function india() { return root.querySelector('[name=cartCountry][value=IN]').checked; }
   function renderDelivery() {
-    var dist = $('cartDist').value, list = lines(), d = delivery(list, dist);
-    $('cartDeliv').innerHTML = !dist ? '' : !d ? '<p class="cart-note">ডেলিভারি চার্জ অফিস থেকে জানানো হবে।</p>'
+    var ind = india(), dist = ind ? 'ভারত' : $('cartDist').value, list = lines(), d = ind ? null : delivery(list, dist);
+    $('distBox').hidden = $('addrBox').hidden = ind; $('inBox').hidden = !ind;
+    $('cartDeliv').innerHTML = ind ? '<p class="cart-note">ভারতে ডেলিভারি চার্জ ও টাকা পাঠানোর নিয়ম অফিস WhatsApp-এ জানাবে।</p>' : !dist ? '' : !d ? '<p class="cart-note">ডেলিভারি চার্জ অফিস থেকে জানানো হবে।</p>'
       : '<div class="cart-total"><span>ডেলিভারি ও প্যাকেজিং <small>(আনুমানিক ওজন ' + bn((d.grams / 1000).toFixed(1)) + ' কেজি)</small></span><b class="sm">৳' + bn(d.charge) + '</b></div>' +
         '<div class="cart-total"><span>সর্বমোট</span><b>৳' + bn(totals(list).sum + d.charge) + '</b></div>';
     $('cartSum').innerHTML = '<div class="cart-total"><span>' + bn(totals(list).qty) + 'টি বই · ' + (dist || '') + (d ? '<br><small>ডেলিভারি ও প্যাকেজিংসহ</small>' : '<br><small>ডেলিভারি চার্জ অফিস জানাবে</small>') + '</span><b>৳' + bn(totals(list).sum + (d ? d.charge : 0)) + '</b></div>';
   }
 
   // ---- memo ----
-  function makeMemo(name, phone, addr, dist) {
+  function makeMemo(name, phone, addr, dist, ind) { // ind: the India fields, or null
     var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); }, list = lines(), t = totals(list);
     return {
       no: 'BK-' + String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()),
       date: bn(p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear()),
-      name: name, phone: phone, addr: addr, dist: dist, lines: list, qty: t.qty, sum: t.sum, deliv: delivery(list, dist)
+      name: name, phone: phone, dist: dist, india: !!ind, lines: list, qty: t.qty, sum: t.sum, deliv: ind ? null : delivery(list, dist),
+      place: ind ? IN_FIELDS.filter(function (f) { return ind[f[0]]; }).map(function (f) { return f[1] + ': ' + ind[f[0]]; }).concat('দেশ: ভারত (India)')
+        : ['ঠিকানা: ' + addr, 'জেলা: ' + dist]
     };
   }
   // With a known delivery charge: grand total and what is left after the
   // advance. Without it: what is left of the book price only.
   function payRows(m) {
+    if (m.india) return [['বইয়ের মোট দাম', '৳' + bn(m.sum)], ['ডেলিভারি চার্জ', 'অফিস জানাবে'], ['টাকা পাঠানোর নিয়ম', 'অফিস জানাবে']];
     if (m.deliv) {
       var all = m.sum + m.deliv.charge, r = [['সর্বমোট', '৳' + bn(all)], ['বইয়ের দাম', '৳' + bn(m.sum)], ['ডেলিভারি ও প্যাকেজিং (' + m.dist + ')', '৳' + bn(m.deliv.charge)], ['Advance (অর্ডারের সময়)', '৳' + bn(ADVANCE)]];
       if (all > ADVANCE) r.push(['বই হাতে পেয়ে দেবেন', '৳' + bn(all - ADVANCE)]);
@@ -178,7 +188,7 @@
   }
   function memoText(m) {
     return ['আসসালামু আলাইকুম, আমি নিচের বইগুলোর হার্ড কপি নিতে চাই।', '', '*বই অর্ডার মেমো — IOMBD*', 'মেমো নং: ' + m.no, 'তারিখ: ' + m.date, '',
-      'নাম: ' + m.name, 'মোবাইল: ' + m.phone, 'ঠিকানা: ' + m.addr, 'জেলা: ' + m.dist, '']
+      'নাম: ' + m.name, 'মোবাইল: ' + m.phone].concat(m.place, '')
       .concat(m.lines.map(function (l, i) { return bn(i + 1) + '. ' + l.name + ' — ' + bn(l.qty) + 'টি × ৳' + bn(l.price) + ' = ৳' + bn(l.sum); }))
       .concat(['', 'মোট বই: ' + bn(m.qty) + 'টি'], payRows(m).map(function (r) { return r[0] + ': ' + r[1]; })).join('\n');
   }
@@ -186,7 +196,7 @@
     var m = memo;
     $('memoView').innerHTML = '<div class="memo"><div class="memo-top"><img src="/assets/logo.png" alt=""><div><b>ইসলামিক অনলাইন মাদ্রাসা বাংলাদেশ</b><span>বই অর্ডার মেমো · অফিস ' + OFFICE + '</span></div></div>' +
       '<p class="memo-meta"><span>মেমো নং: <b>' + m.no + '</b></span><span>তারিখ: ' + m.date + '</span></p>' +
-      '<p class="memo-cust"><b>' + esc(m.name) + '</b> · ' + esc(m.phone) + '<br>' + esc(m.addr) + '<br>জেলা: ' + m.dist + '</p>' +
+      '<p class="memo-cust"><b>' + esc(m.name) + '</b> · ' + esc(m.phone) + '<br>' + m.place.map(esc).join('<br>') + '</p>' +
       '<table><thead><tr><th>বই</th><th>সংখ্যা</th><th>দাম</th></tr></thead><tbody>' +
       m.lines.map(function (l) { return '<tr><td>' + esc(l.name) + '</td><td>' + bn(l.qty) + ' × ৳' + bn(l.price) + '</td><td>৳' + bn(l.sum) + '</td></tr>'; }).join('') +
       '</tbody></table><div class="memo-pay">' + payRows(m).map(function (r) { return '<p><span>' + r[0] + '</span><b>' + r[1] + '</b></p>'; }).join('') + '</div></div>' +
@@ -194,7 +204,7 @@
       '<button type="button" class="btn btn-gold" id="memoImg">মেমোর ছবি সেভ করুন</button>' +
       '<button type="button" class="btn btn-ghost" id="memoCopy">মেমোর লেখা কপি করুন</button></div>' +
       '<p class="cart-note" id="memoMsg" role="status"></p>' +
-      '<p class="cart-note"><b>অর্ডার এখনো অফিসে যায়নি।</b> মেমোটি WhatsApp-এ অফিসে পাঠান, তারপর <a href="' + PAY + '" target="_blank" rel="noopener">২০০ টাকা Advance দিন</a> এবং পেমেন্টের স্ক্রিনশট পাঠান। বাকি টাকা বই হাতে পেয়ে দেবেন।</p>' +
+      '<p class="cart-note"><b>অর্ডার এখনো অফিসে যায়নি।</b> মেমোটি WhatsApp-এ অফিসে পাঠান' + (m.india ? '। ভারতে ডেলিভারি চার্জ কত আর টাকা কীভাবে পাঠাবেন, অফিস জানিয়ে দেবে।' : ', তারপর <a href="' + PAY + '" target="_blank" rel="noopener">২০০ টাকা Advance দিন</a> এবং পেমেন্টের স্ক্রিনশট পাঠান। বাকি টাকা বই হাতে পেয়ে দেবেন।') + '</p>' +
       '<div class="memo-foot"><button type="button" id="memoBack">← কার্ট বদলান</button><button type="button" id="memoClear">কার্ট খালি করুন</button></div>';
     $('memoBack').onclick = function () { memo = null; go(1); };
     $('memoClear').onclick = function () { cart = {}; changed(); };
@@ -242,7 +252,7 @@
       F(24); T('বই অর্ডার মেমো · অফিস ' + OFFICE, P + 108, 100, '#f0dfa8');
       y = 180; F(24); T('মেমো নং: ' + m.no, P, y); T('তারিখ: ' + m.date, W - P, y, null, 'right');
       y += 48; F(28, 1); wrapText(c, m.name + ' · ' + m.phone, W - 2 * P).forEach(function (l) { T(l, P, y); y += 38; });
-      F(24); wrapText(c, m.addr + '\nজেলা: ' + m.dist, W - 2 * P).forEach(function (l) { T(l, P, y, '#44544c'); y += 34; });
+      F(24); wrapText(c, m.place.join('\n'), W - 2 * P).forEach(function (l) { T(l, P, y, '#44544c'); y += 34; });
       rule('#0b3d2e'); y += 42;
       m.lines.forEach(function (l) {
         F(26); T(bn(l.qty) + ' × ৳' + bn(l.price), W - P - 150, y, '#44544c', 'right');
@@ -313,20 +323,24 @@
     (again || $('cartClose')).focus();
   });
   $('cartDist').addEventListener('change', function () { $('distErr').textContent = ''; renderDelivery(); });
+  root.querySelector('.cart-country').addEventListener('change', function () { $('distErr').textContent = $('cartErr').textContent = ''; renderDelivery(); });
   $('cartMore').onclick = closeCart;
   $('cartPrev').onclick = function () { go(1); };
   $('cartNext').onclick = function () {
-    if (!$('cartDist').value) { $('distErr').textContent = 'আগে জেলা বেছে নিন।'; $('cartDist').focus(); return; }
+    if (!india() && !$('cartDist').value) { $('distErr').textContent = 'আগে জেলা বেছে নিন।'; $('cartDist').focus(); return; }
     go(2);
   };
   $('cartForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    var name = $('cartName').value.trim(), phone = $('cartPhone').value.trim(), addr = $('cartAddr').value.trim(), dist = $('cartDist').value;
+    var name = $('cartName').value.trim(), phone = $('cartPhone').value.trim(), addr = $('cartAddr').value.trim(), dist = $('cartDist').value, ind = null;
     var digits = phone.replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); }).replace(/\D/g, '');
-    var bad = !name ? ['cartName', 'আপনার নাম লিখুন।'] : digits.length < 10 || digits.length > 15 ? ['cartPhone', 'সঠিক মোবাইল নম্বর লিখুন।'] : !addr ? ['cartAddr', 'বই পাঠানোর ঠিকানা লিখুন।'] : null;
+    if (india()) { ind = {}; IN_FIELDS.forEach(function (f) { ind[f[0]] = $('in_' + f[0]).value.trim().replace(/\s+/g, ' '); }); }
+    var miss = ind && IN_FIELDS.filter(function (f) { return f[0] !== 'land' && !ind[f[0]]; })[0];
+    var pin = ind && ind.pin.replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); }).replace(/\s/g, '');
+    var bad = !name ? ['cartName', 'আপনার নাম লিখুন।'] : digits.length < 10 || digits.length > 15 ? ['cartPhone', 'সঠিক মোবাইল নম্বর লিখুন।'] : miss ? ['in_' + miss[0], miss[1] + ' লিখুন।'] : ind && !/^[1-9]\d{5}$/.test(pin) ? ['in_pin', 'পিন কোড ৬ সংখ্যার হবে।'] : !ind && !addr ? ['cartAddr', 'বই পাঠানোর ঠিকানা লিখুন।'] : null;
     $('cartErr').textContent = bad ? bad[1] : '';
     if (bad) { $(bad[0]).focus(); return; }
-    memo = makeMemo(name, phone, addr, dist); render();
+    memo = makeMemo(name, phone, addr, dist, ind); render();
     document.querySelector('.cart-panel').scrollTop = 0; $('cartClose').focus();
   });
   render();
