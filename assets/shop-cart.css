@@ -1,13 +1,15 @@
-.cart-add{width:100%;background:#fff;color:#0b3d2e;border-color:#0b3d2e}
-.cart-add:hover{background:#e3efe7}
-.cart-add.in{background:#e3efe7}
+.cart-add{width:100%;background:#e0bd62;color:#0b3d2e;border-color:#e0bd62}
+.cart-add:hover{background:#ecd083}
+.cart-add.in{background:#e3efe7;border-color:#0b3d2e}
+.cart-bar.bump{animation:cartBump .45s ease-out}
+@keyframes cartBump{40%{scale:1.1}}
 .cart-bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:998;display:flex;align-items:center;gap:10px;white-space:nowrap;min-height:52px;padding:10px 20px;border:2px solid #e0bd62;border-radius:999px;background:#0b3d2e;color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 .cart-bar b{color:#f0d488;font-size:1.15rem}
 .cart-bar[hidden],.cart-back[hidden],.cart-panel [hidden]{display:none}
 .cart-back{position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,.55)}
 .cart-panel{position:absolute;top:0;right:0;bottom:0;width:min(440px,100%);overflow:auto;overscroll-behavior:contain;background:#fff;color:#1d2b25;color-scheme:light;padding:0 20px calc(24px + env(safe-area-inset-bottom));box-shadow:-10px 0 30px rgba(0,0,0,.3);animation:cartIn .2s ease-out}
 @keyframes cartIn{from{transform:translateX(40px);opacity:.4}}
-@media (prefers-reduced-motion:reduce){.cart-panel{animation:none}}
+@media (prefers-reduced-motion:reduce){.cart-panel,.cart-bar.bump{animation:none}}
 .cart-head{position:sticky;top:0;z-index:1;background:#fff;display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #e2dcc8}
 .cart-head h3{margin:0;color:#0b3d2e}
 .cart-x{border:0;background:none;font-size:2rem;line-height:1;width:44px;height:44px;cursor:pointer;color:#44544c}
@@ -44,6 +46,7 @@
 .memo-pay p{display:flex;justify-content:space-between;margin:2px 0}
 .memo-pay p:first-child{font-size:1.2rem;font-weight:700;color:#0b3d2e}
 .memo-act{display:flex;flex-direction:column;gap:8px}
+#cartLines+*{margin-top:8px}
 .memo-act .btn-ghost{border-color:#0b3d2e;color:#0b3d2e}
 .memo-foot{display:flex;justify-content:space-between}
 .memo-foot button{border:0;background:none;color:#14624a;font:inherit;text-decoration:underline;min-height:44px;cursor:pointer;padding:0}

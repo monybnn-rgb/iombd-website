@@ -5,6 +5,8 @@
 // keeps only { book id: quantity } in this browser (localStorage). Name,
 // mobile and address are never stored or sent by this script — they go
 // only into the memo the customer copies, saves or opens in WhatsApp.
+// Steps: 1 books + district (all the money), 2 name and address, 3 memo.
+// Adding a book never opens the panel, so people can pick several first.
 (function () {
   'use strict';
   var WA = '8801647399303', OFFICE = '০১৬৪৭-৩৯৯৩০৩', ADVANCE = 200, MAX_QTY = 50;
@@ -50,11 +52,13 @@
     order.push(card.id);
     var add = document.createElement('button');
     add.type = 'button'; add.className = 'btn cart-add notranslate'; add.setAttribute('data-cart', card.id);
+    var addedAt = 0;
     add.addEventListener('click', function () {
-      if (!cart[card.id]) { cart[card.id] = 1; changed(); }
-      openCart();
+      if (!cart[card.id]) { cart[card.id] = 1; addedAt = Date.now(); changed(); bump(); }
+      else if (Date.now() - addedAt > 800) openCart(); // not on a double tap
     });
     btn.insertAdjacentElement('afterend', add);
+    btn.style.display = 'none'; // one way to order; without this script the old button stays
   });
   if (!order.length) return;
   document.querySelectorAll('.book-grid').forEach(function (grid) {
@@ -69,7 +73,7 @@
   });
 
   // ---- state ----
-  var cart = {}, memo = null, lastFocus = null;
+  var cart = {}, memo = null, step = 1, lastFocus = null;
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || '{}');
     order.forEach(function (id) { var q = Math.floor(Number(saved && saved[id])); if (q > 0) cart[id] = Math.min(q, MAX_QTY); });
@@ -84,7 +88,7 @@
     return list.reduce(function (t, l) { return { qty: t.qty + l.qty, sum: t.sum + l.sum }; }, { qty: 0, sum: 0 });
   }
   function changed() {
-    memo = null;
+    memo = null; step = 1;
     try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (e) { /* ignore */ }
     render();
   }
@@ -97,14 +101,18 @@
     '<div class="cart-back" id="cartBack" hidden><aside class="cart-panel" role="dialog" aria-modal="true" aria-labelledby="cartTitle">' +
     '<div class="cart-head"><h3 id="cartTitle">আপনার কার্ট</h3><button type="button" class="cart-x" id="cartClose" aria-label="বন্ধ করুন">×</button></div>' +
     '<div id="cartView"><div id="cartLines"></div>' +
-    '<form id="cartForm" novalidate><h4>কার কাছে পাঠাব?</h4>' +
+    '<div id="cartStep1"><label>কোন জেলায় বই যাবে?<select id="cartDist"><option value="">— জেলা বেছে নিন —</option>' + DISTRICTS.map(function (d) { return '<option>' + d + '</option>'; }).join('') + '</select></label>' +
+    '<div id="cartDeliv" aria-live="polite"></div>' +
+    '<p class="cart-err" id="distErr" role="alert"></p>' +
+    '<div class="memo-act"><button type="button" class="btn btn-em" id="cartNext">পরের ধাপ: নাম ও ঠিকানা →</button>' +
+    '<button type="button" class="btn btn-ghost" id="cartMore">← আরও বই বাছুন</button></div></div>' +
+    '<form id="cartForm" novalidate hidden><div id="cartSum"></div><h4>কার কাছে পাঠাব?</h4>' +
     '<label>নাম<input id="cartName" autocomplete="name" maxlength="80"></label>' +
     '<label>মোবাইল নম্বর<input id="cartPhone" type="tel" autocomplete="tel" maxlength="20"></label>' +
-    '<label>জেলা<select id="cartDist"><option value="">— জেলা বেছে নিন —</option>' + DISTRICTS.map(function (d) { return '<option>' + d + '</option>'; }).join('') + '</select></label>' +
     '<label>পূর্ণ ঠিকানা<textarea id="cartAddr" rows="3" autocomplete="street-address" maxlength="300" placeholder="গ্রাম/বাসা, ডাকঘর, থানা"></textarea></label>' +
-    '<div id="cartDeliv" aria-live="polite"></div>' +
     '<p class="cart-err" id="cartErr" role="alert"></p>' +
-    '<button type="submit" class="btn btn-em">মেমো তৈরি করুন</button></form></div>' +
+    '<div class="memo-act"><button type="submit" class="btn btn-em">মেমো তৈরি করুন</button>' +
+    '<button type="button" class="btn btn-ghost" id="cartPrev">← বই ও দামে ফিরুন</button></div></form></div>' +
     '<div id="memoView" hidden></div></aside></div>';
   document.body.appendChild(root);
 
@@ -128,10 +136,13 @@
           '<button type="button" class="cart-del" data-del="' + l.id + '" aria-label="' + esc(l.name) + ' বাদ দিন">বাদ দিন</button></div></div></div>';
       }).join('') + '<div class="cart-total"><span>মোট ' + bn(t.qty) + 'টি বই</span><b>৳' + bn(t.sum) + '</b></div>' +
         '<p class="cart-note">হার্ড কপির দাম, ডেলিভারি চার্জ ছাড়া।</p>';
-    $('cartForm').hidden = !list.length;
+    if (!list.length) step = 1;
+    $('cartLines').hidden = step !== 1;
+    $('cartStep1').hidden = !list.length || step !== 1;
+    $('cartForm').hidden = step !== 2;
     renderDelivery();
     $('cartView').hidden = !!memo; $('memoView').hidden = !memo;
-    $('cartTitle').textContent = memo ? 'আপনার অর্ডার মেমো' : 'আপনার কার্ট';
+    $('cartTitle').textContent = memo ? 'আপনার অর্ডার মেমো' : step === 2 ? 'নাম ও ঠিকানা' : 'আপনার কার্ট';
     if (memo) renderMemo();
   }
 
@@ -140,6 +151,7 @@
     $('cartDeliv').innerHTML = !dist ? '' : !d ? '<p class="cart-note">ডেলিভারি চার্জ অফিস থেকে জানানো হবে।</p>'
       : '<div class="cart-total"><span>ডেলিভারি ও প্যাকেজিং <small>(আনুমানিক ওজন ' + bn((d.grams / 1000).toFixed(1)) + ' কেজি)</small></span><b class="sm">৳' + bn(d.charge) + '</b></div>' +
         '<div class="cart-total"><span>সর্বমোট</span><b>৳' + bn(totals(list).sum + d.charge) + '</b></div>';
+    $('cartSum').innerHTML = '<div class="cart-total"><span>' + bn(totals(list).qty) + 'টি বই · ' + (dist || '') + (d ? '<br><small>ডেলিভারি ও প্যাকেজিংসহ</small>' : '<br><small>ডেলিভারি চার্জ অফিস জানাবে</small>') + '</span><b>৳' + bn(totals(list).sum + (d ? d.charge : 0)) + '</b></div>';
   }
 
   // ---- memo ----
@@ -184,7 +196,7 @@
       '<p class="cart-note" id="memoMsg" role="status"></p>' +
       '<p class="cart-note"><b>অর্ডার এখনো অফিসে যায়নি।</b> মেমোটি WhatsApp-এ অফিসে পাঠান, তারপর <a href="' + PAY + '" target="_blank" rel="noopener">২০০ টাকা Advance দিন</a> এবং পেমেন্টের স্ক্রিনশট পাঠান। বাকি টাকা বই হাতে পেয়ে দেবেন।</p>' +
       '<div class="memo-foot"><button type="button" id="memoBack">← কার্ট বদলান</button><button type="button" id="memoClear">কার্ট খালি করুন</button></div>';
-    $('memoBack').onclick = function () { memo = null; render(); };
+    $('memoBack').onclick = function () { memo = null; go(1); };
     $('memoClear').onclick = function () { cart = {}; changed(); };
     $('memoCopy').onclick = function () { copy(memoText(m)); };
     $('memoImg').onclick = function () { saveImage(m); };
@@ -262,8 +274,16 @@
   }
 
   // ---- open / close / events ----
+  function bump() { // the bar answers "added" without covering the books
+    var b = $('cartBar'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
+  }
+  function go(n) {
+    step = n; render();
+    document.querySelector('.cart-panel').scrollTop = 0; $('cartClose').focus();
+  }
   function openCart() {
     if (!$('cartBack').hidden) return;
+    if (!memo && step !== 1) { step = 1; render(); }
     lastFocus = document.activeElement; $('cartBack').hidden = false; document.body.style.overflow = 'hidden'; $('cartClose').focus();
   }
   function closeCart() {
@@ -292,12 +312,18 @@
     var again = id && $('cartLines').querySelector('[data-id="' + id + '"][data-step="' + step + '"]:not(:disabled)');
     (again || $('cartClose')).focus();
   });
-  $('cartDist').addEventListener('change', renderDelivery);
+  $('cartDist').addEventListener('change', function () { $('distErr').textContent = ''; renderDelivery(); });
+  $('cartMore').onclick = closeCart;
+  $('cartPrev').onclick = function () { go(1); };
+  $('cartNext').onclick = function () {
+    if (!$('cartDist').value) { $('distErr').textContent = 'আগে জেলা বেছে নিন।'; $('cartDist').focus(); return; }
+    go(2);
+  };
   $('cartForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var name = $('cartName').value.trim(), phone = $('cartPhone').value.trim(), addr = $('cartAddr').value.trim(), dist = $('cartDist').value;
     var digits = phone.replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); }).replace(/\D/g, '');
-    var bad = !name ? ['cartName', 'আপনার নাম লিখুন।'] : digits.length < 10 || digits.length > 15 ? ['cartPhone', 'সঠিক মোবাইল নম্বর লিখুন।'] : !dist ? ['cartDist', 'জেলা বেছে নিন।'] : !addr ? ['cartAddr', 'বই পাঠানোর ঠিকানা লিখুন।'] : null;
+    var bad = !name ? ['cartName', 'আপনার নাম লিখুন।'] : digits.length < 10 || digits.length > 15 ? ['cartPhone', 'সঠিক মোবাইল নম্বর লিখুন।'] : !addr ? ['cartAddr', 'বই পাঠানোর ঠিকানা লিখুন।'] : null;
     $('cartErr').textContent = bad ? bad[1] : '';
     if (bad) { $(bad[0]).focus(); return; }
     memo = makeMemo(name, phone, addr, dist); render();
