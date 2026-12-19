@@ -2480,30 +2480,47 @@
         : '<p class="muted">এখনো কোনো বই দেওয়া হয়নি — উপরে নাম ও Drive link দিয়ে যোগ করুন।</p>'}
     </div>`;
   }
-  function salRoutineDaysHtml() {
-    const byDay = new Map((salRoutineRows || []).map((r) => [r.day, r]));
-    const hours = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-    return window.DAY_NAMES_BN.map((name, day) => {
-      const r = byDay.get(day);
-      const hour = r ? r.hour : 4, minute = r ? r.minute : 0, ampm = r ? r.ampm : 'PM';
-      return `<div class="routine-day">
-        <input type="checkbox" data-routine-on="${day}" ${r ? 'checked' : ''} aria-label="${name}">
+  // One weekday row for the routine pickers ('routine' card and 'assign' form).
+  // A day can have a second class: tick "২য় ক্লাস" to pick its time too.
+  function salDayRowHtml(prefix, name, day, r, r2) {
+    const sel = (n, t) => `<select data-${prefix}-hour${n}="${day}" aria-label="ঘণ্টা">${[12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((h) => `<option value="${h}" ${h === t.hour ? 'selected' : ''}>${h}</option>`).join('')}</select>
+        <select data-${prefix}-minute${n}="${day}" aria-label="মিনিট">${[0, 15, 30, 45].map((m) => `<option value="${m}" ${m === t.minute ? 'selected' : ''}>:${String(m).padStart(2, '0')}</option>`).join('')}</select>
+        <select data-${prefix}-ampm${n}="${day}" aria-label="AM/PM">${['AM', 'PM'].map((x) => `<option ${x === t.ampm ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
+    return `<div class="routine-day">
+        <input type="checkbox" data-${prefix}-on="${day}" ${r ? 'checked' : ''} aria-label="${name}">
         <span class="day-name">${name}</span>
-        <select data-routine-hour="${day}">${hours.map((h) => `<option value="${h}" ${h === hour ? 'selected' : ''}>${h}</option>`).join('')}</select>
-        <select data-routine-minute="${day}">${[0, 15, 30, 45].map((m) => `<option value="${m}" ${m === minute ? 'selected' : ''}>:${String(m).padStart(2, '0')}</option>`).join('')}</select>
-        <select data-routine-ampm="${day}">${['AM', 'PM'].map((x) => `<option ${x === ampm ? 'selected' : ''}>${x}</option>`).join('')}</select>
+        ${sel('', r || { hour: 4, minute: 0, ampm: 'PM' })}
+        <label style="white-space:nowrap;display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-${prefix}-on2="${day}" data-second ${r2 ? 'checked' : ''}> ২য় ক্লাস</label>
+        <span data-second-box class="row" style="gap:8px;${r2 ? '' : 'display:none'}">${sel('2', r2 || { hour: 7, minute: 30, ampm: 'PM' })}</span>
       </div>`;
+  }
+  function salRoutineDaysHtml() {
+    const rows = salRoutineRows || [];
+    return window.DAY_NAMES_BN.map((name, day) => {
+      const [r, r2] = rows.filter((x) => x.day === day);
+      return salDayRowHtml('routine', name, day, r, r2);
     }).join('');
   }
   function salAssignDaysHtml() {
-    const hours = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-    return window.DAY_NAMES_BN.map((name, day) => `<div class="routine-day">
-        <input type="checkbox" data-assign-on="${day}" aria-label="${name}">
-        <span class="day-name">${name}</span>
-        <select data-assign-hour="${day}">${hours.map((h) => `<option value="${h}" ${h === 4 ? 'selected' : ''}>${h}</option>`).join('')}</select>
-        <select data-assign-minute="${day}">${[0, 15, 30, 45].map((m) => `<option value="${m}">:${String(m).padStart(2, '0')}</option>`).join('')}</select>
-        <select data-assign-ampm="${day}">${['AM', 'PM'].map((x) => `<option ${x === 'PM' ? 'selected' : ''}>${x}</option>`).join('')}</select>
-      </div>`).join('');
+    return window.DAY_NAMES_BN.map((name, day) => salDayRowHtml('assign', name, day)).join('');
+  }
+  function salReadDays(prefix) {
+    const el = (k, day) => document.querySelector(`[data-${prefix}-${k}="${day}"]`);
+    const time = (n, day) => ({ hour: Number(el('hour' + n, day).value), minute: Number(el('minute' + n, day).value), ampm: el('ampm' + n, day).value });
+    return window.DAY_NAMES_BN.map((_, day) => ({
+      day, on: el('on', day).checked, ...time('', day),
+      second: el('on', day).checked && el('on2', day).checked ? time('2', day) : null,
+    }));
+  }
+  function salBindSecond(box, changed) {
+    if (box) box.addEventListener('change', (e) => {
+      if (e.target.matches('[data-second]')) {
+        const row = e.target.closest('.routine-day');
+        row.querySelector('[data-second-box]').style.display = e.target.checked ? '' : 'none';
+        if (e.target.checked) row.querySelector('input[type="checkbox"]').checked = true;
+      }
+      if (changed) changed();
+    });
   }
   function bindSalQuran() {
     const assignForm = document.getElementById('salAssignForm');
@@ -2515,7 +2532,8 @@
         ? `সপ্তাহে ${bn(n)} দিন ক্লাস হবে।`
         : 'কোনো দিন select করা হয়নি — রুটিন পরে আলাদা কার্ড থেকেও দেওয়া যাবে।';
     };
-    assignDayBoxes.forEach((b) => b.addEventListener('change', updateAssignDayCount));
+    salBindSecond(document.getElementById('salAssignDays'), updateAssignDayCount);
+    salBindSecond(document.getElementById('salRoutineDays'));
     if (assignForm) assignForm.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
@@ -2526,13 +2544,7 @@
       };
       if (f.get('student_id')) payload.student_id = f.get('student_id');
       else payload.new_student = { id: String(f.get('new_id') || '').trim(), name: String(f.get('new_name') || '').trim() };
-      const assignDays = window.DAY_NAMES_BN.map((_, day) => ({
-        day,
-        on: assignForm.querySelector(`[data-assign-on="${day}"]`).checked,
-        hour: Number(assignForm.querySelector(`[data-assign-hour="${day}"]`).value),
-        minute: Number(assignForm.querySelector(`[data-assign-minute="${day}"]`).value),
-        ampm: assignForm.querySelector(`[data-assign-ampm="${day}"]`).value,
-      }));
+      const assignDays = salReadDays('assign');
       try {
         const created = await window.api('/api/admin/salary/quran', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
         salTeacherId = payload.teacher_id;
@@ -2596,11 +2608,12 @@
       } catch (ex) { window.toast(ex.message, true); }
     }));
     document.querySelectorAll('[data-assign-end]').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('এই শিক্ষার্থীর দায়িত্ব শেষ করবেন? এই মাসের পর নতুন মাসের হিসাব আর তৈরি হবে না।')) return;
+      const endDate = prompt('এই শিক্ষার্থীর শেষ ক্লাস কত তারিখে? (বছর-মাস-দিন)\nওই মাসের পরের অপরিশোধিত বেতনের হিসাব মুছে যাবে, পরিশোধিতগুলো থাকবে।', window.todayKey());
+      if (!endDate) return;
       try {
         await window.api(`/api/admin/salary/quran/${encodeURIComponent(b.dataset.assignEnd)}`, {
           method: 'PUT', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ end_date: window.todayKey() }),
+          body: JSON.stringify({ end_date: endDate.trim().replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d)) }),
         });
         window.toast('দায়িত্ব শেষ করা হয়েছে।');
         await refreshSalary();
@@ -2638,13 +2651,7 @@
       const studentId = document.getElementById('salRoutineStudent').value;
       const teacherId = document.getElementById('salRoutineTeacher').value;
       if (!studentId || !teacherId) { window.toast('শিক্ষার্থী ও শিক্ষক বেছে নিন।', true); return; }
-      const days = window.DAY_NAMES_BN.map((_, day) => ({
-        day,
-        on: document.querySelector(`[data-routine-on="${day}"]`).checked,
-        hour: Number(document.querySelector(`[data-routine-hour="${day}"]`).value),
-        minute: Number(document.querySelector(`[data-routine-minute="${day}"]`).value),
-        ampm: document.querySelector(`[data-routine-ampm="${day}"]`).value,
-      }));
+      const days = salReadDays('routine');
       try {
         const d = await window.api('/api/admin/salary/quran/routine', {
           method: 'PUT', headers: { 'content-type': 'application/json' },

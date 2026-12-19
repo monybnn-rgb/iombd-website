@@ -501,6 +501,26 @@ export const DAY_NAMES_BN = ['শনিবার', 'রবিবার', 'সো
 export function formatRoutineTime(hour, minute, ampm) {
   return `${hour}:${String(minute).padStart(2, '0')} ${ampm}`;
 }
+// A day may have a SECOND class (d.second = {hour, minute, ampm}), e.g.
+// শনিবার 5:15 AM and 7:30 PM. It is stored in the same row (hour2, minute2,
+// ampm2); reading returns it as its own entry with second: true.
+const minutesOf = (h, m, ap) => (h % 12) * 60 + m + (ap === 'PM' ? 720 : 0);
+let secondTimeReady = false;
+export async function ensureSecondTimeColumns(db) {
+  if (secondTimeReady) return;
+  for (const col of ['hour2 INTEGER', 'minute2 INTEGER', 'ampm2 TEXT']) {
+    try {
+      await db.prepare(`SELECT ${col.split(' ')[0]} FROM quran_routine LIMIT 1`).first();
+    } catch {
+      try {
+        await db.prepare(`ALTER TABLE quran_routine ADD COLUMN ${col}`).run();
+      } catch (ex) {
+        if (!/duplicate column/i.test(String((ex && ex.message) || ''))) throw ex;
+      }
+    }
+  }
+  secondTimeReady = true;
+}
 export function validateRoutine(days) {
   if (!Array.isArray(days)) return { ok: false, error: 'রুটিন ঠিকমতো দিন।' };
   const seen = new Set();
@@ -515,7 +535,18 @@ export function validateRoutine(days) {
     if (!Number.isInteger(hour) || hour < 1 || hour > 12) return { ok: false, error: 'ক্লাসের ঘণ্টা select করুন (12, 1, 2 … 11)।' };
     if (![0, 15, 30, 45].includes(minute)) return { ok: false, error: 'ক্লাসের মিনিট select করুন (:00, :15, :30, :45)।' };
     if (ampm !== 'AM' && ampm !== 'PM') return { ok: false, error: 'AM বা PM select করুন।' };
-    out.push({ day, hour, minute, ampm });
+    let first = { hour, minute, ampm }, second = null;
+    if (d.second) {
+      const h = Number(d.second.hour), m = Number(d.second.minute), ap = String(d.second.ampm || '').trim().toUpperCase();
+      if (!Number.isInteger(h) || h < 1 || h > 12 || ![0, 15, 30, 45].includes(m) || (ap !== 'AM' && ap !== 'PM')) {
+        return { ok: false, error: 'দ্বিতীয় ক্লাসের সময় ঠিকমতো select করুন।' };
+      }
+      second = { hour: h, minute: m, ampm: ap };
+      const t1 = minutesOf(hour, minute, ampm), t2 = minutesOf(h, m, ap);
+      if (t1 === t2) return { ok: false, error: 'একই দিনের দুটি ক্লাসের সময় আলাদা হতে হবে।' };
+      if (t2 < t1) [first, second] = [second, first];
+    }
+    out.push({ day, ...first, second });
   }
   out.sort((a, b) => a.day - b.day);
   return { ok: true, value: out };
@@ -529,22 +560,35 @@ export function publicRoutineRow(r) {
     student_name: r.student_name || null, teacher_name: r.teacher_name || null,
   };
 }
+// Rows -> entries: a second class becomes its own entry; by day, then time.
+function routineEntries(rows) {
+  const out = [];
+  for (const r of rows) {
+    out.push(publicRoutineRow(r));
+    if (r.hour2) out.push({ ...publicRoutineRow({ ...r, hour: r.hour2, minute: r.minute2, ampm: r.ampm2 }), second: true });
+  }
+  return out.sort((a, b) => a.day - b.day || minutesOf(a.hour, a.minute, a.ampm) - minutesOf(b.hour, b.minute, b.ampm));
+}
 export async function getRoutineForStudent(db, studentId) {
   try {
     const rows = await db.prepare(
       `SELECT r.*, u.name AS teacher_name FROM quran_routine r
        LEFT JOIN users u ON u.id = r.teacher_id
        WHERE r.student_id = ? ORDER BY r.day ASC`).bind(studentId).all();
-    return (rows.results || []).map(publicRoutineRow);
+    return routineEntries(rows.results || []);
   } catch { return []; }
 }
+// Only students still with this teacher (an ended assignment's old times
+// must not stay in the weekly routine).
 export async function getRoutineForTeacher(db, teacherId) {
   try {
     const rows = await db.prepare(
       `SELECT r.*, u.name AS student_name FROM quran_routine r
        LEFT JOIN users u ON u.id = r.student_id
-       WHERE r.teacher_id = ? ORDER BY r.day ASC, u.name ASC`).bind(teacherId).all();
-    return (rows.results || []).map(publicRoutineRow);
+       WHERE r.teacher_id = ? AND EXISTS (SELECT 1 FROM quran_assignments a
+         WHERE a.student_id = r.student_id AND a.teacher_id = r.teacher_id AND a.end_date IS NULL)
+       ORDER BY r.day ASC, u.name ASC`).bind(teacherId).all();
+    return routineEntries(rows.results || []);
   } catch { return []; }
 }
 
