@@ -15,9 +15,9 @@
   <h1 data-i18n="admin.title">অ্যাডমিন — পরীক্ষা পরিচালনা</h1>
   <p class="lede" data-i18n="admin.lede">পরীক্ষা তৈরি, Excel দিয়ে প্রশ্ন বসানো, ছাত্র-শিক্ষকের অ্যাকাউন্ট, ফলাফল প্রকাশ — সব এখানে।</p>
   <div class="tabs" id="tabs">
-    <button data-tab="exams" class="on" data-i18n="admin.tabExams">পরীক্ষা</button>
+    <button data-tab="users" class="on" data-i18n="admin.tabUsers">ব্যবহারকারী</button>
+    <button data-tab="exams" data-i18n="admin.tabExams">পরীক্ষা</button>
     <button data-tab="bank" data-i18n="admin.tabBank">প্রশ্ন ব্যাংক</button>
-    <button data-tab="users" data-i18n="admin.tabUsers">ব্যবহারকারী</button>
     <button data-tab="import" data-i18n="admin.tabImport">শিক্ষার্থী আমদানি</button>
     <button data-tab="results" data-i18n="admin.tabResults">ফলাফল</button>
     <button data-tab="sheet" data-i18n="admin.tabSheet">শ্রেণির ফলাফল</button>
@@ -28,9 +28,9 @@
     <button data-tab="live" data-i18n="admin.tabLive">🔴 লাইভ ক্লাস লিংক</button>
     <button data-tab="password">🔒 পাসওয়ার্ড</button>
   </div>
-  <div id="tab-exams"></div>
+  <div id="tab-exams" hidden></div>
   <div id="tab-bank" hidden></div>
-  <div id="tab-users" hidden></div>
+  <div id="tab-users"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
   <div id="tab-import" hidden></div>
   <div id="tab-results" hidden></div>
   <div id="tab-sheet" hidden></div>
@@ -44,7 +44,7 @@
 <div id="examFooter"></div>
 <script src="/campus/assets/exam.js?v=2"></script>
 <script src="/campus/assets/i18n.js?v=4"></script>
-<script src="/campus/assets/admin.js?v=15"></script>
+<script src="/campus/assets/admin.js?v=16"></script>
 <script src="/campus/assets/assistant.js?v=1"></script>
 </body>
 </html>

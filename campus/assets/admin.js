@@ -2906,6 +2906,7 @@
         loadExams();
       } catch (ex) { window.toast(ex.message, true); }
     });
+    showTab('users'); // the office opens the user list first
     loadExams();
     loadDrafts();
   }
