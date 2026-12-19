@@ -40,7 +40,7 @@
   function showTab(name) {
     currentTab = name;
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-    ['exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'recordings', 'ratings', 'salary', 'live', 'password'].forEach((t) => {
+    ['exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'orders', 'recordings', 'ratings', 'salary', 'live', 'password'].forEach((t) => {
       document.getElementById('tab-' + t).hidden = t !== name;
     });
     if (name === 'bank') loadBank();
@@ -49,6 +49,7 @@
     if (name === 'results') loadResultsTab();
     if (name === 'sheet') loadSheetTab();
     if (name === 'books') loadBooksTab();
+    if (name === 'orders') loadOrdersTab();
     if (name === 'recordings') loadRecordingsTab();
     if (name === 'ratings') loadRatingsTab();
     if (name === 'salary') loadSalaryTab();
@@ -2205,6 +2206,83 @@
       } catch (ex) { window.toast(ex.message, true); }
     }));
     if (window.applyExamLang) window.applyExamLang();
+  }
+
+  // ---------- book orders tab (memos made in the book shop) ----------
+  // Every memo a customer makes on /book-shop/ is saved, sent on WhatsApp or
+  // not. A memo is not a payment: the office checks the advance and sets the
+  // status here by hand.
+  const ORDER_STATUS = [['new', 'নতুন', 'badge-gold'], ['advance', 'Advance পেয়েছি', 'badge-open'], ['sent', 'পাঠানো হয়েছে', 'badge-done'], ['done', 'সম্পন্ন', 'badge-done'], ['cancelled', 'বাতিল', 'badge-closed']];
+  let ordFilter = { q: '', status: '' };
+  let ordList = [];
+  let ordSeq = 0; // a slow old answer never replaces a newer one
+  function orderCardHtml(o) {
+    const st = ORDER_STATUS.find((s) => s[0] === o.status) || ORDER_STATUS[0];
+    const known = o.delivery !== null && o.delivery !== undefined;
+    const total = o.books_total + (known ? o.delivery : 0);
+    const left = total - (o.advance || 0);
+    let wa = o.phone.replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/\D/g, '');
+    if (/^01\d{9}$/.test(wa)) wa = '88' + wa; else if (o.country === 'IN' && /^\d{10}$/.test(wa)) wa = '91' + wa;
+    return `<div class="card" data-order="${esc(o.id)}">
+      <div class="row between"><div><h3>${esc(o.name)}</h3><span class="muted">${esc(o.memo_no)} · ${esc(window.fmtDT(o.created_at))}</span></div><span class="badge ${st[2]}">${st[1]}</span></div>
+      <p>📞 <a href="tel:${esc(wa.length > 10 ? '+' + wa : wa)}">${esc(o.phone)}</a> · <a href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>${o.same_phone > 1 ? ` · <span class="muted">এই নম্বরে মোট ${bn(o.same_phone)}টি মেমো</span>` : ''}</p>
+      <p>${o.place.map(esc).join('<br>')}</p>
+      <p><b>${bn(o.qty)}টি বই — ৳${bn(o.books_total)}</b></p>
+        <ol style="margin:4px 0;padding-left:1.4em">${o.items.map((i) => `<li>${esc(i.name)} — ${bn(i.qty)} × ৳${bn(i.price)} = ৳${bn(i.qty * i.price)}</li>`).join('')}</ol>
+      <p>${known ? `ডেলিভারি ও প্যাকেজিং ৳${bn(o.delivery)} · <b>সর্বমোট ৳${bn(total)}</b>` : '<b>ডেলিভারি চার্জ অফিস জানাবে</b>'}${o.advance ? `<br>Advance ৳${bn(o.advance)} বাদে বাকি <b>৳${bn(Math.max(0, left))}</b>${known ? '' : ' (ডেলিভারি ছাড়া)'}` : ''}</p>
+      <div class="field"><label>অর্ডারের অবস্থা<select data-order-status>${ORDER_STATUS.map((s) => `<option value="${s[0]}"${s[0] === o.status ? ' selected' : ''}>${s[1]}</option>`).join('')}</select></label></div>
+    </div>`;
+  }
+  async function loadOrdersTab() {
+    const host = document.getElementById('tab-orders');
+    if (!document.getElementById('ordList')) {
+      host.innerHTML = `<div class="card"><h3>🛒 বই অর্ডার — বুকশপের মেমো</h3>
+        <p class="muted">বুকশপে কেউ মেমো বানালেই এখানে আসে, WhatsApp-এ না পাঠালেও। মেমো মানেই টাকা পাওয়া নয় — Advance মিলিয়ে দেখে অবস্থা বদলান।</p>
+        <form id="ordForm" class="grid2">
+          <div class="field"><label>খুঁজুন<input id="ordQ" type="search" placeholder="নাম, মোবাইল বা মেমো নং"></label></div>
+          <div class="field"><label>অবস্থা<select id="ordSt"></select></label></div>
+          <div class="row"><button class="btn btn-em btn-sm" type="submit">খুঁজুন / রিফ্রেশ</button></div>
+        </form></div><div id="ordList" aria-live="polite"></div>`;
+      document.getElementById('ordForm').addEventListener('submit', (e) => { e.preventDefault(); ordFilter.q = document.getElementById('ordQ').value.trim(); loadOrders(false); });
+      document.getElementById('ordSt').addEventListener('change', (e) => { ordFilter.status = e.target.value; ordFilter.q = document.getElementById('ordQ').value.trim(); loadOrders(false); });
+      document.getElementById('ordList').addEventListener('click', (e) => { if (e.target.id === 'ordMore') { e.target.disabled = true; loadOrders(true); } });
+      document.getElementById('ordList').addEventListener('change', async (e) => {
+        if (!e.target.matches('[data-order-status]')) return;
+        const sel = e.target, card = sel.closest('[data-order]'), o = ordList.find((x) => x.id === card.dataset.order), old = o.status;
+        sel.disabled = true;
+        try {
+          await window.api('/api/admin/book-orders/' + encodeURIComponent(o.id), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: sel.value }) });
+          o.status = sel.value;
+          const st = ORDER_STATUS.find((s) => s[0] === o.status), badge = card.querySelector('.badge');
+          badge.className = 'badge ' + st[2]; badge.textContent = st[1];
+          ordCounts[old] = (ordCounts[old] || 1) - 1; ordCounts[o.status] = (ordCounts[o.status] || 0) + 1; renderOrderCounts();
+          window.toast('অবস্থা সেভ হয়েছে: ' + st[1]);
+        } catch (ex) { sel.value = old; window.toast(ex.message, true); }
+        sel.disabled = false;
+      });
+    }
+    await loadOrders(false);
+  }
+  let ordCounts = {};
+  function renderOrderCounts() {
+    const all = Object.values(ordCounts).reduce((t, n) => t + n, 0);
+    document.getElementById('ordSt').innerHTML = `<option value="">সব (${bn(all)})</option>` + ORDER_STATUS.map((s) => `<option value="${s[0]}"${s[0] === ordFilter.status ? ' selected' : ''}>${s[1]} (${bn(ordCounts[s[0]] || 0)})</option>`).join('');
+  }
+  async function loadOrders(more) {
+    const box = document.getElementById('ordList'), seq = ++ordSeq;
+    if (!more) box.innerHTML = '<p class="empty">লোড হচ্ছে…</p>';
+    try {
+      const d = await window.api('/api/admin/book-orders?' + new URLSearchParams({ q: ordFilter.q, status: ordFilter.status, offset: more ? ordList.length : 0 }));
+      if (seq !== ordSeq) return;
+      const seen = new Set(more ? ordList.map((o) => o.id) : []);
+      ordList = (more ? ordList : []).concat(d.orders.filter((o) => !seen.has(o.id)));
+      ordCounts = d.counts; renderOrderCounts();
+      box.innerHTML = ordList.length ? ordList.map(orderCardHtml).join('') + (d.more ? '<button class="btn btn-ghost" id="ordMore" type="button">আরও দেখুন</button>' : '')
+        : `<p class="empty">${ordFilter.q || ordFilter.status ? 'এই খোঁজে কোনো মেমো পাওয়া যায়নি।' : 'এখনো কোনো মেমো আসেনি।'}</p>`;
+    } catch (ex) {
+      if (seq !== ordSeq) return;
+      if (more) { window.toast(ex.message, true); const b = document.getElementById('ordMore'); if (b) b.disabled = false; } else box.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
+    }
   }
 
   // ---------- ratings tab (all class ratings) ----------

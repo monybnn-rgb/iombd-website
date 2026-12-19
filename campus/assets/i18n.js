@@ -274,6 +274,7 @@
     'admin.tabBooks': { bn: 'বই ডাউনলোড', en: 'Book Downloads' },
     'admin.tabRecordings': { bn: 'ক্লাস রেকর্ড', en: 'Class Recordings' },
     'admin.tabRatings': { bn: '⭐ ক্লাস রেটিং', en: '⭐ Class Ratings' },
+    'admin.tabOrders': { bn: '🛒 বই অর্ডার', en: '🛒 Book Orders' },
     'admin.tabLive': { bn: '🔴 লাইভ ক্লাস লিংক', en: '🔴 Live Class Link' },
     'admin.liveTitle': { bn: 'লাইভ ক্লাসের লিংক (Google Meet)', en: 'Live Class Links (Google Meet)' },
     'admin.liveNote': { bn: 'প্রত্যেক বর্ষের Google Meet-এর লিংক এখানে দিন। ওই বর্ষের শিক্ষার্থীরা তাদের প্যানেলে “লাইভ ক্লাসে যোগ দিন” বোতাম পাবে, আর যে শিক্ষক ওই বর্ষে ক্লাস করেন তিনি তাঁর প্যানেলে লিংকটা পাবেন। লিংক বদলাতে চাইলে নতুন লিংক দিয়ে সেভ করুন; মুছতে চাইলে “মুছুন” চাপুন।', en: 'Give each year’s Google Meet link here. That year’s students get a “Join Live Class” button in their panel, and a teacher who teaches that year sees the link in their panel. To change a link, save a new one; to remove it, press “Clear”.' },

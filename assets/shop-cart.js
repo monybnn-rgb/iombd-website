@@ -2,9 +2,10 @@
 // Books and prices are read from the page itself: every hard-copy button
 // (data-kind="cod" with data-book / data-price) gets an "add to cart"
 // button, so changing a price in the page changes the cart too. The cart
-// keeps only { book id: quantity } in this browser (localStorage). Name,
-// mobile and address are never stored or sent by this script — they go
-// only into the memo the customer copies, saves or opens in WhatsApp.
+// keeps only { book id: quantity } in this browser (localStorage). When a
+// memo is made it is also saved for the office (POST /api/book-orders), so
+// the admin panel lists it; the form says so. If saving fails nothing
+// breaks: the customer still sends the memo on WhatsApp.
 // Steps: 1 books + district (all the money), 2 name and address, 3 memo.
 // Adding a book never opens the panel, so people can pick several first.
 (function () {
@@ -115,6 +116,7 @@
     '<label>মোবাইল নম্বর<input id="cartPhone" type="tel" autocomplete="tel" maxlength="20"></label>' +
     '<div id="inBox" hidden>' + IN_FIELDS.map(function (f) { return '<label>' + f[1] + ' <small>(' + f[2] + ')</small><input id="in_' + f[0] + '" maxlength="' + (f[0] === 'pin' ? 10 : 80) + '"' + (f[0] === 'pin' ? ' inputmode="numeric"' : '') + (f[0] === 'land' ? ' placeholder="কাছের পরিচিত জায়গা (না থাকলে খালি রাখুন)"' : '') + '></label>'; }).join('') + '</div>' +
     '<label id="addrBox">পূর্ণ ঠিকানা<textarea id="cartAddr" rows="3" autocomplete="street-address" maxlength="300" placeholder="গ্রাম/বাসা, ডাকঘর, থানা"></textarea></label>' +
+    '<p class="cart-note">মেমো তৈরি করলে আপনার নাম, মোবাইল, ঠিকানা ও বইয়ের তালিকা অর্ডারের কাজে অফিসের কাছে সেভ থাকবে।</p>' +
     '<p class="cart-err" id="cartErr" role="alert"></p>' +
     '<div class="memo-act"><button type="submit" class="btn btn-em">মেমো তৈরি করুন</button>' +
     '<button type="button" class="btn btn-ghost" id="cartPrev">← বই ও দামে ফিরুন</button></div></form></div>' +
@@ -162,10 +164,27 @@
   }
 
   // ---- memo ----
+  function newId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    var b = new Uint8Array(16); crypto.getRandomValues(b);
+    return [].map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  }
+  // Save the memo for the office; a weak connection gets two more tries.
+  function saveMemo(m, tries) {
+    var again = function () { if (tries > 1) setTimeout(function () { saveMemo(m, tries - 1); }, 4000); };
+    fetch('/api/book-orders', {
+      method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        id: m.id, memo_no: m.no, name: m.name, phone: m.phone, country: m.india ? 'IN' : 'BD', district: m.india ? '' : m.dist, place: m.place,
+        items: m.lines.map(function (l) { return { name: l.name, qty: l.qty, price: l.price }; }),
+        delivery: m.deliv ? m.deliv.charge : null, advance: m.india ? null : ADVANCE
+      })
+    }).then(function (r) { if (r.status >= 500) again(); }, again);
+  }
   function makeMemo(name, phone, addr, dist, ind) { // ind: the India fields, or null
     var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); }, list = lines(), t = totals(list);
     return {
-      no: 'BK-' + String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()),
+      id: newId(), no: 'BK-' + String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()),
       date: bn(p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear()),
       name: name, phone: phone, dist: dist, india: !!ind, lines: list, qty: t.qty, sum: t.sum, deliv: ind ? null : delivery(list, dist),
       place: ind ? IN_FIELDS.filter(function (f) { return ind[f[0]]; }).map(function (f) { return f[1] + ': ' + ind[f[0]]; }).concat('দেশ: ভারত (India)')
@@ -204,7 +223,7 @@
       '<button type="button" class="btn btn-gold" id="memoImg">মেমোর ছবি সেভ করুন</button>' +
       '<button type="button" class="btn btn-ghost" id="memoCopy">মেমোর লেখা কপি করুন</button></div>' +
       '<p class="cart-note" id="memoMsg" role="status"></p>' +
-      '<p class="cart-note"><b>অর্ডার এখনো অফিসে যায়নি।</b> মেমোটি WhatsApp-এ অফিসে পাঠান' + (m.india ? '। ভারতে ডেলিভারি চার্জ কত আর টাকা কীভাবে পাঠাবেন, অফিস জানিয়ে দেবে।' : ', তারপর <a href="' + PAY + '" target="_blank" rel="noopener">২০০ টাকা Advance দিন</a> এবং পেমেন্টের স্ক্রিনশট পাঠান। বাকি টাকা বই হাতে পেয়ে দেবেন।') + '</p>' +
+      '<p class="cart-note"><b>অর্ডার এখনো নিশ্চিত হয়নি।</b> মেমোটি WhatsApp-এ অফিসে পাঠান' + (m.india ? '। ভারতে ডেলিভারি চার্জ কত আর টাকা কীভাবে পাঠাবেন, অফিস জানিয়ে দেবে।' : ', তারপর <a href="' + PAY + '" target="_blank" rel="noopener">২০০ টাকা Advance দিন</a> এবং পেমেন্টের স্ক্রিনশট পাঠান। বাকি টাকা বই হাতে পেয়ে দেবেন।') + '</p>' +
       '<div class="memo-foot"><button type="button" id="memoBack">← কার্ট বদলান</button><button type="button" id="memoClear">কার্ট খালি করুন</button></div>';
     $('memoBack').onclick = function () { memo = null; go(1); };
     $('memoClear').onclick = function () { cart = {}; changed(); };
@@ -340,7 +359,7 @@
     var bad = !name ? ['cartName', 'আপনার নাম লিখুন।'] : digits.length < 10 || digits.length > 15 ? ['cartPhone', 'সঠিক মোবাইল নম্বর লিখুন।'] : miss ? ['in_' + miss[0], miss[1] + ' লিখুন।'] : ind && !/^[1-9]\d{5}$/.test(pin) ? ['in_pin', 'পিন কোড ৬ সংখ্যার হবে।'] : !ind && !addr ? ['cartAddr', 'বই পাঠানোর ঠিকানা লিখুন।'] : null;
     $('cartErr').textContent = bad ? bad[1] : '';
     if (bad) { $(bad[0]).focus(); return; }
-    memo = makeMemo(name, phone, addr, dist, ind); render();
+    memo = makeMemo(name, phone, addr, dist, ind); saveMemo(memo, 3); render();
     document.querySelector('.cart-panel').scrollTop = 0; $('cartClose').focus();
   });
   render();
