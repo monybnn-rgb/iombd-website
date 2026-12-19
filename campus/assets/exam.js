@@ -221,8 +221,26 @@
   };
 
   // fetch with same-origin credentials; 401 -> login page.
+  // Admin viewing a teacher's panel (read-only): teacher.html?view=<id>.
+  // Kept per browser tab, so the script page works too and the admin's other
+  // tabs are untouched. The server allows it for admins only, GET only.
+  const VIEW_KEY = 'campus-view-teacher';
+  let viewId = '';
+  try {
+    if (/\/campus\/(teacher|mark)(\.html)?$/.test(location.pathname)) {
+      const q = new URLSearchParams(location.search).get('view');
+      if (q) sessionStorage.setItem(VIEW_KEY, q);
+      viewId = sessionStorage.getItem(VIEW_KEY) || '';
+    } else sessionStorage.removeItem(VIEW_KEY);
+  } catch { /* storage blocked: no view mode */ }
+  function withView(opts) {
+    const o = { credentials: 'same-origin', ...(opts || {}) };
+    if (viewId) o.headers = { ...(o.headers || {}), 'x-view-teacher': viewId };
+    return o;
+  }
+
   window.api = async function (path, opts) {
-    const res = await fetch(path, { credentials: 'same-origin', ...(opts || {}) });
+    const res = await fetch(path, withView(opts));
     const text = await res.text();
     let data = {};
     try { data = text ? JSON.parse(text) : {}; } catch { /* non-JSON (CSV etc.) */ }
@@ -234,7 +252,7 @@
     return data;
   };
   window.apiRaw = async function (path, opts) {
-    const res = await fetch(path, { credentials: 'same-origin', ...(opts || {}) });
+    const res = await fetch(path, withView(opts));
     if (res.status === 401) { location.href = '/campus/'; throw new Error('লগইন করুন।'); }
     if (!res.ok) {
       let msg = 'সমস্যা হয়েছে (' + res.status + ')';
@@ -278,10 +296,13 @@
         <a class="brand2" href="/campus/">${T('common.brand', 'তলাবা ক্যাম্পাস — IOMBD')}<small>${T('common.brandSub', 'ইসলামিক অনলাইন মাদ্রাসা বাংলাদেশ')}</small></a>
         <nav class="exam-nav">${nav}
           ${user ? `<span class="exam-user">${esc(user.name)} (${esc(user.id)})</span>
-          <a href="#" id="logoutLink">${T('common.navLogout', 'লগআউট')}</a>` : `<a href="/campus/">${T('common.navLogin', 'লগইন')}</a>`}
+          ${user.viewed_by ? '' : `<a href="#" id="logoutLink">${T('common.navLogout', 'লগআউট')}</a>`}` : `<a href="/campus/">${T('common.navLogin', 'লগইন')}</a>`}
           <button class="lang-btn" id="langToggle" type="button" title="English / বাংলা">${langLabel}</button>
         </nav>
-      </div></div>`;
+      </div></div>${user && user.viewed_by ? `
+      <div role="status" style="position:sticky;top:0;z-index:50;background:#c9a864;color:#1d2b25;padding:10px 0"><div class="wrap" style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+        <span>👁️ আপনি <b>${esc(user.name)}</b>-এর প্যানেল দেখছেন — <b>শুধু দেখার জন্য</b>, কিছু বদলানো যাবে না।</span>
+        <a href="/campus/admin.html" class="btn btn-em btn-sm">← অ্যাডমিনে ফিরুন</a></div></div>` : ''}`;
     const lo = document.getElementById('logoutLink');
     if (lo) lo.addEventListener('click', (e) => { e.preventDefault(); window.logout(); });
   };

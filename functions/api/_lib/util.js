@@ -67,6 +67,13 @@ function readSessionToken(request) {
   return null;
 }
 
+// ---------- "প্যানেল দেখুন": an admin looks at a teacher's panel ----------
+// The teacher pages send this header (exam.js) when an admin opened them
+// from the user list. ONLY a logged-in admin may use it — for anyone else
+// it is ignored. The request then reads as that teacher, with viewed_by set,
+// and auth() refuses everything but GET, so nothing can be changed.
+export const VIEW_HEADER = 'x-view-teacher';
+
 // Returns the logged-in user row, or null.
 export async function getUser(env, request) {
   const token = readSessionToken(request);
@@ -85,6 +92,15 @@ export async function getUser(env, request) {
   const { expires_at, ...user } = row;
   delete user.password_hash;
   delete user.salt;
+  const viewId = request.headers.get(VIEW_HEADER);
+  if (viewId && user.role === 'admin') {
+    const teacher = await env.EXAM_DB.prepare(`SELECT * FROM users WHERE id = ? AND role = 'teacher'`).bind(viewId).first();
+    if (!teacher) return user;
+    delete teacher.password_hash;
+    delete teacher.salt;
+    teacher.viewed_by = user.id;
+    return teacher;
+  }
   return user;
 }
 
@@ -123,6 +139,9 @@ export async function ensureActiveColumn(env) {
 // Returns { user } or { response } — handlers: `const a = await auth(env, request, ['admin']); if (a.response) return a.response;`
 export async function auth(env, request, roles = []) {
   const user = await getUser(env, request);
+  if (user && user.viewed_by && request.method !== 'GET') {
+    return { response: error('শুধু দেখার মোড — এখান থেকে কিছু বদলানো যায় না।', 403) };
+  }
   if (!user) return { response: error('লগইন করুন।', 401) };
   if (roles.length && !roles.includes(user.role)) return { response: error('এই পাতার অনুমতি আপনার নেই।', 403) };
   return { user };

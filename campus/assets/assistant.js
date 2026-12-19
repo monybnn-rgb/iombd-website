@@ -87,7 +87,7 @@
     if (typeof user === 'function') {
       try { user = await user(); } catch (e) { return; }
     }
-    if (!user || !user.role) return;
+    if (!user || !user.role || user.viewed_by) return; // no chat while an admin only views
     var role = user.role;
     var w = WELCOME[role] || WELCOME.student;
     var st = SUBTITLE[role] || SUBTITLE.student;
