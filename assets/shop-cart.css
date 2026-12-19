@@ -27,7 +27,7 @@
 .cart-note a{color:#14624a}
 .cart-panel form h4{margin:16px 0 4px;color:#0b3d2e;font-size:1.1rem}
 .cart-panel label{display:block;margin-top:8px;font-weight:700}
-.cart-panel input,.cart-panel textarea{display:block;width:100%;box-sizing:border-box;margin-top:3px;padding:10px 12px;border:1px solid #98a89f;border-radius:8px;background:#fff;color:#1d2b25;font:inherit;font-weight:400}
+.cart-panel input,.cart-panel select,.cart-panel textarea{display:block;width:100%;box-sizing:border-box;margin-top:3px;padding:10px 12px;border:1px solid #98a89f;border-radius:8px;background:#fff;color:#1d2b25;font:inherit;font-weight:400}
 .cart-panel form .btn,.memo-act .btn{width:100%}
 .cart-err{color:#9b1c1c;font-weight:700;margin:8px 0;min-height:1.4em}
 .memo{border:1px solid #cfc7b0;border-radius:10px;overflow:hidden;margin:14px 0}
@@ -50,3 +50,5 @@
 /* above the sticky CTA bar, left of the contact buttons */
 @media (max-width:919px){.cart-bar{left:12px;bottom:86px;transform:none}}
 @media (max-width:350px){.cart-bar span:last-child{display:none}}
+.cart-total b.sm{font-size:1.2rem}
+.cart-total small{font-weight:400;color:#44544c}

@@ -10,6 +10,32 @@
   var WA = '8801647399303', OFFICE = '০১৬৪৭-৩৯৯৩০৩', ADVANCE = 200, MAX_QTY = 50;
   var KEY = 'iombd-shop-cart', PAY = 'https://sslw.xyz/ZmFmM2F';
 
+  // ---- delivery charge (Steadfast, home delivery, parcel type "Book") ----
+  // Read from steadfast.com.bd/pricing on 2026-12-19 for pickup from
+  // Chapainawabganj: first kg 55 inside the district, 95 to every other
+  // district; each further started kg adds 20, every 7th extra kg free.
+  // EXTRA_PCT plus PACKING taka per parcel is added for packaging, VAT and COD fee,
+  // and the result is rounded up to the next 5 taka. Customers see it as
+  // "ডেলিভারি ও প্যাকেজিং".
+  // SET_WEIGHT: grams of ALL hard-copy books of a year together (the
+  // office's estimate, 2026-12-19). A single book's share is estimated from
+  // its price within the set, so a full set always gives the exact total.
+  // WEIGHT: book id -> grams; a weight written here wins over the estimate.
+  // While any book in the cart has no weight, the charge is not guessed:
+  // the memo says the office will tell.
+  var SET_WEIGHT = { 'প্রথম বর্ষ': 1400, 'দ্বিতীয় বর্ষ': 2700, 'তৃতীয় বর্ষ': 5800 };
+  var WEIGHT = {};
+  var HOME = 'চাঁপাইনবাবগঞ্জ', FIRST_HOME = 55, FIRST_AWAY = 95, PER_KG = 20, EXTRA_PCT = 10, PACKING = 30;
+  var DISTRICTS = ('কক্সবাজার কিশোরগঞ্জ কুড়িগ্রাম কুমিল্লা কুষ্টিয়া খাগড়াছড়ি খুলনা গাইবান্ধা গাজীপুর গোপালগঞ্জ চট্টগ্রাম চাঁদপুর চাঁপাইনবাবগঞ্জ চুয়াডাঙ্গা জয়পুরহাট জামালপুর ঝালকাঠি ঝিনাইদহ টাঙ্গাইল ঠাকুরগাঁও ঢাকা দিনাজপুর নওগাঁ নড়াইল নরসিংদী নাটোর নারায়ণগঞ্জ নীলফামারী নেত্রকোণা নোয়াখালী পঞ্চগড় পটুয়াখালী পাবনা পিরোজপুর ফরিদপুর ফেনী বগুড়া বরগুনা বরিশাল বাগেরহাট বান্দরবান ব্রাহ্মণবাড়িয়া ভোলা ময়মনসিংহ মাগুরা মাদারীপুর মানিকগঞ্জ মুন্সিগঞ্জ মেহেরপুর মৌলভীবাজার যশোর রংপুর রাঙ্গামাটি রাজবাড়ী রাজশাহী লক্ষ্মীপুর লালমনিরহাট শরীয়তপুর শেরপুর সাতক্ষীরা সিরাজগঞ্জ সিলেট সুনামগঞ্জ হবিগঞ্জ').split(' ');
+  // -> { grams, charge } or null when it cannot be worked out
+  function delivery(list, district) {
+    if (!district || !list.length || !list.every(function (l) { return WEIGHT[l.id] > 0; })) return null;
+    var g = Math.round(list.reduce(function (t, l) { return t + WEIGHT[l.id] * l.qty; }, 0)), extra = Math.max(1, Math.ceil(g / 1000)) - 1;
+    if (g > 20000) return null; // heavier than the rates checked
+    var courier = (district === HOME ? FIRST_HOME : FIRST_AWAY) + PER_KG * (extra - Math.floor(extra / 7));
+    return { grams: g, charge: Math.ceil(courier * (100 + EXTRA_PCT) / 500) * 5 + PACKING };
+  }
+
   function bn(n) { return String(n).replace(/\d/g, function (d) { return '০১২৩৪৫৬৭৮৯'[d]; }); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(id) { return document.getElementById(id); }
@@ -31,6 +57,16 @@
     btn.insertAdjacentElement('afterend', add);
   });
   if (!order.length) return;
+  document.querySelectorAll('.book-grid').forEach(function (grid) {
+    var h = grid.previousElementSibling;
+    while (h && !h.classList.contains('year-head')) h = h.previousElementSibling;
+    var tag = h && h.querySelector('.tag'), year = tag ? tag.textContent.trim().normalize('NFC') : '';
+    var key = Object.keys(SET_WEIGHT).filter(function (k) { return k.normalize('NFC') === year; })[0];
+    var ids = order.filter(function (id) { return grid.contains(document.getElementById(id)); });
+    if (!key) return;
+    var sum = ids.reduce(function (t, id) { return t + books[id].price; }, 0);
+    ids.forEach(function (id) { if (!WEIGHT[id]) WEIGHT[id] = SET_WEIGHT[key] * books[id].price / sum; });
+  });
 
   // ---- state ----
   var cart = {}, memo = null, lastFocus = null;
@@ -64,7 +100,9 @@
     '<form id="cartForm" novalidate><h4>কার কাছে পাঠাব?</h4>' +
     '<label>নাম<input id="cartName" autocomplete="name" maxlength="80"></label>' +
     '<label>মোবাইল নম্বর<input id="cartPhone" type="tel" autocomplete="tel" maxlength="20"></label>' +
-    '<label>পূর্ণ ঠিকানা<textarea id="cartAddr" rows="3" autocomplete="street-address" maxlength="300" placeholder="গ্রাম/বাসা, ডাকঘর, থানা, জেলা"></textarea></label>' +
+    '<label>জেলা<select id="cartDist"><option value="">— জেলা বেছে নিন —</option>' + DISTRICTS.map(function (d) { return '<option>' + d + '</option>'; }).join('') + '</select></label>' +
+    '<label>পূর্ণ ঠিকানা<textarea id="cartAddr" rows="3" autocomplete="street-address" maxlength="300" placeholder="গ্রাম/বাসা, ডাকঘর, থানা"></textarea></label>' +
+    '<div id="cartDeliv" aria-live="polite"></div>' +
     '<p class="cart-err" id="cartErr" role="alert"></p>' +
     '<button type="submit" class="btn btn-em">মেমো তৈরি করুন</button></form></div>' +
     '<div id="memoView" hidden></div></aside></div>';
@@ -89,24 +127,38 @@
           '<button type="button" data-step="1" data-id="' + l.id + '" aria-label="' + esc(l.name) + ' একটি বাড়ান"' + (l.qty >= MAX_QTY ? ' disabled' : '') + '>+</button>' +
           '<button type="button" class="cart-del" data-del="' + l.id + '" aria-label="' + esc(l.name) + ' বাদ দিন">বাদ দিন</button></div></div></div>';
       }).join('') + '<div class="cart-total"><span>মোট ' + bn(t.qty) + 'টি বই</span><b>৳' + bn(t.sum) + '</b></div>' +
-        '<p class="cart-note">হার্ড কপির দাম। ডেলিভারি চার্জ আলাদা — অফিস থেকে জানানো হবে।</p>';
+        '<p class="cart-note">হার্ড কপির দাম, ডেলিভারি চার্জ ছাড়া।</p>';
     $('cartForm').hidden = !list.length;
+    renderDelivery();
     $('cartView').hidden = !!memo; $('memoView').hidden = !memo;
     $('cartTitle').textContent = memo ? 'আপনার অর্ডার মেমো' : 'আপনার কার্ট';
     if (memo) renderMemo();
   }
 
+  function renderDelivery() {
+    var dist = $('cartDist').value, list = lines(), d = delivery(list, dist);
+    $('cartDeliv').innerHTML = !dist ? '' : !d ? '<p class="cart-note">ডেলিভারি চার্জ অফিস থেকে জানানো হবে।</p>'
+      : '<div class="cart-total"><span>ডেলিভারি ও প্যাকেজিং <small>(আনুমানিক ওজন ' + bn((d.grams / 1000).toFixed(1)) + ' কেজি)</small></span><b class="sm">৳' + bn(d.charge) + '</b></div>' +
+        '<div class="cart-total"><span>সর্বমোট</span><b>৳' + bn(totals(list).sum + d.charge) + '</b></div>';
+  }
+
   // ---- memo ----
-  function makeMemo(name, phone, addr) {
+  function makeMemo(name, phone, addr, dist) {
     var d = new Date(), p = function (n) { return String(n).padStart(2, '0'); }, list = lines(), t = totals(list);
     return {
       no: 'BK-' + String(d.getFullYear()).slice(2) + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()),
       date: bn(p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear()),
-      name: name, phone: phone, addr: addr, lines: list, qty: t.qty, sum: t.sum
+      name: name, phone: phone, addr: addr, dist: dist, lines: list, qty: t.qty, sum: t.sum, deliv: delivery(list, dist)
     };
   }
-  // Advance and what is left of the book price (delivery charge not included).
+  // With a known delivery charge: grand total and what is left after the
+  // advance. Without it: what is left of the book price only.
   function payRows(m) {
+    if (m.deliv) {
+      var all = m.sum + m.deliv.charge, r = [['সর্বমোট', '৳' + bn(all)], ['বইয়ের দাম', '৳' + bn(m.sum)], ['ডেলিভারি ও প্যাকেজিং (' + m.dist + ')', '৳' + bn(m.deliv.charge)], ['Advance (অর্ডারের সময়)', '৳' + bn(ADVANCE)]];
+      if (all > ADVANCE) r.push(['বই হাতে পেয়ে দেবেন', '৳' + bn(all - ADVANCE)]);
+      return r;
+    }
     var rows = [['বইয়ের মোট দাম', '৳' + bn(m.sum)], ['Advance (অর্ডারের সময়)', '৳' + bn(ADVANCE)]];
     if (m.sum > ADVANCE) rows.push(['বইয়ের দাম থেকে বাকি', '৳' + bn(m.sum - ADVANCE)]);
     rows.push(['ডেলিভারি চার্জ', 'অফিস জানাবে']);
@@ -114,7 +166,7 @@
   }
   function memoText(m) {
     return ['আসসালামু আলাইকুম, আমি নিচের বইগুলোর হার্ড কপি নিতে চাই।', '', '*বই অর্ডার মেমো — IOMBD*', 'মেমো নং: ' + m.no, 'তারিখ: ' + m.date, '',
-      'নাম: ' + m.name, 'মোবাইল: ' + m.phone, 'ঠিকানা: ' + m.addr, '']
+      'নাম: ' + m.name, 'মোবাইল: ' + m.phone, 'ঠিকানা: ' + m.addr, 'জেলা: ' + m.dist, '']
       .concat(m.lines.map(function (l, i) { return bn(i + 1) + '. ' + l.name + ' — ' + bn(l.qty) + 'টি × ৳' + bn(l.price) + ' = ৳' + bn(l.sum); }))
       .concat(['', 'মোট বই: ' + bn(m.qty) + 'টি'], payRows(m).map(function (r) { return r[0] + ': ' + r[1]; })).join('\n');
   }
@@ -122,7 +174,7 @@
     var m = memo;
     $('memoView').innerHTML = '<div class="memo"><div class="memo-top"><img src="/assets/logo.png" alt=""><div><b>ইসলামিক অনলাইন মাদ্রাসা বাংলাদেশ</b><span>বই অর্ডার মেমো · অফিস ' + OFFICE + '</span></div></div>' +
       '<p class="memo-meta"><span>মেমো নং: <b>' + m.no + '</b></span><span>তারিখ: ' + m.date + '</span></p>' +
-      '<p class="memo-cust"><b>' + esc(m.name) + '</b> · ' + esc(m.phone) + '<br>' + esc(m.addr) + '</p>' +
+      '<p class="memo-cust"><b>' + esc(m.name) + '</b> · ' + esc(m.phone) + '<br>' + esc(m.addr) + '<br>জেলা: ' + m.dist + '</p>' +
       '<table><thead><tr><th>বই</th><th>সংখ্যা</th><th>দাম</th></tr></thead><tbody>' +
       m.lines.map(function (l) { return '<tr><td>' + esc(l.name) + '</td><td>' + bn(l.qty) + ' × ৳' + bn(l.price) + '</td><td>৳' + bn(l.sum) + '</td></tr>'; }).join('') +
       '</tbody></table><div class="memo-pay">' + payRows(m).map(function (r) { return '<p><span>' + r[0] + '</span><b>' + r[1] + '</b></p>'; }).join('') + '</div></div>' +
@@ -178,7 +230,7 @@
       F(24); T('বই অর্ডার মেমো · অফিস ' + OFFICE, P + 108, 100, '#f0dfa8');
       y = 180; F(24); T('মেমো নং: ' + m.no, P, y); T('তারিখ: ' + m.date, W - P, y, null, 'right');
       y += 48; F(28, 1); wrapText(c, m.name + ' · ' + m.phone, W - 2 * P).forEach(function (l) { T(l, P, y); y += 38; });
-      F(24); wrapText(c, m.addr, W - 2 * P).forEach(function (l) { T(l, P, y, '#44544c'); y += 34; });
+      F(24); wrapText(c, m.addr + '\nজেলা: ' + m.dist, W - 2 * P).forEach(function (l) { T(l, P, y, '#44544c'); y += 34; });
       rule('#0b3d2e'); y += 42;
       m.lines.forEach(function (l) {
         F(26); T(bn(l.qty) + ' × ৳' + bn(l.price), W - P - 150, y, '#44544c', 'right');
@@ -226,7 +278,7 @@
     if ($('cartBack').hidden) return;
     if (e.key === 'Escape') closeCart();
     if (e.key === 'Tab') { // keep focus inside the panel
-      var f = [].filter.call($('cartBack').querySelectorAll('button:not(:disabled),a[href],input,textarea'), function (x) { return x.offsetParent; });
+      var f = [].filter.call($('cartBack').querySelectorAll('button:not(:disabled),a[href],input,select,textarea'), function (x) { return x.offsetParent; });
       var first = f[0], last = f[f.length - 1];
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
@@ -240,14 +292,15 @@
     var again = id && $('cartLines').querySelector('[data-id="' + id + '"][data-step="' + step + '"]:not(:disabled)');
     (again || $('cartClose')).focus();
   });
+  $('cartDist').addEventListener('change', renderDelivery);
   $('cartForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    var name = $('cartName').value.trim(), phone = $('cartPhone').value.trim(), addr = $('cartAddr').value.trim();
+    var name = $('cartName').value.trim(), phone = $('cartPhone').value.trim(), addr = $('cartAddr').value.trim(), dist = $('cartDist').value;
     var digits = phone.replace(/[০-৯]/g, function (d) { return '০১২৩৪৫৬৭৮৯'.indexOf(d); }).replace(/\D/g, '');
-    var bad = !name ? ['cartName', 'আপনার নাম লিখুন।'] : digits.length < 10 || digits.length > 15 ? ['cartPhone', 'সঠিক মোবাইল নম্বর লিখুন।'] : !addr ? ['cartAddr', 'বই পাঠানোর ঠিকানা লিখুন।'] : null;
+    var bad = !name ? ['cartName', 'আপনার নাম লিখুন।'] : digits.length < 10 || digits.length > 15 ? ['cartPhone', 'সঠিক মোবাইল নম্বর লিখুন।'] : !dist ? ['cartDist', 'জেলা বেছে নিন।'] : !addr ? ['cartAddr', 'বই পাঠানোর ঠিকানা লিখুন।'] : null;
     $('cartErr').textContent = bad ? bad[1] : '';
     if (bad) { $(bad[0]).focus(); return; }
-    memo = makeMemo(name, phone, addr); render();
+    memo = makeMemo(name, phone, addr, dist); render();
     document.querySelector('.cart-panel').scrollTop = 0; $('cartClose').focus();
   });
   render();
