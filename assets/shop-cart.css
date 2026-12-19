@@ -1,0 +1,52 @@
+.cart-add{width:100%;background:#fff;color:#0b3d2e;border-color:#0b3d2e}
+.cart-add:hover{background:#e3efe7}
+.cart-add.in{background:#e3efe7}
+.cart-bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:998;display:flex;align-items:center;gap:10px;white-space:nowrap;min-height:52px;padding:10px 20px;border:2px solid #e0bd62;border-radius:999px;background:#0b3d2e;color:#fff;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.cart-bar b{color:#f0d488;font-size:1.15rem}
+.cart-bar[hidden],.cart-back[hidden],.cart-panel [hidden]{display:none}
+.cart-back{position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,.55)}
+.cart-panel{position:absolute;top:0;right:0;bottom:0;width:min(440px,100%);overflow:auto;overscroll-behavior:contain;background:#fff;color:#1d2b25;color-scheme:light;padding:0 20px calc(24px + env(safe-area-inset-bottom));box-shadow:-10px 0 30px rgba(0,0,0,.3);animation:cartIn .2s ease-out}
+@keyframes cartIn{from{transform:translateX(40px);opacity:.4}}
+@media (prefers-reduced-motion:reduce){.cart-panel{animation:none}}
+.cart-head{position:sticky;top:0;z-index:1;background:#fff;display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #e2dcc8}
+.cart-head h3{margin:0;color:#0b3d2e}
+.cart-x{border:0;background:none;font-size:2rem;line-height:1;width:44px;height:44px;cursor:pointer;color:#44544c}
+.cart-empty{padding:30px 0;color:#44544c}
+.cart-line{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #ece7d8}
+.cart-line img{width:54px;height:74px;object-fit:cover;border-radius:6px;flex:none}
+.cart-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cart-info>span{color:#44544c}
+.cart-qty{display:flex;align-items:center;gap:8px;margin-top:4px}
+.cart-qty i{font-style:normal;font-weight:700;min-width:24px;text-align:center}
+.cart-qty button{width:40px;height:40px;border:1px solid #b9c6bf;border-radius:8px;background:#fff;color:#0b3d2e;font:inherit;font-size:1.2rem;cursor:pointer}
+.cart-qty button:disabled{opacity:.4;cursor:default}
+.cart-qty .cart-del{width:auto;margin-left:auto;padding:0 10px;border:0;font-size:.95rem;color:#9b1c1c;text-decoration:underline}
+.cart-total{display:flex;justify-content:space-between;align-items:center;padding:14px 0 2px;font-weight:700}
+.cart-total b{font-size:1.6rem;color:#0b3d2e}
+.cart-note{font-size:.93rem;color:#44544c;margin:8px 0}
+.cart-note a{color:#14624a}
+.cart-panel form h4{margin:16px 0 4px;color:#0b3d2e;font-size:1.1rem}
+.cart-panel label{display:block;margin-top:8px;font-weight:700}
+.cart-panel input,.cart-panel textarea{display:block;width:100%;box-sizing:border-box;margin-top:3px;padding:10px 12px;border:1px solid #98a89f;border-radius:8px;background:#fff;color:#1d2b25;font:inherit;font-weight:400}
+.cart-panel form .btn,.memo-act .btn{width:100%}
+.cart-err{color:#9b1c1c;font-weight:700;margin:8px 0;min-height:1.4em}
+.memo{border:1px solid #cfc7b0;border-radius:10px;overflow:hidden;margin:14px 0}
+.memo-top{display:flex;gap:10px;align-items:center;background:#0b3d2e;color:#fff;padding:10px 12px;line-height:1.4}
+.memo-top img{width:46px;height:46px;object-fit:contain;background:#fff;border-radius:6px;flex:none}
+.memo-top span{display:block;color:#f0dfa8;font-size:.9rem}
+.memo-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;margin:10px 12px 0;font-size:.92rem}
+.memo-cust{margin:6px 12px 10px;overflow-wrap:anywhere;white-space:pre-line}
+.memo table{width:100%;border-collapse:collapse;font-size:.97rem}
+.memo th,.memo td{padding:6px 12px;text-align:left;border-top:1px solid #e6e0cf;vertical-align:top;color:#1d2b25}
+.memo th{background:#f4f0e3}
+.memo th:nth-child(n+2),.memo td:nth-child(n+2){text-align:right;white-space:nowrap;padding-left:0}
+.memo-pay{border-top:2px solid #0b3d2e;padding:8px 12px}
+.memo-pay p{display:flex;justify-content:space-between;margin:2px 0}
+.memo-pay p:first-child{font-size:1.2rem;font-weight:700;color:#0b3d2e}
+.memo-act{display:flex;flex-direction:column;gap:8px}
+.memo-act .btn-ghost{border-color:#0b3d2e;color:#0b3d2e}
+.memo-foot{display:flex;justify-content:space-between}
+.memo-foot button{border:0;background:none;color:#14624a;font:inherit;text-decoration:underline;min-height:44px;cursor:pointer;padding:0}
+/* above the sticky CTA bar, left of the contact buttons */
+@media (max-width:919px){.cart-bar{left:12px;bottom:86px;transform:none}}
+@media (max-width:350px){.cart-bar span:last-child{display:none}}
