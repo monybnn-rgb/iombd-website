@@ -496,7 +496,7 @@ export function validateMethod(raw) {
 
 // ---- Quran weekly routine ----
 // day 0..6 = শনিবার..শুক্রবার. Time ONLY from dropdowns: hour 12,1..11,
-// minute 0/15/30/45, AM/PM (Nazrin, 2026-12-13 — never free text).
+// minute in 5-minute steps, AM/PM (Nazrin, 2026-12-13 — never free text).
 export const DAY_NAMES_BN = ['শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার'];
 export function formatRoutineTime(hour, minute, ampm) {
   return `${hour}:${String(minute).padStart(2, '0')} ${ampm}`;
@@ -504,12 +504,16 @@ export function formatRoutineTime(hour, minute, ampm) {
 // A day may have a SECOND class (d.second = {hour, minute, ampm}), e.g.
 // শনিবার 5:15 AM and 7:30 PM. It is stored in the same row (hour2, minute2,
 // ampm2); reading returns it as its own entry with second: true.
+// The live table only accepts 0/15/30/45 in `minute`, so any other minute is
+// kept in minute_exact and `minute` holds the quarter before it.
+export const quarterMinute = (m) => m - (m % 15);
+export const exactMinute = (m) => (m % 15 ? m : null);
 const okMinute = (m) => Number.isInteger(m) && m >= 0 && m < 60 && m % 5 === 0;
 const minutesOf = (h, m, ap) => (h % 12) * 60 + m + (ap === 'PM' ? 720 : 0);
 let secondTimeReady = false;
 export async function ensureSecondTimeColumns(db) {
   if (secondTimeReady) return;
-  for (const col of ['hour2 INTEGER', 'minute2 INTEGER', 'ampm2 TEXT']) {
+  for (const col of ['hour2 INTEGER', 'minute2 INTEGER', 'ampm2 TEXT', 'minute_exact INTEGER']) {
     try {
       await db.prepare(`SELECT ${col.split(' ')[0]} FROM quran_routine LIMIT 1`).first();
     } catch {
@@ -565,7 +569,7 @@ export function publicRoutineRow(r) {
 function routineEntries(rows) {
   const out = [];
   for (const r of rows) {
-    out.push(publicRoutineRow(r));
+    out.push(publicRoutineRow({ ...r, minute: r.minute_exact ?? r.minute }));
     if (r.hour2) out.push({ ...publicRoutineRow({ ...r, hour: r.hour2, minute: r.minute2, ampm: r.ampm2 }), second: true });
   }
   return out.sort((a, b) => a.day - b.day || minutesOf(a.hour, a.minute, a.ampm) - minutesOf(b.hour, b.minute, b.ampm));

@@ -3,12 +3,12 @@
 // PUT { student_id, teacher_id, days: [{day, on, hour, minute, ampm, second?}] }
 //   second: {hour, minute, ampm} — optional second class on the same day.
 //   Replaces the student's routine. day 0..6 = শনিবার..শুক্রবার; time is
-//   ONLY hour (12,1..11) + minute (:00/:15/:30/:45) + AM/PM dropdown
+//   ONLY hour (12,1..11) + minute (5-minute steps) + AM/PM dropdown
 //   values — free text is rejected (Nazrin, 2026-12-13). The pair must
 //   have an active assignment (assign the student first).
 import { json, error, auth, checkOrigin, body, uid, nowIso } from '../../../_lib/util.js';
 import {
-  validateRoutine, ensureSecondTimeColumns, getRoutineForStudent, salaryTablesReady, SALARY_MIGRATION_NOTICE,
+  validateRoutine, ensureSecondTimeColumns, quarterMinute, exactMinute, getRoutineForStudent, salaryTablesReady, SALARY_MIGRATION_NOTICE,
 } from '../../../_lib/salary.js';
 
 export async function onRequestGet(context) {
@@ -44,10 +44,10 @@ export async function onRequestPut(context) {
   const stmts = [db.prepare('DELETE FROM quran_routine WHERE student_id = ?').bind(studentId)];
   for (const r of v.value) {
     stmts.push(db.prepare(
-      `INSERT INTO quran_routine (id, student_id, teacher_id, day, hour, minute, ampm, hour2, minute2, ampm2, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).bind(uid(), studentId, teacherId, r.day, r.hour, r.minute, r.ampm,
-      r.second ? r.second.hour : null, r.second ? r.second.minute : null, r.second ? r.second.ampm : null, a.user.id, nowIso(), nowIso()));
+      `INSERT INTO quran_routine (id, student_id, teacher_id, day, hour, minute, ampm, hour2, minute2, ampm2, minute_exact, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(uid(), studentId, teacherId, r.day, r.hour, quarterMinute(r.minute), r.ampm,
+      r.second ? r.second.hour : null, r.second ? r.second.minute : null, r.second ? r.second.ampm : null, exactMinute(r.minute), a.user.id, nowIso(), nowIso()));
   }
   if (typeof db.batch === 'function') await db.batch(stmts);
   else for (const st of stmts) await st.run();
