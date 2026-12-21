@@ -12,16 +12,14 @@
 <title>ঘরে বসে আলেম কোর্সে ভর্তি চলছে ২০২৭ | IOMBD</title>
 <link rel="icon" type="image/png" href="/assets/favicon.png">
 <link rel="stylesheet" href="/assets/style.css">
-<!--
-  TRACKING (ready, not active): paste Google tag here when Ads/GA4 ID is available.
-  Replace G-XXXXXXXXXX / AW-XXXXXXXXXX with the real ID — do not invent one.
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
-  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
-  gtag('js',new Date());gtag('config','G-XXXXXXXXXX');</script>
-  Click events below push to dataLayer: whatsapp_click, admission_form_click, video_click.
-  UTM parameters on the ad URL are preserved by GA4 automatically; WhatsApp/form
-  links also carry them forward via the small script at the end of this page.
--->
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-KPRGTKX38B"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-KPRGTKX38B');
+</script>
 <style>
   .lp-top{background:var(--emerald);color:#e9e2cb}
   .lp-top .wrap{display:flex;align-items:center;gap:14px;padding-top:10px;padding-bottom:10px}
@@ -258,11 +256,12 @@ document.querySelectorAll('.video-facade').forEach(function(el){
   el.addEventListener('click',load);
   el.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();load();}});
 });
-// Tracking-ready click events (dataLayer; works once Google tag ID is added above).
+// Click events: dataLayer push + GA4 gtag event.
 window.dataLayer=window.dataLayer||[];
 document.querySelectorAll('[data-event]').forEach(function(el){
   el.addEventListener('click',function(){
     window.dataLayer.push({event:el.getAttribute('data-event'),video_id:el.getAttribute('data-video')||undefined});
+    if(window.gtag)gtag('event',el.getAttribute('data-event'),{video_id:el.getAttribute('data-video')||undefined});
   });
 });
 // Preserve UTM parameters onto admission-form links.
