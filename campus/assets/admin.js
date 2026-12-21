@@ -2230,8 +2230,55 @@
       <p><b>${bn(o.qty)}টি বই — ৳${bn(o.books_total)}</b></p>
         <ol style="margin:4px 0;padding-left:1.4em">${o.items.map((i) => `<li>${esc(i.name)} — ${bn(i.qty)} × ৳${bn(i.price)} = ৳${bn(i.qty * i.price)}</li>`).join('')}</ol>
       <p>${known ? `ডেলিভারি ও প্যাকেজিং ৳${bn(o.delivery)} · <b>সর্বমোট ৳${bn(total)}</b>` : '<b>ডেলিভারি চার্জ অফিস জানাবে</b>'}${o.advance ? `<br>Advance ৳${bn(o.advance)} বাদে বাকি <b>৳${bn(Math.max(0, left))}</b>${known ? '' : ' (ডেলিভারি ছাড়া)'}` : ''}</p>
+      <div class="row"><button class="btn btn-em btn-sm" type="button" data-order-memo>🧾 মেমো দেখুন ও প্রিন্ট করুন</button></div>
       <div class="field"><label>অর্ডারের অবস্থা<select data-order-status>${ORDER_STATUS.map((s) => `<option value="${s[0]}"${s[0] === o.status ? ' selected' : ''}>${s[1]}</option>`).join('')}</select></label></div>
     </div>`;
+  }
+  // The same memo the customer got, to download or print and put on the parcel.
+  async function openOrderMemo(o) {
+    const no = o.memo_no, sum = o.books_total, known = o.delivery !== null && o.delivery !== undefined;
+    const dlg = document.createElement('dialog');
+    dlg.className = 'ord-memo'; dlg.setAttribute('aria-label', 'মেমো ' + no);
+    dlg.style.cssText = 'padding:0;border:0;border-radius:14px;width:min(640px,94vw);max-height:92vh;background:#f5efdd;color:#1d2b25';
+    dlg.innerHTML = `<div class="row" style="position:sticky;top:0;z-index:1;background:#f5efdd;padding:12px;gap:8px;border-bottom:1px solid #d9d2bd">
+        <button class="btn btn-em btn-sm" type="button" data-m="dl" disabled>⬇️ ডাউনলোড</button>
+        <button class="btn btn-gold btn-sm" type="button" data-m="pr" disabled>🖨️ প্রিন্ট</button>
+        <button class="btn btn-ghost btn-sm" type="button" data-m="x" style="margin-left:auto;color:#0b3d2e;border-color:#0b3d2e">বন্ধ করুন</button></div>
+      <p class="empty">মেমো তৈরি হচ্ছে…</p>`;
+    document.body.appendChild(dlg);
+    let url = '', blob = null;
+    dlg.addEventListener('close', () => { if (url) setTimeout(() => URL.revokeObjectURL(url), 60000); dlg.remove(); });
+    dlg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-m]');
+      if (e.target === dlg || (b && b.dataset.m === 'x')) dlg.close();
+      else if (b && b.dataset.m === 'dl') window.OrderMemo.download(blob, no);
+      else if (b && b.dataset.m === 'pr') printOrderMemo(url, no);
+    });
+    dlg.showModal();
+    try {
+      blob = await window.OrderMemo.toPng({
+        no, date: bn(no.slice(7, 9) + '/' + no.slice(5, 7) + '/20' + no.slice(3, 5)), // BK-YYMMDD-…
+        name: o.name, phone: o.phone, place: o.place, dist: o.district || '', india: o.country === 'IN',
+        lines: o.items.map((i) => ({ name: i.name, qty: i.qty, price: i.price, sum: i.qty * i.price })),
+        sum, deliv: known ? { charge: o.delivery } : null, advance: o.advance || 0,
+      });
+      if (!dlg.isConnected) return;
+      url = URL.createObjectURL(blob);
+      const im = new Image(); im.src = url; im.alt = 'মেমো ' + no; im.style.cssText = 'display:block;width:100%;height:auto';
+      dlg.querySelector('.empty').replaceWith(im);
+      dlg.querySelectorAll('[data-m]').forEach((b) => { b.disabled = false; });
+    } catch (ex) { const p = dlg.querySelector('.empty'); if (p) p.textContent = 'মেমো তৈরি করা যায়নি — আবার চেষ্টা করুন।'; }
+  }
+  // At most 140mm wide, so it fits A5 or half of an A4 sheet; never cut in two.
+  function printOrderMemo(url, no) {
+    const old = document.getElementById('ordPrint'); if (old) old.remove();
+    const fr = document.createElement('iframe');
+    fr.id = 'ordPrint'; fr.title = 'মেমো প্রিন্ট'; fr.style.cssText = 'position:fixed;width:0;height:0;border:0';
+    document.body.appendChild(fr);
+    const d = fr.contentDocument;
+    d.title = 'IOMBD-memo-' + no;
+    const st = d.createElement('style'); st.textContent = '@page{margin:4mm}body{margin:0}img{display:block;max-width:min(140mm,100%);max-height:98vh;-webkit-print-color-adjust:exact;print-color-adjust:exact}'; d.head.appendChild(st);
+    const im = d.createElement('img'); im.onload = () => { fr.contentWindow.focus(); fr.contentWindow.print(); }; im.src = url; d.body.appendChild(im);
   }
   async function loadOrdersTab() {
     const host = document.getElementById('tab-orders');
@@ -2245,7 +2292,11 @@
         </form></div><div id="ordList" aria-live="polite"></div>`;
       document.getElementById('ordForm').addEventListener('submit', (e) => { e.preventDefault(); ordFilter.q = document.getElementById('ordQ').value.trim(); loadOrders(false); });
       document.getElementById('ordSt').addEventListener('change', (e) => { ordFilter.status = e.target.value; ordFilter.q = document.getElementById('ordQ').value.trim(); loadOrders(false); });
-      document.getElementById('ordList').addEventListener('click', (e) => { if (e.target.id === 'ordMore') { e.target.disabled = true; loadOrders(true); } });
+      document.getElementById('ordList').addEventListener('click', (e) => {
+        if (e.target.id === 'ordMore') { e.target.disabled = true; loadOrders(true); }
+        const mb = e.target.closest('[data-order-memo]');
+        if (mb) openOrderMemo(ordList.find((x) => x.id === mb.closest('[data-order]').dataset.order));
+      });
       document.getElementById('ordList').addEventListener('change', async (e) => {
         if (!e.target.matches('[data-order-status]')) return;
         const sel = e.target, card = sel.closest('[data-order]'), o = ordList.find((x) => x.id === card.dataset.order), old = o.status;
