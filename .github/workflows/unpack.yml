@@ -1,24 +1,39 @@
-name: unpack
+name: Unpack site zip
+
 on:
   push:
     paths:
-      - 'iombd-video-links-partial.zip'
+      - 'iombd-website.zip'
+      - '.github/workflows/unpack.yml'
+
+permissions:
+  contents: write
+
 jobs:
   unpack:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Unpack and merge
+      - name: Unpack zip into repo root
         run: |
-          unzip -o iombd-video-links-partial.zip
-          cp -a iombd-website/. .
-          rm -rf iombd-website iombd-video-links-partial.zip
-      - name: Commit
+          set -e
+          rm -rf /tmp/site-unpack
+          mkdir -p /tmp/site-unpack
+          unzip -o iombd-website.zip -d /tmp/site-unpack
+          cp -a /tmp/site-unpack/iombd-website/. .
+          rm -rf exam
+          rm -f campus/schema.sql campus/seed.sql campus/seed-books-1st-year.sql campus/seed-recordings-1st-year.sql campus/README.md
+          rm -rf worker
+          grep -q "whatsapp.com/channel/0029Vb9QQgz1CYob8htJrR2u" index.html
+          if grep -q "chat.whatsapp.com/FGfbjkBTY3r3V4ayaKWf7F" index.html; then echo 'Old group link still on homepage'; exit 1; fi
+          grep -q "/vorti/" index.html
+          test -f campus/index.html
+          rm -f iombd-website.zip
+          rm -rf /tmp/site-unpack
+      - name: Commit unpacked site
         run: |
-          git config user.name "github-actions"
-          git config user.email "actions@github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Deploy video links" || echo "nothing to commit"
+          git diff --cached --quiet || git commit -m "Deploy: unpack iombd-website.zip"
           git push
