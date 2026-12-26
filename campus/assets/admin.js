@@ -1960,7 +1960,7 @@
         <span class="muted" id="bookCount">${bn(books.length)}টি বই</span></div></div>
       <div class="tbl-wrap"><table class="tbl card"><thead><tr><th>বই</th><th>বর্ষ</th><th>ডাউনলোড লিংক</th><th></th></tr></thead><tbody>
         ${books.map((b) => `<tr data-year="${b.year}"><td><b>${esc(b.title)}</b></td><td>${esc(b.year_name)}</td>
-        <td><a href="${esc(b.drive_link)}" target="_blank" rel="noopener">ডাউনলোড লিংক</a></td>
+        <td><a href="${esc(b.download_url || b.drive_link)}" target="_blank" rel="noopener">ডাউনলোড লিংক</a></td>
         <td><button class="btn btn-ghost btn-sm" data-edit-book="${b.id}">${window.t('admin.edit')}</button>
         <button class="btn btn-ghost btn-sm" data-del-book="${b.id}" style="color:#8c1d1d">${window.t('admin.delete')}</button></td></tr>`).join('')}
       </tbody></table></div>` : '<p class="empty">' + window.t('admin.noBooks') + '</p>'}`;

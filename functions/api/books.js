@@ -10,8 +10,9 @@
 // sorted by year, sort_order, title. No cover image, no description —
 // book name + download link only. The download URL is the direct-download
 // form (uc?export=download&id=...) stored at write time, so clicking it
-// starts the download at once.
-import { json, error, auth, yearTextToInt, yearIntToText, isQuranClass } from './_lib/util.js';
+// starts the download at once. A book in the private R2 bucket gets
+// /api/books/:id/file instead (login checked there).
+import { json, error, auth, yearTextToInt, yearIntToText, isQuranClass, bookDownloadUrl } from './_lib/util.js';
 
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -51,7 +52,7 @@ export async function onRequestGet(context) {
     title: b.title,
     year: b.year,
     year_name: yearIntToText(b.year),
-    download_url: b.drive_link,
+    download_url: bookDownloadUrl(b),
   }));
   return json({ year, books });
 }

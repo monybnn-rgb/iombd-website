@@ -4,12 +4,12 @@
 //   sort_order? }. The Drive link may be any share/open/uc link or a bare
 //   file ID — it is normalised to the direct-download form
 //   (uc?export=download&id=...). Non-Drive links are stored as-is.
-import { json, error, auth, body, uid, nowIso, normalizeDriveLink, yearIntToText } from '../_lib/util.js';
+import { json, error, auth, body, uid, nowIso, normalizeDriveLink, yearIntToText, bookDownloadUrl } from '../_lib/util.js';
 
 function publicBook(b) {
   return {
     id: b.id, title: b.title, year: b.year, year_name: yearIntToText(b.year),
-    drive_link: b.drive_link, sort_order: b.sort_order,
+    drive_link: b.drive_link, download_url: bookDownloadUrl(b), sort_order: b.sort_order,
     created_at: b.created_at,
   };
 }

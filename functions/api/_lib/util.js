@@ -239,6 +239,15 @@ export function normalizeDriveLink(raw) {
   if (id) return `https://drive.google.com/uc?export=download&id=${id}`;
   return s.slice(0, 2000);
 }
+// A book in the private R2 bucket is stored in the same drive_link column as
+// "r2:year1/<file name>.pdf". It is served by GET /api/books/:id/file only.
+export function r2BookKey(link) {
+  const m = /^r2:(year[1-5]\/[^/]+\.pdf)$/i.exec(String(link || ''));
+  return m ? m[1] : null;
+}
+export function bookDownloadUrl(b) {
+  return r2BookKey(b.drive_link) ? `/api/books/${encodeURIComponent(b.id)}/file` : b.drive_link;
+}
 // users.year is Bengali text ('১ম বর্ষ' … '৫ম বর্ষ'); books.year is 1–5.
 // 'কোরআন ক্লাস' is a year-like category for Quran-class students
 // (2026-12-13): it is NOT an Alim year, so yearTextToInt returns null for
