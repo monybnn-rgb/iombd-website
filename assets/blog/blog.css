@@ -38,6 +38,7 @@
 .bx-go svg{width:32px;height:32px;padding:8px;border-radius:50%;background:var(--gold);color:#17231d;transition:transform .2s}
 .bx a:hover .bx-go svg{transform:translateX(4px)}
 .bx-cta{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px;background:#c9a86a;color:#17231d;border-radius:18px;padding:28px 34px}
+.bx-acts{display:flex;flex-wrap:wrap;gap:12px}.bx-btn.ol{background:none;border:2px solid #0b3d2e;color:#0b3d2e!important}.bx-btn.ol:hover{background:#0b3d2e;color:#fff!important}
 .bx-cta h2{font-size:26px;color:#17231d}
 .bx-more{text-align:center;margin-top:38px}.bx-none{padding:40px 0;text-align:center;color:var(--ink-2)}
 .bx-faq{background:var(--sand-2);margin-top:72px;padding:60px 0}
