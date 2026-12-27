@@ -1,0 +1,80 @@
+/* IOMBD ব্লগ — শুধু /blog/ পেজগুলোর জন্য। রং ও ফন্ট /assets/style.css থেকে আসে। */
+.bx{--lk:var(--emerald-3);padding-bottom:10px}
+@media(prefers-color-scheme:dark){.bx{--lk:var(--gold-2)}}
+.bx *{min-width:0}.bx [hidden]{display:none!important}
+.bx h1,.bx h2,.bx h3,.bx p{margin:0}.bx h1,.bx h2,.bx h3{text-wrap:balance;color:var(--ink);line-height:1.3}
+.bx a{color:inherit;text-decoration:none}
+.bx :focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.bx-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 20px;border-radius:10px;border:0;background:#c9a86a;color:#17231d!important;font:inherit;font-weight:700;cursor:pointer}
+.bx-btn:hover{background:#d8ba80}
+.bx-btn.dk{background:#0b3d2e;color:#fff!important}.bx-btn.dk:hover{background:#14624a}
+.bx-btn.ln{background:none;border:1.5px solid var(--lk);color:var(--lk)!important}
+.bx-hero{display:grid;grid-template-columns:1.15fr 1fr;gap:40px;align-items:end;padding:52px 0 34px}
+.bx-hero h1{font-size:clamp(32px,4.4vw,50px);line-height:1.2}.bx-hero p{color:var(--ink-2);font-size:18.5px}
+.bx-pic{display:block;overflow:hidden;background:var(--emerald-2)}
+.bx-pic img{width:100%;height:100%;object-fit:cover;transition:transform .5s}
+.bx a:hover>.bx-pic img{transform:scale(1.04)}
+.bx-meta{display:flex;flex-wrap:wrap;gap:2px 0;font-size:15px;color:var(--ink-2)}
+.bx-meta>*+*:before{content:"·";margin:0 8px;color:var(--ink-2)}.bx-meta b{font-weight:400;color:var(--lk)}
+.bx .bx-feat{display:grid;grid-template-columns:1.45fr 1fr;background:#0e4d39;color:#f6f1e2;border-radius:20px;overflow:hidden}
+.bx-feat .bx-pic{min-height:400px}
+.bx-feat .tx{padding:38px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:14px}
+.bx-feat h2{font-size:clamp(25px,2.7vw,33px);color:#f6f1e2}.bx-feat p{color:#cfdcd0}
+.bx-feat .bx-meta,.bx-feat .bx-meta b,.bx-feat .bx-meta>*+*:before{color:#e5cf9e}
+.bx-bar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin:56px 0 24px;scroll-margin-top:110px}
+.bx-bar h2{font-size:30px;width:100%}
+.bx-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px;margin:-4px}
+.bx-chips button{flex:none;min-height:44px;padding:6px 17px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.bx-chips button[aria-pressed=true]{background:#0b3d2e;border-color:var(--gold);color:#fff}
+.bx-chips small{font-size:14px;margin-left:6px;opacity:.8}
+.bx-bar input{width:270px;min-height:44px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;padding:6px 18px}
+.bx-bar .bx-chips,.bx-bar input{visibility:hidden}.bx-js .bx-bar .bx-chips,.bx-js .bx-bar input{visibility:visible}
+.bx-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 26px}
+.bx-c{display:flex;flex-direction:column}
+.bx-c .bx-pic{aspect-ratio:16/10;border-radius:14px;margin-bottom:15px}
+.bx-c h3{font-size:21.5px;margin:5px 0 8px}.bx-c:hover h3{color:var(--lk)}
+.bx-c p{color:var(--ink-2);font-size:16.5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:14px}
+.bx-go{margin-top:auto;display:flex;align-items:center;gap:11px;font-weight:700}
+.bx-go svg{width:32px;height:32px;padding:8px;border-radius:50%;background:var(--gold);color:#17231d;transition:transform .2s}
+.bx a:hover .bx-go svg{transform:translateX(4px)}
+.bx-cta{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px;background:#c9a86a;color:#17231d;border-radius:18px;padding:28px 34px}
+.bx-acts{display:flex;flex-wrap:wrap;gap:12px}.bx-btn.ol{background:none;border:2px solid #0b3d2e;color:#0b3d2e!important}.bx-btn.ol:hover{background:#0b3d2e;color:#fff!important}
+.bx-cta h2{font-size:26px;color:#17231d}
+.bx-more{text-align:center;margin-top:38px}.bx-none{padding:40px 0;text-align:center;color:var(--ink-2)}
+.bx-faq{background:var(--sand-2);margin-top:72px;padding:60px 0}
+.bx-faq .wrap{display:grid;grid-template-columns:1fr 1.6fr;gap:50px}
+.bx-faq h2{font-size:32px;margin-bottom:12px}.bx-faq p{color:var(--ink-2)}.bx-faq .bx-btn{margin-top:18px}
+.bx-faq details{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:4px 0}
+.bx-faq summary{list-style:none;justify-content:space-between;gap:16px;padding:8px 0;min-height:54px;font-size:19px;color:var(--ink)}
+.bx-faq summary::-webkit-details-marker{display:none}
+.bx-faq summary:after{content:"+";font:300 28px/1 sans-serif;color:var(--lk)}.bx-faq details[open] summary:after{content:"–"}
+.bx-faq details p{padding-bottom:16px}
+.bx-post{max-width:760px;margin:auto;padding:34px 20px 0}
+.bx-crumb{font-size:15.5px;color:var(--ink-2)}.bx .bx-crumb a{color:var(--lk)}
+.bx-post h1{font-size:clamp(29px,4vw,42px);margin:14px 0}
+.bx-post .lead{font-size:20px;color:var(--ink-2);margin-bottom:14px}
+.bx-post>.bx-pic{aspect-ratio:16/10;border-radius:18px;margin:24px 0 30px}
+.bx-body{font-size:19px;line-height:1.8}.bx .bx-body>*{margin-bottom:18px}
+.bx .bx-body h2{font-size:26px;margin:34px 0 8px}.bx .bx-body h3{font-size:22px;margin:26px 0 8px}
+.bx .bx-body a{color:var(--lk);text-decoration:underline;text-underline-offset:4px}.bx-body em{font-size:16.5px;color:var(--ink-2)}
+.bx-share{display:flex;flex-wrap:wrap;gap:9px;align-items:center;border:solid var(--line);border-width:1px 0;padding:16px 0;margin:30px 0}
+.bx-share a,.bx-share button{display:inline-flex;align-items:center;min-height:44px;padding:8px 17px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.bx-share button{display:none}.bx-js .bx-share button{display:inline-flex}
+.bx-rel{padding-top:60px;padding-bottom:60px}.bx-rel>h2{font-size:28px;margin-bottom:22px}
+.bx-fab{display:none}
+@media(max-width:1000px){
+.bx-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bx .bx-feat{grid-template-columns:1fr}.bx-feat .bx-pic{min-height:0;aspect-ratio:16/9}.bx-faq .wrap{grid-template-columns:1fr;gap:20px}}
+@media(max-width:700px){
+.bx-hero{grid-template-columns:1fr;gap:14px;padding:30px 0 24px}.bx-hero p{font-size:17.5px}.bx-feat .tx{padding:24px 20px}
+.bx-bar{margin-top:42px}.bx-bar input{width:100%;font-size:16px}.bx-chips{width:calc(100% + 24px)}
+.bx-grid{grid-template-columns:1fr;gap:22px}
+.bx-c{display:grid;grid-template-columns:122px 1fr;grid-template-rows:auto 1fr;column-gap:15px}
+.bx-c .bx-pic{grid-row:1/3;aspect-ratio:1;margin:0;align-self:start}.bx-c h3{font-size:19px;margin:3px 0 0}.bx-c p,.bx-c .bx-go{display:none}.bx-c .bx-meta{font-size:14px}
+.bx-cta{padding:24px 20px}
+/* মোবাইলে তিনটি ভাসমান বাটন একটির ভেতরে */
+.bx-js .bx-fab{display:grid;place-items:center;position:fixed;right:12px;bottom:84px;z-index:1000;width:56px;height:56px;border-radius:50%;border:2px solid #fff;background:#0b7a3b;color:#fff;box-shadow:0 6px 18px #0005;cursor:pointer}
+.bx-fab svg{width:26px;height:26px}
+.bx-js .float-wa,.bx-js .float-msg,.bx-js .float-call{visibility:hidden;opacity:0;transition:opacity .2s}
+.bx-js .float-wa{bottom:152px}.bx-js .float-msg{bottom:220px}.bx-js .float-call{bottom:290px}
+.bx-js.bx-open .float-wa,.bx-js.bx-open .float-msg,.bx-js.bx-open .float-call{visibility:visible;opacity:1}}
+@media(prefers-reduced-motion:reduce){.bx *{transition:none!important}}
