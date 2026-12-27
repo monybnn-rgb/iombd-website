@@ -2,8 +2,8 @@
 // first, 50 at a time. q looks in the name, mobile and memo number.
 // counts = how many memos have each status (all memos, not the search).
 // Admin only: the rows hold customers' names, mobiles and addresses.
-import { json, auth } from '../_lib/util.js';
-import { ensureBookOrders, ORDER_STATUSES, publicOrder, toDigits } from '../_lib/bookorders.js';
+import { json, error, auth, body, checkOrigin, nowIso } from '../_lib/util.js';
+import { ensureBookOrders, insertOrder, readOrder, ORDER_STATUSES, publicOrder, toDigits } from '../_lib/bookorders.js';
 
 const PAGE = 50;
 
@@ -34,4 +34,27 @@ export async function onRequestGet(context) {
   const counts = {};
   for (const r of (await env.EXAM_DB.prepare('SELECT status, COUNT(*) AS n FROM book_orders GROUP BY status').all()).results || []) counts[r.status] = r.n;
   return json({ orders: rows.slice(0, PAGE).map(publicOrder), more: rows.length > PAGE, counts }, 200, { 'cache-control': 'no-store' });
+}
+
+// POST /api/admin/book-orders — a memo the office makes itself (a phone order,
+// or a customer's WhatsApp memo from before memos were saved). Same body as
+// POST /api/book-orders. A memo number is kept only once.
+export async function onRequestPost(context) {
+  const { env, request } = context;
+  if (!checkOrigin(request)) return error('অনুরোধটি গ্রহণ করা যায়নি।', 403);
+  const a = await auth(env, request, ['admin']);
+  if (a.response) return a.response;
+  const o = readOrder(await body(request), true);
+  if (!o) return error('মেমোর তথ্য ঠিক নেই — নাম, মোবাইল, ঠিকানা ও বই মিলিয়ে দেখুন।', 400);
+  await ensureBookOrders(env);
+  if (await env.EXAM_DB.prepare('SELECT id FROM book_orders WHERE memo_no = ? OR id = ?').bind(o.memo_no, o.id).first()) {
+    return error('এই মেমো নম্বর (' + o.memo_no + ') তালিকায় আগে থেকেই আছে।', 409);
+  }
+  // the list is sorted by time: use the time in the memo number (Bangladesh time)
+  const m = /^BK-(\d\d)(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)$/.exec(o.memo_no);
+  const t = Date.parse(`20${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}+06:00`);
+  const made = t && t < Date.now() ? new Date(t).toISOString() : nowIso();
+  await insertOrder(env, o, made, a.user.id);
+  const row = await env.EXAM_DB.prepare('SELECT * FROM book_orders WHERE id = ?').bind(o.id).first();
+  return json({ ok: true, order: publicOrder(row) });
 }

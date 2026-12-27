@@ -2237,7 +2237,7 @@
       <p><b>${bn(o.qty)}টি বই — ৳${bn(o.books_total)}</b></p>
         <ol style="margin:4px 0;padding-left:1.4em">${o.items.map((i) => `<li>${esc(i.name)} — ${bn(i.qty)} × ৳${bn(i.price)} = ৳${bn(i.qty * i.price)}</li>`).join('')}</ol>
       <p>${known ? `ডেলিভারি ও প্যাকেজিং ৳${bn(o.delivery)} · <b>সর্বমোট ৳${bn(total)}</b>` : '<b>ডেলিভারি চার্জ অফিস জানাবে</b>'}${o.advance ? `<br>Advance ৳${bn(o.advance)} বাদে বাকি <b>৳${bn(Math.max(0, left))}</b>${known ? '' : ' (ডেলিভারি ছাড়া)'}` : ''}</p>
-      <div class="row"><button class="btn btn-em btn-sm" type="button" data-order-memo>🧾 মেমো দেখুন ও প্রিন্ট করুন</button></div>
+      <div class="row"><button class="btn btn-em btn-sm" type="button" data-order-memo>🧾 মেমো দেখুন ও প্রিন্ট করুন</button><button class="btn btn-ghost btn-sm" type="button" data-order-del style="margin-left:auto;color:#b3261e;border-color:#b3261e">🗑️ ডিলিট</button></div>
       <div class="field"><label>অর্ডারের অবস্থা<select data-order-status>${ORDER_STATUS.map((s) => `<option value="${s[0]}"${s[0] === o.status ? ' selected' : ''}>${s[1]}</option>`).join('')}</select></label></div>
     </div>`;
   }
@@ -2276,6 +2276,152 @@
       dlg.querySelectorAll('[data-m]').forEach((b) => { b.disabled = false; });
     } catch (ex) { const p = dlg.querySelector('.empty'); if (p) p.textContent = 'মেমো তৈরি করা যায়নি — আবার চেষ্টা করুন।'; }
   }
+  async function deleteOrder(btn, o) {
+    if (!confirm(`এই মেমোটি একেবারে মুছে যাবে, আর ফেরত আনা যাবে না।\n\n${o.name}\nমেমো নং: ${o.memo_no}\n\nমুছবেন?`)) return;
+    btn.disabled = true;
+    try {
+      await window.api('/api/admin/book-orders/' + encodeURIComponent(o.id), { method: 'DELETE' });
+      window.toast('মেমো মুছে ফেলা হয়েছে: ' + o.memo_no);
+      loadOrders(false);
+    } catch (ex) { window.toast(ex.message, true); btn.disabled = false; }
+  }
+  // ---- a memo the office makes itself ----
+  // Books, prices and the delivery charge come from the book shop page, so a
+  // price is changed in one place only. A customer's WhatsApp memo can be
+  // pasted: it fills the whole form and keeps its own number and prices.
+  const enDigits = (s) => String(s || '').replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+  let noBooks = null, noMemoNo = '', noDelivTyped = false;
+  function parseMemoText(raw) {
+    const txt = raw.replace(/\*/g, '').replace(/\r/g, '').normalize('NFC').split('\n').map((l) => l.trim());
+    const after = (label) => { const l = txt.find((x) => x.startsWith(label)); return l ? l.slice(l.indexOf(':') + 1).trim() : ''; };
+    const taka = (label) => { const m = /৳\s*([\d০-৯]+)/.exec(after(label)); return m ? Number(enDigits(m[1])) : null; };
+    const items = [];
+    txt.forEach((l) => {
+      const m = /^[\d০-৯]+\.\s*(.+?)\s*[—–-]\s*([\d০-৯]+)\s*টি\s*[×x]\s*৳\s*([\d০-৯]+)/.exec(l);
+      if (m) items.push({ name: m[1], qty: Number(enDigits(m[2])), price: Number(enDigits(m[3])) });
+    });
+    const pi = txt.findIndex((l) => l.startsWith('মোবাইল:')), place = [];
+    for (let i = pi + 1; pi >= 0 && i < txt.length && txt[i] && !/^[\d০-৯]+\./.test(txt[i]); i++) place.push(txt[i]);
+    const no = /BK-\d{6}-\d{6}/.exec(raw);
+    return { no: no ? no[0] : '', name: after('নাম:'), phone: after('মোবাইল:'), place, items, delivery: taka('ডেলিভারি'), advance: taka('Advance') };
+  }
+  const noRow = (b, extra) => `<div class="row" data-nb style="border-top:1px solid #d9d2bd;padding:6px 0;flex-wrap:nowrap">
+    ${extra ? `<input data-nn aria-label="বইয়ের নাম" placeholder="বইয়ের নাম" maxlength="200" value="${esc(b.name)}" style="flex:1;min-width:0;padding:8px;font:inherit">` : `<span data-nn style="flex:1;min-width:0">${esc(b.name)}</span>`}
+    <label>৳<input data-np type="number" min="1" max="100000" value="${b.price || ''}" aria-label="দাম" style="width:84px;padding:8px;font:inherit"></label>
+    <label>×<input data-nq type="number" min="0" max="50" value="${b.qty || ''}" placeholder="০" aria-label="কয়টি" style="width:64px;padding:8px;font:inherit"></label></div>`;
+  async function openNewOrder() {
+    const box = document.getElementById('ordNewBox');
+    if (!box.hidden) { box.scrollIntoView({ behavior: 'smooth' }); return; }
+    box.hidden = false; box.innerHTML = '<p class="empty">বইয়ের তালিকা আসছে…</p>';
+    try {
+      const r = await fetch('/book-shop/');
+      noBooks = r.ok ? window.OrderMemo.readBooks(new DOMParser().parseFromString(await r.text(), 'text/html')) : [];
+    } catch { noBooks = []; }
+    if (!noBooks.length) { box.innerHTML = ''; box.hidden = true; window.toast('বইয়ের তালিকা আনা যায়নি — আবার চেষ্টা করুন।', true); return; }
+    noMemoNo = ''; noDelivTyped = false;
+    let year = null;
+    box.innerHTML = `<form class="card" id="noForm" novalidate><h3>➕ নতুন মেমো</h3>
+      <details><summary><b>WhatsApp-এ আসা মেমো পেস্ট করে পূরণ করুন</b></summary>
+        <div class="field"><label>গ্রাহকের পাঠানো মেমোর পুরো লেখা<textarea id="noPaste" rows="5"></textarea></label></div>
+        <button class="btn btn-ghost btn-sm" type="button" id="noFill" style="color:#0b3d2e;border-color:#0b3d2e">ফর্ম পূরণ করুন</button></details>
+      <p class="muted" id="noInfo" role="status"></p>
+      <div class="grid2">
+        <div class="field"><label>নাম<input id="noName" maxlength="80"></label></div>
+        <div class="field"><label>মোবাইল নম্বর<input id="noPhone" type="tel" maxlength="20"></label></div>
+        <div class="field"><label>দেশ<select id="noCountry"><option value="BD">বাংলাদেশ</option><option value="IN">ভারত (India)</option></select></label></div>
+        <div class="field" id="noDistBox"><label>জেলা<select id="noDist"><option value="">— জেলা বেছে নিন —</option>${window.OrderMemo.DISTRICTS.map((d) => `<option>${esc(d)}</option>`).join('')}</select></label></div>
+      </div>
+      <div class="field"><label>পূর্ণ ঠিকানা<textarea id="noAddr" rows="3" maxlength="900"></textarea></label></div>
+      <h4>বই বেছে নিন — কয়টি লাগবে লিখুন</h4>
+      <div class="field"><label>বই খুঁজুন<input id="noFind" type="search" placeholder="বইয়ের নাম"></label></div>
+      <div id="noBooks" style="max-height:380px;overflow:auto;padding-right:6px">${noBooks.map((b) => { const h = b.year !== year ? `<h4 data-ny style="margin:12px 0 4px">${esc(b.year)}</h4>` : ''; year = b.year; return h + noRow(b).replace('data-nb', `data-nb="${esc(b.id)}"`); }).join('')}</div>
+      <div id="noExtra"></div>
+      <button class="btn btn-ghost btn-sm" type="button" id="noAdd" style="color:#0b3d2e;border-color:#0b3d2e;margin:8px 0">+ তালিকার বাইরের বই</button>
+      <div class="grid2">
+        <div class="field"><label>ডেলিভারি ও প্যাকেজিং (৳)<input id="noDeliv" type="number" min="0" max="100000"></label><p class="hint" id="noDelivHint"></p></div>
+        <div class="field"><label>Advance (৳)<input id="noAdv" type="number" min="0" max="100000" value="200"></label></div>
+      </div>
+      <p id="noSum" aria-live="polite"></p>
+      <div class="row"><button class="btn btn-em" type="submit">মেমো সেভ করুন</button><button class="btn btn-ghost" type="button" id="noCancel" style="color:#0b3d2e;border-color:#0b3d2e">বাতিল</button></div></form>`;
+    const f = document.getElementById('noForm');
+    f.addEventListener('input', (e) => {
+      if (e.target.id === 'noDeliv') noDelivTyped = e.target.value !== '';
+      if (e.target.id === 'noFind') return newOrderFind();
+      if (e.target.id !== 'noPaste') newOrderSum();
+    });
+    f.addEventListener('submit', saveNewOrder);
+    document.getElementById('noFill').addEventListener('click', fillNewOrder);
+    document.getElementById('noAdd').addEventListener('click', () => { document.getElementById('noExtra').insertAdjacentHTML('beforeend', noRow({ name: '', qty: 1 }, true)); document.querySelector('#noExtra [data-nb]:last-child [data-nn]').focus(); });
+    document.getElementById('noCancel').addEventListener('click', closeNewOrder);
+    newOrderSum();
+    box.scrollIntoView({ behavior: 'smooth' });
+  }
+  function closeNewOrder() { const box = document.getElementById('ordNewBox'); box.hidden = true; box.innerHTML = ''; }
+  function newOrderFind() {
+    const q = document.getElementById('noFind').value.trim().normalize('NFC').toLowerCase();
+    document.querySelectorAll('#noBooks [data-nb]').forEach((r) => { r.style.display = !q || r.querySelector('[data-nn]').textContent.normalize('NFC').toLowerCase().includes(q) ? '' : 'none'; });
+    document.querySelectorAll('#noBooks [data-ny]').forEach((h) => { h.style.display = q ? 'none' : ''; });
+  }
+  function newOrderItems() {
+    return [...document.querySelectorAll('#noForm [data-nb]')].map((r) => {
+      const n = r.querySelector('[data-nn]'), b = noBooks.find((x) => x.id === r.dataset.nb);
+      return { name: (n.value !== undefined ? n.value : n.textContent).trim(), qty: Number(r.querySelector('[data-nq]').value) || 0, price: Number(r.querySelector('[data-np]').value) || 0, grams: b ? b.grams : 0 };
+    }).filter((i) => i.qty > 0);
+  }
+  function newOrderSum() {
+    const v = (id) => document.getElementById(id), items = newOrderItems(), ind = v('noCountry').value === 'IN';
+    v('noDistBox').style.display = ind ? 'none' : '';
+    const d = ind ? null : window.OrderMemo.delivery(items, v('noDist').value);
+    if (!noDelivTyped) v('noDeliv').value = d ? d.charge : '';
+    v('noDelivHint').textContent = noDelivTyped ? (d ? `বুকশপের হিসাবে ৳${bn(d.charge)}` : '') : d ? `নিজে থেকে হিসাব করা (আনুমানিক ওজন ${bn((d.grams / 1000).toFixed(1))} কেজি), চাইলে বদলান` : 'খালি রাখলে মেমোতে "অফিস জানাবে" লেখা থাকবে';
+    const books = items.reduce((t, i) => t + i.qty * i.price, 0), del = v('noDeliv').value === '' ? null : Number(v('noDeliv').value), adv = Number(v('noAdv').value) || 0;
+    v('noSum').innerHTML = `<b>${bn(items.reduce((t, i) => t + i.qty, 0))}টি বই — ৳${bn(books)}</b>` + (del === null ? '' : ` + ডেলিভারি ৳${bn(del)} = <b>৳${bn(books + del)}</b>`) + (adv ? ` · Advance বাদে বাকি <b>৳${bn(Math.max(0, books + (del || 0) - adv))}</b>` : '');
+  }
+  function fillNewOrder() {
+    const v = (id) => document.getElementById(id), m = parseMemoText(v('noPaste').value), nf = (s) => s.normalize('NFC').replace(/\s+/g, ' ').trim();
+    const fold = (s) => nf(s).replace(/ী/g, 'ি').replace(/ূ/g, 'ু').replace(/[\s\u200c\u200d]/g, '');
+    if (!m.items.length) { window.toast('এই লেখায় মেমোর বই পাওয়া যায়নি — পুরো মেমোটা পেস্ট করুন।', true); return; }
+    noMemoNo = m.no; v('noName').value = m.name; v('noPhone').value = m.phone;
+    const ind = m.place.some((l) => /ভারত|India/.test(l)); v('noCountry').value = ind ? 'IN' : 'BD';
+    const dl = m.place.find((l) => l.startsWith('জেলা:'));
+    if (!ind) { const dn = dl ? nf(dl.slice(dl.indexOf(':') + 1)) : ''; v('noDist').value = window.OrderMemo.DISTRICTS.find((d) => nf(d) === dn) || ''; }
+    v('noAddr').value = m.place.filter((l) => (ind ? !l.startsWith('দেশ:') : l !== dl)).join('\n').replace(/^ঠিকানা:\s*/, '');
+    document.querySelectorAll('#noBooks [data-nb]').forEach((r) => { const b = noBooks.find((x) => x.id === r.dataset.nb); r.querySelector('[data-nq]').value = ''; r.querySelector('[data-np]').value = b.price; });
+    v('noExtra').innerHTML = '';
+    m.items.forEach((i) => {
+      // same name, or the only book whose name differs just in ি/ী or ু/ূ
+      const near = noBooks.filter((x) => fold(x.name) === fold(i.name));
+      const b = noBooks.find((x) => nf(x.name) === nf(i.name)) || (near.length === 1 ? near[0] : null);
+      if (!b) { v('noExtra').insertAdjacentHTML('beforeend', noRow(i, true)); return; }
+      const r = document.querySelector(`#noBooks [data-nb="${CSS.escape(b.id)}"]`);
+      r.querySelector('[data-nq]').value = i.qty; r.querySelector('[data-np]').value = i.price;
+    });
+    noDelivTyped = m.delivery !== null; v('noDeliv').value = m.delivery === null ? '' : m.delivery;
+    v('noAdv').value = m.advance === null ? (ind ? 0 : 200) : m.advance;
+    v('noInfo').textContent = 'ফর্ম পূরণ হয়েছে' + (m.no ? ` — মেমো নং ${m.no}` : '') + '। মিলিয়ে দেখে সেভ করুন।';
+    newOrderSum();
+  }
+  async function saveNewOrder(e) {
+    e.preventDefault();
+    const v = (id) => document.getElementById(id).value.trim(), ind = v('noCountry') === 'IN', items = newOrderItems(), digits = enDigits(v('noPhone')).replace(/\D/g, '');
+    const bad = !v('noName') ? ['noName', 'নাম লিখুন।'] : digits.length < 10 || digits.length > 15 ? ['noPhone', 'সঠিক মোবাইল নম্বর লিখুন।'] : !ind && !v('noDist') ? ['noDist', 'জেলা বেছে নিন।'] : !v('noAddr') ? ['noAddr', 'ঠিকানা লিখুন।']
+      : !items.length ? ['noFind', 'অন্তত একটি বই বেছে নিন।'] : items.some((i) => !i.name || !Number.isInteger(i.qty) || i.qty > 50 || !Number.isInteger(i.price) || i.price < 1) ? ['noFind', 'বইয়ের নাম, দাম ও সংখ্যা মিলিয়ে দেখুন (এক বই সর্বোচ্চ ৫০টি)।'] : null;
+    if (bad) { window.toast(bad[1], true); document.getElementById(bad[0]).focus(); return; }
+    const num = (id) => (v(id) === '' ? null : Math.round(Number(v(id))));
+    if (!noMemoNo) { // Bangladesh time, like the shop's own numbers
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dhaka', year: '2-digit', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+      noMemoNo = `BK-${p.year}${p.month}${p.day}-${p.hour}${p.minute}${p.second}`;
+    }
+    const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
+    try {
+      const d = await window.api('/api/admin/book-orders', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+        id: crypto.randomUUID(), memo_no: noMemoNo, name: v('noName'), phone: v('noPhone'), country: ind ? 'IN' : 'BD', district: ind ? '' : v('noDist'),
+        place: ind ? v('noAddr').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 9).concat('দেশ: ভারত (India)') : ['ঠিকানা: ' + v('noAddr').replace(/\s*\n\s*/g, ', '), 'জেলা: ' + v('noDist')],
+        items: items.map((i) => ({ name: i.name, qty: i.qty, price: i.price })), delivery: num('noDeliv'), advance: num('noAdv') || null }) });
+      closeNewOrder(); window.toast('মেমো সেভ হয়েছে।');
+      openOrderMemo(d.order); loadOrders(false);
+    } catch (ex) { window.toast(ex.message, true); btn.disabled = false; }
+  }
   // At most 140mm wide, so it fits A5 or half of an A4 sheet; never cut in two.
   function printOrderMemo(url, no) {
     const old = document.getElementById('ordPrint'); if (old) old.remove();
@@ -2296,13 +2442,18 @@
           <div class="field"><label>খুঁজুন<input id="ordQ" type="search" placeholder="নাম, মোবাইল বা মেমো নং"></label></div>
           <div class="field"><label>অবস্থা<select id="ordSt"></select></label></div>
           <div class="row"><button class="btn btn-em btn-sm" type="submit">খুঁজুন / রিফ্রেশ</button></div>
-        </form></div><div id="ordList" aria-live="polite"></div>`;
+        </form>
+        <div class="row" style="margin-top:12px"><button class="btn btn-gold btn-sm" type="button" id="ordNew">➕ নতুন মেমো বানান</button></div></div>
+        <div id="ordNewBox" hidden></div><div id="ordList" aria-live="polite"></div>`;
+      document.getElementById('ordNew').addEventListener('click', openNewOrder);
       document.getElementById('ordForm').addEventListener('submit', (e) => { e.preventDefault(); ordFilter.q = document.getElementById('ordQ').value.trim(); loadOrders(false); });
       document.getElementById('ordSt').addEventListener('change', (e) => { ordFilter.status = e.target.value; ordFilter.q = document.getElementById('ordQ').value.trim(); loadOrders(false); });
       document.getElementById('ordList').addEventListener('click', (e) => {
         if (e.target.id === 'ordMore') { e.target.disabled = true; loadOrders(true); }
         const mb = e.target.closest('[data-order-memo]');
         if (mb) openOrderMemo(ordList.find((x) => x.id === mb.closest('[data-order]').dataset.order));
+        const db = e.target.closest('[data-order-del]');
+        if (db) deleteOrder(db, ordList.find((x) => x.id === db.closest('[data-order]').dataset.order));
       });
       document.getElementById('ordList').addEventListener('change', async (e) => {
         if (!e.target.matches('[data-order-status]')) return;

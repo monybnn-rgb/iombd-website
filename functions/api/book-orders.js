@@ -3,7 +3,7 @@
 // Public (customers have no login), write only: nothing is ever read back.
 // Sending the same memo twice (a retry) keeps one row.
 import { json, error, checkOrigin, nowIso } from './_lib/util.js';
-import { ensureBookOrders, readOrder } from './_lib/bookorders.js';
+import { ensureBookOrders, insertOrder, readOrder } from './_lib/bookorders.js';
 
 const MAX_BYTES = 40000, PER_PHONE_HOUR = 10, ALL_HOUR = 300;
 
@@ -23,10 +23,6 @@ export async function onRequestPost(context) {
     'SELECT COUNT(*) AS all_n, COALESCE(SUM(phone_digits = ?), 0) AS phone_n FROM book_orders WHERE created_at > ?'
   ).bind(o.phone_digits, hourAgo).first();
   if (n && (n.phone_n >= PER_PHONE_HOUR || n.all_n >= ALL_HOUR)) return error('অনেকগুলো মেমো হয়েছে — একটু পরে চেষ্টা করুন।', 429);
-  await env.EXAM_DB.prepare(
-    `INSERT OR IGNORE INTO book_orders
-     (id, memo_no, name, phone, phone_digits, country, district, place, items, qty, books_total, delivery, advance, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)`
-  ).bind(o.id, o.memo_no, o.name, o.phone, o.phone_digits, o.country, o.district, o.place, o.items, o.qty, o.books_total, o.delivery, o.advance, nowIso()).run();
+  await insertOrder(env, o, nowIso());
   return json({ ok: true });
 }

@@ -7,13 +7,59 @@
   var OFFICE = '০১৬৪৭-৩৯৯৩০৩';
   function bn(n) { return String(n).replace(/\d/g, function (d) { return '০১২৩৪৫৬৭৮৯'[d]; }); }
 
+  // ---- delivery charge (Steadfast, home delivery, parcel type "Book") ----
+  // Read from steadfast.com.bd/pricing on 2026-12-19 for pickup from
+  // Chapainawabganj: first kg 55 inside the district, 95 to every other
+  // district; each further started kg adds 20, every 7th extra kg free.
+  // EXTRA_PCT plus PACKING taka per parcel is added for packaging, VAT and COD fee,
+  // and the result is rounded up to the next 5 taka. Customers see it as
+  // "ডেলিভারি ও প্যাকেজিং".
+  // SET_WEIGHT: grams of ALL hard-copy books of a year together (the
+  // office's estimate, 2026-12-19). A single book's share is estimated from
+  // its price within the set, so a full set always gives the exact total.
+  // WEIGHT: book id -> grams; a weight written here wins over the estimate.
+  // While any book in the cart has no weight, the charge is not guessed:
+  // the memo says the office will tell.
+  var SET_WEIGHT = { 'প্রথম বর্ষ': 1400, 'দ্বিতীয় বর্ষ': 2700, 'তৃতীয় বর্ষ': 5800 };
+  var WEIGHT = {};
+  var HOME = 'চাঁপাইনবাবগঞ্জ', FIRST_HOME = 55, FIRST_AWAY = 95, PER_KG = 20, EXTRA_PCT = 10, PACKING = 30;
+  var DISTRICTS = ('কক্সবাজার কিশোরগঞ্জ কুড়িগ্রাম কুমিল্লা কুষ্টিয়া খাগড়াছড়ি খুলনা গাইবান্ধা গাজীপুর গোপালগঞ্জ চট্টগ্রাম চাঁদপুর চাঁপাইনবাবগঞ্জ চুয়াডাঙ্গা জয়পুরহাট জামালপুর ঝালকাঠি ঝিনাইদহ টাঙ্গাইল ঠাকুরগাঁও ঢাকা দিনাজপুর নওগাঁ নড়াইল নরসিংদী নাটোর নারায়ণগঞ্জ নীলফামারী নেত্রকোণা নোয়াখালী পঞ্চগড় পটুয়াখালী পাবনা পিরোজপুর ফরিদপুর ফেনী বগুড়া বরগুনা বরিশাল বাগেরহাট বান্দরবান ব্রাহ্মণবাড়িয়া ভোলা ময়মনসিংহ মাগুরা মাদারীপুর মানিকগঞ্জ মুন্সিগঞ্জ মেহেরপুর মৌলভীবাজার যশোর রংপুর রাঙ্গামাটি রাজবাড়ী রাজশাহী লক্ষ্মীপুর লালমনিরহাট শরীয়তপুর শেরপুর সাতক্ষীরা সিরাজগঞ্জ সিলেট সুনামগঞ্জ হবিগঞ্জ').split(' ');
+  // -> { grams, charge } or null when it cannot be worked out
+  function delivery(list, district) { // list: [{ grams, qty }]
+    if (!district || !list.length || !list.every(function (l) { return l.grams > 0; })) return null;
+    var g = Math.round(list.reduce(function (t, l) { return t + l.grams * l.qty; }, 0)), extra = Math.max(1, Math.ceil(g / 1000)) - 1;
+    if (g > 20000) return null; // heavier than the rates checked
+    var courier = (district === HOME ? FIRST_HOME : FIRST_AWAY) + PER_KG * (extra - Math.floor(extra / 7));
+    return { grams: g, charge: Math.ceil(courier * (100 + EXTRA_PCT) / 500) * 5 + PACKING };
+  }
+
+  // Every hard-copy book on the book shop page (this page, or the page
+  // fetched and parsed): [{ id, name, price, year, grams }], grams 0 = unknown.
+  function readBooks(doc) {
+    var out = [];
+    doc.querySelectorAll('.book-grid').forEach(function (grid) {
+      var h = grid.previousElementSibling;
+      while (h && !h.classList.contains('year-head')) h = h.previousElementSibling;
+      var tag = h && h.querySelector('.tag'), year = tag ? tag.textContent.trim() : '', here = [];
+      grid.querySelectorAll('button[data-kind="cod"][data-price]').forEach(function (btn) {
+        var card = btn.closest('.book-card'), price = Number(btn.getAttribute('data-price'));
+        if (card && card.id && price > 0) here.push({ id: card.id, name: btn.getAttribute('data-book'), price: price, year: year });
+      });
+      var key = Object.keys(SET_WEIGHT).filter(function (k) { return k.normalize('NFC') === year.normalize('NFC'); })[0];
+      var sum = here.reduce(function (t, b) { return t + b.price; }, 0);
+      here.forEach(function (b) { b.grams = WEIGHT[b.id] || (key ? SET_WEIGHT[key] * b.price / sum : 0); out.push(b); });
+    });
+    return out;
+  }
+
   // With a known delivery charge: grand total and what is left after the
   // advance. Without it: what is left of the book price only.
   function payRows(m) {
-    if (m.india) return [['বইয়ের মোট দাম', '৳' + bn(m.sum)], ['ডেলিভারি চার্জ', 'অফিস জানাবে'], ['টাকা পাঠানোর নিয়ম', 'অফিস জানাবে']];
+    if (m.india && !m.deliv) return [['বইয়ের মোট দাম', '৳' + bn(m.sum)], ['ডেলিভারি চার্জ', 'অফিস জানাবে'], ['টাকা পাঠানোর নিয়ম', 'অফিস জানাবে']];
     if (m.deliv) {
-      var all = m.sum + m.deliv.charge, r = [['সর্বমোট', '৳' + bn(all)], ['বইয়ের দাম', '৳' + bn(m.sum)], ['ডেলিভারি ও প্যাকেজিং (' + m.dist + ')', '৳' + bn(m.deliv.charge)], ['Advance (অর্ডারের সময়)', '৳' + bn(m.advance)]];
-      if (all > m.advance) r.push(['বই হাতে পেয়ে দেবেন', '৳' + bn(all - m.advance)]);
+      var all = m.sum + m.deliv.charge, r = [['সর্বমোট', '৳' + bn(all)], ['বইয়ের দাম', '৳' + bn(m.sum)], ['ডেলিভারি ও প্যাকেজিং (' + (m.india ? 'ভারত' : m.dist) + ')', '৳' + bn(m.deliv.charge)]];
+      if (m.advance) r.push(['Advance (অর্ডারের সময়)', '৳' + bn(m.advance)]);
+      if (all > m.advance) r.push([m.india ? 'বাকি' : 'বই হাতে পেয়ে দেবেন', '৳' + bn(all - m.advance)]);
       return r;
     }
     var rows = [['বইয়ের মোট দাম', '৳' + bn(m.sum)], ['Advance (অর্ডারের সময়)', '৳' + bn(m.advance)]];
@@ -79,5 +125,5 @@
     a.href = url; a.download = 'IOMBD-memo-' + no + '.png'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
   }
-  window.OrderMemo = { payRows: payRows, toPng: toPng, download: download };
+  window.OrderMemo = { DISTRICTS: DISTRICTS, delivery: delivery, readBooks: readBooks, payRows: payRows, toPng: toPng, download: download };
 })();

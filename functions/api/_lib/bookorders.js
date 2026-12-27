@@ -40,7 +40,8 @@ const int = (v, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v : 
 
 // The memo as the shop page sends it -> a clean row, or null when it is not
 // a real memo. Totals are added up here, never taken from the browser.
-export function readOrder(d) {
+// office: made by an admin, who may also give India a delivery charge.
+export function readOrder(d, office = false) {
   if (!d) return null;
   const id = text(d.id, 60), memo_no = text(d.memo_no, 30), name = text(d.name, 80), phone = text(d.phone, 20);
   const phone_digits = toDigits(phone);
@@ -63,9 +64,17 @@ export function readOrder(d) {
     items: JSON.stringify(items),
     qty: items.reduce((t, i) => t + i.qty, 0),
     books_total: items.reduce((t, i) => t + i.qty * i.price, 0),
-    delivery: india ? null : int(d.delivery, 0, 100000),
-    advance: india ? null : int(d.advance, 0, 100000),
+    delivery: india && !office ? null : int(d.delivery, 0, 100000),
+    advance: india && !office ? null : int(d.advance, 0, 100000),
   };
+}
+
+export async function insertOrder(env, o, createdAt, by = null) {
+  await env.EXAM_DB.prepare(
+    `INSERT OR IGNORE INTO book_orders
+     (id, memo_no, name, phone, phone_digits, country, district, place, items, qty, books_total, delivery, advance, status, created_at, updated_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?)`
+  ).bind(o.id, o.memo_no, o.name, o.phone, o.phone_digits, o.country, o.district, o.place, o.items, o.qty, o.books_total, o.delivery, o.advance, createdAt, by).run();
 }
 
 export function publicOrder(r) {

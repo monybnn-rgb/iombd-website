@@ -13,34 +13,14 @@
   var WA = '8801647399303', OFFICE = '০১৬৪৭-৩৯৯৩০৩', ADVANCE = 200, MAX_QTY = 50;
   var KEY = 'iombd-shop-cart', PAY = 'https://sslw.xyz/ZmFmM2F';
 
-  // ---- delivery charge (Steadfast, home delivery, parcel type "Book") ----
-  // Read from steadfast.com.bd/pricing on 2026-12-19 for pickup from
-  // Chapainawabganj: first kg 55 inside the district, 95 to every other
-  // district; each further started kg adds 20, every 7th extra kg free.
-  // EXTRA_PCT plus PACKING taka per parcel is added for packaging, VAT and COD fee,
-  // and the result is rounded up to the next 5 taka. Customers see it as
-  // "ডেলিভারি ও প্যাকেজিং".
-  // SET_WEIGHT: grams of ALL hard-copy books of a year together (the
-  // office's estimate, 2026-12-19). A single book's share is estimated from
-  // its price within the set, so a full set always gives the exact total.
-  // WEIGHT: book id -> grams; a weight written here wins over the estimate.
-  // While any book in the cart has no weight, the charge is not guessed:
-  // the memo says the office will tell.
-  var SET_WEIGHT = { 'প্রথম বর্ষ': 1400, 'দ্বিতীয় বর্ষ': 2700, 'তৃতীয় বর্ষ': 5800 };
-  var WEIGHT = {};
-  var HOME = 'চাঁপাইনবাবগঞ্জ', FIRST_HOME = 55, FIRST_AWAY = 95, PER_KG = 20, EXTRA_PCT = 10, PACKING = 30;
-  var DISTRICTS = ('কক্সবাজার কিশোরগঞ্জ কুড়িগ্রাম কুমিল্লা কুষ্টিয়া খাগড়াছড়ি খুলনা গাইবান্ধা গাজীপুর গোপালগঞ্জ চট্টগ্রাম চাঁদপুর চাঁপাইনবাবগঞ্জ চুয়াডাঙ্গা জয়পুরহাট জামালপুর ঝালকাঠি ঝিনাইদহ টাঙ্গাইল ঠাকুরগাঁও ঢাকা দিনাজপুর নওগাঁ নড়াইল নরসিংদী নাটোর নারায়ণগঞ্জ নীলফামারী নেত্রকোণা নোয়াখালী পঞ্চগড় পটুয়াখালী পাবনা পিরোজপুর ফরিদপুর ফেনী বগুড়া বরগুনা বরিশাল বাগেরহাট বান্দরবান ব্রাহ্মণবাড়িয়া ভোলা ময়মনসিংহ মাগুরা মাদারীপুর মানিকগঞ্জ মুন্সিগঞ্জ মেহেরপুর মৌলভীবাজার যশোর রংপুর রাঙ্গামাটি রাজবাড়ী রাজশাহী লক্ষ্মীপুর লালমনিরহাট শরীয়তপুর শেরপুর সাতক্ষীরা সিরাজগঞ্জ সিলেট সুনামগঞ্জ হবিগঞ্জ').split(' ');
+  // ---- delivery charge and book weights: /assets/order-memo.js ----
+  var DISTRICTS = window.OrderMemo.DISTRICTS, WEIGHT = {};
+  window.OrderMemo.readBooks(document).forEach(function (b) { WEIGHT[b.id] = b.grams; });
+  function delivery(list, district) {
+    return window.OrderMemo.delivery(list.map(function (l) { return { grams: WEIGHT[l.id], qty: l.qty }; }), district);
+  }
   // India: own address fields; delivery and payment are told by the office.
   var IN_FIELDS = [['vill', 'গ্রাম / এলাকা', 'Village'], ['po', 'ডাকঘর', 'P.O.'], ['ps', 'থানা', 'P.S.'], ['pin', 'পিন কোড', 'PIN'], ['dist', 'জেলা', 'Dist'], ['state', 'রাজ্য', 'State'], ['land', 'ল্যান্ডমার্ক', 'Landmark']];
-  // -> { grams, charge } or null when it cannot be worked out
-  function delivery(list, district) {
-    if (!district || !list.length || !list.every(function (l) { return WEIGHT[l.id] > 0; })) return null;
-    var g = Math.round(list.reduce(function (t, l) { return t + WEIGHT[l.id] * l.qty; }, 0)), extra = Math.max(1, Math.ceil(g / 1000)) - 1;
-    if (g > 20000) return null; // heavier than the rates checked
-    var courier = (district === HOME ? FIRST_HOME : FIRST_AWAY) + PER_KG * (extra - Math.floor(extra / 7));
-    return { grams: g, charge: Math.ceil(courier * (100 + EXTRA_PCT) / 500) * 5 + PACKING };
-  }
-
   function bn(n) { return String(n).replace(/\d/g, function (d) { return '০১২৩৪৫৬৭৮৯'[d]; }); }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(id) { return document.getElementById(id); }
@@ -64,16 +44,6 @@
     btn.style.display = 'none'; // one way to order; without this script the old button stays
   });
   if (!order.length) return;
-  document.querySelectorAll('.book-grid').forEach(function (grid) {
-    var h = grid.previousElementSibling;
-    while (h && !h.classList.contains('year-head')) h = h.previousElementSibling;
-    var tag = h && h.querySelector('.tag'), year = tag ? tag.textContent.trim().normalize('NFC') : '';
-    var key = Object.keys(SET_WEIGHT).filter(function (k) { return k.normalize('NFC') === year; })[0];
-    var ids = order.filter(function (id) { return grid.contains(document.getElementById(id)); });
-    if (!key) return;
-    var sum = ids.reduce(function (t, id) { return t + books[id].price; }, 0);
-    ids.forEach(function (id) { if (!WEIGHT[id]) WEIGHT[id] = SET_WEIGHT[key] * books[id].price / sum; });
-  });
 
   // ---- state ----
   var cart = {}, memo = null, step = 1, lastFocus = null;
