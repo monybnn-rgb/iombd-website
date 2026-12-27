@@ -730,7 +730,7 @@
       <div class="tbl-wrap"><table class="tbl card"><thead><tr><th><input type="checkbox" id="uPickVisible" title="এখন দেখানো সবাইকে বাছুন" aria-label="এখন দেখানো সবাইকে বাছুন"></th><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>অবস্থা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th data-i18n="admin.rateCol">বেতন/ক্লাস</th><th data-i18n="admin.emailLabel">ইমেইল</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
       ${d.users.map((u) => `<tr data-urow="${esc(u.id)}" data-role="${esc(u.role)}" data-active="${u.active === false ? '0' : '1'}"${u.active === false ? ' style="opacity:.6"' : ''}>
         <td>${u.role === 'admin' ? '' : `<input type="checkbox" data-pick-user="${esc(u.id)}" aria-label="${esc(u.id)} বাছুন">`}</td>
-        <td><b>${esc(u.id)}</b></td><td>${esc(u.name)}${u.role === 'teacher' ? `<br><a class="btn btn-ghost btn-sm" data-view-teacher href="/campus/teacher.html?view=${encodeURIComponent(u.id)}" target="_blank" rel="noopener" title="এই শিক্ষকের প্যানেল যেমন দেখায় — শুধু দেখার জন্য" style="white-space:nowrap">👁️ প্যানেল দেখুন</a>` : ''}</td>
+        <td><b>${esc(u.id)}</b></td><td><span data-name-cell><span data-name-text>${esc(u.name)}</span> <button type="button" class="btn btn-ghost btn-sm" data-edit-name="${esc(u.id)}" style="padding:.1rem .45rem" title="নাম ঠিক করুন" aria-label="${esc(u.id)} — নাম ঠিক করুন">✏️</button></span>${u.role === 'teacher' ? `<br><a class="btn btn-ghost btn-sm" data-view-teacher href="/campus/teacher.html?view=${encodeURIComponent(u.id)}" target="_blank" rel="noopener" title="এই শিক্ষকের প্যানেল যেমন দেখায় — শুধু দেখার জন্য" style="white-space:nowrap">👁️ প্যানেল দেখুন</a>` : ''}</td>
         <td>${u.role === 'admin' ? 'অ্যাডমিন' : u.role === 'teacher' ? 'শিক্ষক' : 'শিক্ষার্থী'}</td>
         <td>${u.role === 'admin' ? '<span class="badge badge-done">সবসময় Active</span>'
           : `<button type="button" class="btn btn-sm ${u.active === false ? 'btn-ghost' : 'btn-em'}" data-toggle-active="${esc(u.id)}" data-now="${u.active === false ? '0' : '1'}" title="${u.active === false ? 'চাপলে Active হবে — লগইন করতে পারবে' : 'চাপলে Inactive হবে — লগইন করতে পারবে না'}" style="white-space:nowrap">${u.active === false ? '⛔ Inactive' : '✅ Active'}</button>`}</td>
@@ -799,6 +799,44 @@
         window.toast('ব্যবহারকারী বানানো হয়েছে।'); loadUsers();
       } catch (ex) { window.toast(ex.message, true); }
     });
+    // ✏️ Name editor (every role): the name turns into an input with
+    // save / cancel. Only the name is sent; lists, results and routines
+    // read it from the users table, so they show the new one.
+    host.querySelectorAll('[data-edit-name]').forEach((b) => b.addEventListener('click', () => {
+      const cell = b.closest('[data-name-cell]');
+      const text = cell.querySelector('[data-name-text]');
+      const u = d.users.find((x) => x.id === b.dataset.editName);
+      if (!u || cell.querySelector('form')) return;
+      const form = document.createElement('form');
+      form.style.cssText = 'display:flex;flex-wrap:wrap;gap:.3rem;width:15em;max-width:58vw';
+      form.innerHTML = `<input name="name" maxlength="100" required autocomplete="off" aria-label="নতুন নাম" style="flex:1 1 100%">
+        <button type="submit" class="btn btn-em btn-sm">সেভ করুন</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-name-cancel>বাতিল</button>`;
+      const input = form.elements.name;
+      const close = () => { form.remove(); text.hidden = false; b.hidden = false; b.focus(); };
+      input.value = u.name;
+      text.hidden = true; b.hidden = true;
+      cell.append(form);
+      input.focus();
+      form.querySelector('[data-name-cancel]').addEventListener('click', close);
+      form.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = input.value.trim().replace(/\s+/g, ' ');
+        if (!name) { window.toast('নাম খালি রাখা যাবে না।', true); input.focus(); return; }
+        if (name === u.name) { close(); return; }
+        const btn = form.querySelector('[type="submit"]');
+        btn.disabled = true;
+        try {
+          await window.api(`/api/admin/users/${encodeURIComponent(u.id)}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
+          u.name = name;
+          text.textContent = name;
+          haystack.set(u.id, userHay(u));
+          close();
+          window.toast('নাম ঠিক করা হয়েছে — ' + name);
+        } catch (ex) { btn.disabled = false; window.toast(ex.message, true); }
+      });
+    }));
     // Student year editor: promote/move a student manually, saves at once.
     host.querySelectorAll('[data-year-user]').forEach((sel) => sel.addEventListener('change', async () => {
       try {
@@ -1041,7 +1079,7 @@
       for (const [w, n] of Object.entries(words)) if (t.includes(norm(w))) return n;
       return null;
     };
-    const haystack = new Map(d.users.map((u) => {
+    const userHay = (u) => {
       const parts = [
         u.id, u.name, u.email,
         u.role === 'admin' ? 'অ্যাডমিন admin' : u.role === 'teacher' ? 'শিক্ষক teacher ওস্তাদ উস্তাদ' : 'শিক্ষার্থী ছাত্র ছাত্রী student',
@@ -1054,8 +1092,9 @@
         u.active === false ? 'inactive ইনঅ্যাক্টিভ বন্ধ' : 'active অ্যাক্টিভ চালু',
         u.has_password ? 'পাসওয়ার্ড আছে' : 'পাসওয়ার্ড তৈরি হয়নি',
       ];
-      return [u.id, norm(parts.filter(Boolean).join(' | '))];
-    }));
+      return norm(parts.filter(Boolean).join(' | '));
+    };
+    const haystack = new Map(d.users.map((u) => [u.id, userHay(u)]));
     function rowMatches(u) {
       const role = document.getElementById('uFilterRole').value;
       const yr = document.getElementById('uFilterYear').value;
