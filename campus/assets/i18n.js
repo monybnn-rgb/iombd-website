@@ -44,6 +44,8 @@
     'common.sylPages': { bn: 'পৃষ্ঠা:', en: 'Pages:' },
     'common.sylAdvice': { bn: 'শিক্ষকের মতামত:', en: "Teacher's advice:" },
     'common.booksEmpty': { bn: 'এখনো কোনো বই দেওয়া হয়নি — অফিস বই দিলে এখানে আসবে।', en: 'No books yet — books will appear here once the office adds them.' },
+    'common.booksMain': { bn: '📘 মূল বই', en: '📘 Main Books' },
+    'common.booksSharah': { bn: '📖 শরাহ', en: '📖 Sharah (Commentaries)' },
     'common.recEmpty': { bn: 'এই কিতাবের কোনো রেকর্ড এখনো দেওয়া হয়নি — অফিস রেকর্ড দিলে এখানে আসবে।', en: 'No recordings for this book yet — recordings will appear here once the office adds them.' },
     'common.loading': { bn: 'লোড হচ্ছে…', en: 'Loading…' },
 

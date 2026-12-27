@@ -1935,6 +1935,13 @@
     const host = document.getElementById('tab-books');
     const d = await window.api('/api/admin/books');
     const books = d.books || [];
+    // Same two sections the students see (window.splitBooks), year by year;
+    // the first book of a section carries the section's heading row.
+    const listed = [...new Set(books.map((b) => b.year))].flatMap((y) => {
+      const { main, sharah } = window.splitBooks(books.filter((b) => b.year === y));
+      return [[window.t('common.booksMain'), main], [window.t('common.booksSharah'), sharah]]
+        .flatMap(([section, list]) => list.map((b, i) => (i ? b : { ...b, section })));
+    });
     host.innerHTML = `<div class="card"><h3 data-i18n="admin.booksTitle">নতুন বই যোগ করুন</h3>
       <p class="muted">বই Google Drive-এ থাকে — এখানে শুধু বইয়ের নাম, বর্ষ আর Drive-এর লিংক দিন। লিংক যেকোনো রকমের হতে পারে (শেয়ার লিংক, open?id= লিংক, বা শুধু ফাইলের আইডি) — অ্যাপ নিজে থেকে সরাসরি ডাউনলোডের লিংকে বদলে নেবে। বইয়ের ছবি লাগবে না — শুধু নাম আর ডাউনলোড বোতাম দেখাবে।</p>
       <form id="bookForm">
@@ -1959,7 +1966,7 @@
         <select id="bookYearFilter"><option value="">সব বর্ষ</option>${window.YEAR_NAMES.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('')}</select>
         <span class="muted" id="bookCount">${bn(books.length)}টি বই</span></div></div>
       <div class="tbl-wrap"><table class="tbl card"><thead><tr><th>বই</th><th>বর্ষ</th><th>ডাউনলোড লিংক</th><th></th></tr></thead><tbody>
-        ${books.map((b) => `<tr data-year="${b.year}"><td><b>${esc(b.title)}</b></td><td>${esc(b.year_name)}</td>
+        ${listed.map((b) => `${b.section ? `<tr data-year="${b.year}" data-section><td colspan="4"><b>${esc(b.year_name)} — ${b.section}</b></td></tr>` : ''}<tr data-year="${b.year}"><td><b>${esc(b.title)}</b></td><td>${esc(b.year_name)}</td>
         <td><a href="${esc(b.download_url || b.drive_link)}" target="_blank" rel="noopener">ডাউনলোড লিংক</a></td>
         <td><button class="btn btn-ghost btn-sm" data-edit-book="${b.id}">${window.t('admin.edit')}</button>
         <button class="btn btn-ghost btn-sm" data-del-book="${b.id}" style="color:#8c1d1d">${window.t('admin.delete')}</button></td></tr>`).join('')}
@@ -1974,7 +1981,7 @@
         host.querySelectorAll('tr[data-year]').forEach((tr) => {
           const ok = !y || tr.dataset.year === y;
           tr.style.display = ok ? '' : 'none';
-          if (ok) shown += 1;
+          if (ok && !('section' in tr.dataset)) shown += 1;
         });
         const c = document.getElementById('bookCount');
         if (c) c.textContent = `${bn(shown)}টি বই`;

@@ -94,20 +94,32 @@
   window.yearName = function (n) {
     return window.YEAR_NAMES[n - 1] || '';
   };
+  // Each year's books are shown in two sections: মূল বই (text books) and
+  // শরাহ (commentaries). The book's name decides the section: "শরাহ: কুদুরি"
+  // or "কাফিয়া (শরাহ)" goes under শরাহ, everything else under মূল বই.
+  window.splitBooks = function (books) {
+    const isSharah = (b) => {
+      const t = String(b.title || '').trim();
+      return t.startsWith('শরাহ') || t.includes('(শরাহ)');
+    };
+    return { main: books.filter((b) => !isSharah(b)), sharah: books.filter(isSharah) };
+  };
   window.booksHtml = function (books) {
     if (!books || !books.length) return `<p class="empty">${T('common.booksEmpty', 'এখনো কোনো বই দেওয়া হয়নি — অফিস বই দিলে এখানে আসবে।')}</p>`;
     const groups = {};
     books.forEach((b) => { (groups[b.year] = groups[b.year] || []).push(b); });
     const years = Object.keys(groups).map(Number).sort((x, y) => x - y);
     const oneYear = years.length === 1;
-    return years.map((y) => {
-      const list = groups[y].map((b) => `<div class="card">
+    const section = (title, list) => (list.length ? `<h3 style="margin:22px 0 10px">${title}</h3>${list.map((b) => `<div class="card">
         <div class="row between">
-          <div><h3>${esc(b.title)}</h3>${oneYear ? '' : `<p class="muted">${esc(b.year_name || window.yearName(y))}</p>`}</div>
+          <div><h3>${esc(b.title)}</h3>${oneYear ? '' : `<p class="muted">${esc(b.year_name || window.yearName(b.year))}</p>`}</div>
           <a class="btn btn-em btn-sm" href="${esc(b.download_url)}" target="_blank" rel="noopener">⬇️ ডাউনলোড</a>
         </div>
-      </div>`).join('');
-      return oneYear ? list : `<h3>${esc(groups[y][0].year_name || window.yearName(y))}</h3>${list}`;
+      </div>`).join('')}` : '');
+    return years.map((y) => {
+      const { main, sharah } = window.splitBooks(groups[y]);
+      const list = section(T('common.booksMain', '📘 মূল বই'), main) + section(T('common.booksSharah', '📖 শরাহ'), sharah);
+      return oneYear ? list : `<h2>${esc(groups[y][0].year_name || window.yearName(y))}</h2>${list}`;
     }).join('');
   };
 
