@@ -110,7 +110,7 @@
     books.forEach((b) => { (groups[b.year] = groups[b.year] || []).push(b); });
     const years = Object.keys(groups).map(Number).sort((x, y) => x - y);
     const oneYear = years.length === 1;
-    const section = (title, list) => (list.length ? `<h3 style="margin:22px 0 10px">${title}</h3>${list.map((b) => `<div class="card">
+    const section = (title, list) => (list.length ? `<h3 class="book-sec">${title}</h3>${list.map((b) => `<div class="card">
         <div class="row between">
           <div><h3>${esc(b.title)}</h3>${oneYear ? '' : `<p class="muted">${esc(b.year_name || window.yearName(b.year))}</p>`}</div>
           <a class="btn btn-em btn-sm" href="${esc(b.download_url)}" target="_blank" rel="noopener">⬇️ ডাউনলোড</a>

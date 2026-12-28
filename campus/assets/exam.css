@@ -246,3 +246,7 @@ table.tbl th{color:#0b3d2e;font-size:.9rem}
 .routine-day select{padding:7px 4px}
 /* Merged add-student form: day time selects sit side by side, not full-width. */
 #salAssignDays .routine-day select{width:auto;flex:1;min-width:0}
+/* Book section headings (মূল বই / শরাহ): a centred gold bar, so they read
+   as headings and not as one more book in the list. */
+h3.book-sec{margin:26px 0 12px;padding:10px 14px;border-radius:10px;background:#C9A86A;color:#0B2E1F;font-size:1.15rem;font-weight:800;text-align:center}
+table.tbl tr.book-sec td{padding:11px 14px;background:#C9A86A;color:#0B2E1F;font-size:1.05rem;font-weight:800;text-align:center}
