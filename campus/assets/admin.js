@@ -2606,6 +2606,8 @@
 
   async function loadSalaryTab() {
     const host = document.getElementById('tab-salary');
+    // First open: say it is loading instead of an empty page.
+    if (!salOverview) host.innerHTML = '<h2>💰 শিক্ষকের বেতন পরিচালনা</h2><p class="muted">হিসাব লোড হচ্ছে…</p>';
     try {
       const [ov, tu, q, qb] = await Promise.all([
         window.api('/api/admin/salary/overview'),
@@ -2634,8 +2636,8 @@
     }
   }
   async function refreshSalary() {
-    salOverview = await window.api('/api/admin/salary/overview');
-    const q = await window.api('/api/admin/salary/quran');
+    const [ov, q] = await Promise.all([window.api('/api/admin/salary/overview'), window.api('/api/admin/salary/quran')]);
+    salOverview = ov;
     salQuranStudents = q.students || [];
     await loadSalDetail();
     renderSalaryTab();

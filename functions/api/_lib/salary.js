@@ -262,18 +262,36 @@ export function assignmentAmountForMonth(a, month) {
 // month). INSERT OR IGNORE on UNIQUE(assignment_id, month) makes this
 // idempotent and never rewrites an existing (possibly paid/overridden)
 // month.
-export async function ensureQuranDues(db, assignment, throughMonth) {
+// Only the months that have no row yet are written (one batch), so a
+// read of the salary tab no longer sends one INSERT per month.
+export async function ensureQuranDues(db, assignment, throughMonth, haveMonths) {
   const through = throughMonth || currentDhakaMonth().month;
   const months = quranMonths(assignment.start_date, assignment.end_date, through);
-  for (const month of months) {
-    await db.prepare(
+  if (!months.length) return months;
+  let have = haveMonths;
+  if (!have) {
+    const rows = await db.prepare('SELECT month FROM quran_monthly_dues WHERE assignment_id = ?').bind(assignment.id).all();
+    have = new Set((rows.results || []).map((r) => r.month));
+  }
+  const missing = months.filter((m) => !have.has(m));
+  if (missing.length) {
+    await runBatch(db, missing.map((month) => db.prepare(
       `INSERT OR IGNORE INTO quran_monthly_dues
        (id, assignment_id, teacher_id, student_id, month, amount, paid_amount, created_at)
        VALUES (?, ?, ?, ?, ?, ?, 0, ?)`
     ).bind(uid(), assignment.id, assignment.teacher_id, assignment.student_id,
-      month, assignmentAmountForMonth(assignment, month), nowIso()).run();
+      month, assignmentAmountForMonth(assignment, month), nowIso())));
   }
   return months;
+}
+// Run statements in batches of 50 (one round trip each); a plain loop
+// when the database has no batch().
+async function runBatch(db, stmts) {
+  for (let i = 0; i < stmts.length; i += 50) {
+    const part = stmts.slice(i, i + 50);
+    if (typeof db.batch === 'function') await db.batch(part);
+    else for (const st of part) await st.run();
+  }
 }
 export function publicDue(d) {
   const amount = Number(d.amount), paid = Number(d.paid_amount || 0);
@@ -319,19 +337,20 @@ export async function quranForTeacher(db, teacherId) {
     ).bind(a.id).all();
     assignments.push(publicAssignment(a, dues.results || []));
   }
+  return { assignments, totals: quranTotals(assignments) };
+}
+function quranTotals(assignments) {
   const allDues = assignments.flatMap((a) => a.dues);
+  const thisMonth = currentDhakaMonth().month;
   return {
-    assignments,
-    totals: {
-      students: assignments.filter((a) => a.active).length,
-      paid_amount: allDues.reduce((t, d) => t + d.paid_amount, 0),
-      due_amount: allDues.reduce((t, d) => t + d.remaining, 0),
-      due_months: allDues.filter((d) => d.remaining > 0).length,
-      this_month_amount: allDues.filter((d) => d.month === currentDhakaMonth().month)
-        .reduce((t, d) => t + d.amount, 0),
-      this_month_due: allDues.filter((d) => d.month === currentDhakaMonth().month)
-        .reduce((t, d) => t + d.remaining, 0),
-    },
+    students: assignments.filter((a) => a.active).length,
+    paid_amount: allDues.reduce((t, d) => t + d.paid_amount, 0),
+    due_amount: allDues.reduce((t, d) => t + d.remaining, 0),
+    due_months: allDues.filter((d) => d.remaining > 0).length,
+    this_month_amount: allDues.filter((d) => d.month === thisMonth)
+      .reduce((t, d) => t + d.amount, 0),
+    this_month_due: allDues.filter((d) => d.month === thisMonth)
+      .reduce((t, d) => t + d.remaining, 0),
   };
 }
 
@@ -423,23 +442,64 @@ export async function getMemo(db, memoId) {
 }
 
 // Admin overview: every teacher, Quran + Alim paid/due, grand totals.
+// Same figures as salaryDetail + quranForTeacher per teacher, but read
+// with a few whole-table queries (it used to send several queries — and
+// one INSERT per Quran month — for every teacher, one after another,
+// which kept the salary tab blank for 10 s to 2 min).
+const groupBy = (rows, key) => {
+  const m = new Map();
+  for (const r of rows) { const k = r[key]; if (!m.has(k)) m.set(k, []); m.get(k).push(r); }
+  return m;
+};
 export async function salaryOverview(db) {
   const ready = await salaryTablesReady(db);
-  const teachers = await db.prepare(
-    "SELECT * FROM users WHERE role = 'teacher' ORDER BY name ASC"
-  ).all();
+  const safeAll = async (sql) => { try { return (await db.prepare(sql).all()).results || []; } catch { return []; } };
+  const [teacherRows, payRows, memoRows, recRows] = await Promise.all([
+    db.prepare("SELECT * FROM users WHERE role = 'teacher' ORDER BY name ASC").all().then((r) => r.results || []),
+    db.prepare('SELECT * FROM teacher_payments ORDER BY period_start DESC').all().then((r) => r.results || []),
+    safeAll('SELECT * FROM salary_memo_items ORDER BY created_at ASC'),
+    db.prepare('SELECT id, book, class_date, year, teacher_id FROM recordings WHERE teacher_id IS NOT NULL ORDER BY class_date ASC, id ASC').all().then((r) => r.results || []),
+  ]);
+  const pays = groupBy(payRows, 'teacher_id');
+  const memos = groupBy(memoRows, 'teacher_id');
+  const recs = groupBy(recRows, 'teacher_id');
+  let assignsBy = new Map();
+  if (ready) {
+    const teacherIds = new Set(teacherRows.map((t) => t.id));
+    const assigns = (await db.prepare(
+      'SELECT * FROM quran_assignments ORDER BY start_date ASC, created_at ASC'
+    ).all()).results || [];
+    const mine = assigns.filter((x) => teacherIds.has(x.teacher_id));
+    const dueSql = 'SELECT assignment_id, month, amount, paid_amount FROM quran_monthly_dues';
+    let dues = (await db.prepare(dueSql).all()).results || [];
+    let duesBy = groupBy(dues, 'assignment_id');
+    const through = currentDhakaMonth().month;
+    let wrote = false;
+    for (const x of mine) {
+      const have = new Set((duesBy.get(x.id) || []).map((d) => d.month));
+      const months = quranMonths(x.start_date, x.end_date, through);
+      if (months.some((m) => !have.has(m))) { await ensureQuranDues(db, x, through, have); wrote = true; }
+    }
+    if (wrote) { dues = (await db.prepare(dueSql).all()).results || []; duesBy = groupBy(dues, 'assignment_id'); }
+    for (const d of dues) d.month = String(d.month);
+    const byMonth = (p, q) => p.month.localeCompare(q.month);
+    assignsBy = groupBy(mine.map((x) => publicAssignment(x, (duesBy.get(x.id) || []).sort(byMonth))), 'teacher_id');
+  }
   const out = [];
-  for (const t of teachers.results || []) {
-    const detail = await salaryDetail(db, t.id, '0001-01-01', '9999-12-31');
-    const quran = ready ? await quranForTeacher(db, t.id) : null;
+  for (const t of teacherRows) {
+    const rate = teacherRate(t);
+    const payments = pays.get(t.id) || [];
+    const memoItems = memos.get(t.id) || [];
+    const alim = alimTotals(computeClasses((recs.get(t.id) || []).map(({ teacher_id, ...r }) => r), payments, memoItems, rate), payments, memoItems);
+    const quran = ready ? { totals: quranTotals(assignsBy.get(t.id) || []) } : null;
     const qPaid = quran ? quran.totals.paid_amount : 0;
     const qDue = quran ? quran.totals.due_amount : 0;
     out.push({
-      id: t.id, name: t.name, rate: teacherRate(t),
-      alim: detail.alim,
+      id: t.id, name: t.name, rate,
+      alim,
       quran: quran ? quran.totals : { students: 0, paid_amount: 0, due_amount: 0, due_months: 0 },
-      paid_amount: detail.alim.paid_amount + qPaid,
-      due_amount: detail.alim.due_amount + qDue,
+      paid_amount: alim.paid_amount + qPaid,
+      due_amount: alim.due_amount + qDue,
     });
   }
   return {
