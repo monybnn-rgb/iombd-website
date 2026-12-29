@@ -8,12 +8,14 @@
 <link rel="icon" type="image/png" href="/assets/favicon.png">
 <link rel="stylesheet" href="/assets/style.css">
 <link rel="stylesheet" href="/campus/assets/exam.css?v=8">
+<link rel="stylesheet" href="/campus/assets/invite.css?v=1">
 </head>
 <body>
 <div id="examHeader"></div>
 <main class="exam-main">
   <h1 data-i18n="teacher.title">খাতা দেখুন</h1>
   <p class="lede" data-i18n="teacher.lede">শুধু আপনার বিষয়ের জমা দেওয়া খাতাগুলো এখানে দেখা যাবে। টিক-মার্কের নম্বর আপনা-আপনি হয়ে গেছে — লিখিত উত্তরে নম্বর আর মতামত দিন।</p>
+  <div id="inviteCard"></div>
   <div class="tabs" id="teacherTabs">
     <button type="button" data-view="quran" hidden>📖 আমার কোরআন ক্লাস</button>
     <button type="button" class="on" data-view="scripts" data-i18n="teacher.title">খাতা দেখুন</button>
@@ -111,6 +113,7 @@
   <section id="tv-salary" hidden>
   <h2 data-i18n="teacher.salTitle">💰 আমার বেতন</h2>
   <p class="muted" data-i18n="teacher.salNote">আলেম ক্লাসের বেতন ক্লাস অনুযায়ী, কোরআন ক্লাসের বেতন শিক্ষার্থী ও মাস অনুযায়ী — দুটোই এখানে দেখা যাবে। বকেয়া (Due) ও আগের Memo নিচে আছে।</p>
+  <div id="inviteSalary"></div>
   <div id="salaryWrap"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
   </section>
 </main>
@@ -118,6 +121,7 @@
 <script src="/campus/assets/exam.js?v=2"></script>
 <script src="/campus/assets/i18n.js?v=4"></script>
 <script src="/campus/assets/teacher.js?v=8"></script>
+<script src="/campus/assets/invite.js?v=1"></script>
 <script src="/campus/assets/assistant.js?v=2"></script>
 </body>
 </html>

@@ -1,0 +1,59 @@
+/* Invite (referral) — student/teacher card, first-login box, admin tab.
+   Explicit colours only, like exam.css: the page looks the same in light and
+   dark mode. Bump ?v= in the four pages when this file changes. */
+.inv-card,.inv-setup{background:linear-gradient(150deg,#0b3d2e,#00623e);border:1.5px solid #c9a86a;border-radius:18px;color:#f5efe0}
+.inv-card{padding:20px;margin:0 0 12px;box-shadow:0 8px 24px rgba(0,0,0,.28)}
+.inv-pill{display:inline-block;background:#c9a86a;color:#0b2e1f;border-radius:999px;padding:3px 14px;font-weight:700;font-size:.9rem}
+.exam-main .inv-card h2{margin:10px 0 8px;font-size:1.45rem;color:#f5efe0}
+.inv-card h2 b{display:block;color:#f3d58f}
+.inv-card p{margin:0 0 14px;color:#eef3ec}
+.inv-code{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border:1.5px dashed #c9a86a;border-radius:12px;padding:10px 14px;background:rgba(255,255,255,.09);margin-bottom:12px}
+.inv-code small{display:block;color:#f0d9a0}
+.inv-code strong{font:700 1.2rem/1.35 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#fff;overflow-wrap:anywhere;user-select:all}
+.exam-main .btn.inv-copy{background:#f5efe0;color:#0b2e1f;border-color:#f5efe0;min-height:44px;padding:8px 16px}
+.exam-main .btn.inv-wa{width:100%;background:#25d366;color:#06281a;border-color:#25d366;font-size:1.08rem}
+.exam-main .btn.inv-wa:hover{background:#41de7c}
+.inv-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.inv-stats>div{background:#f5efe0;border:1px solid #ddd2b8;border-radius:12px;padding:12px 6px;text-align:center;color:#44544c;font-size:.88rem;line-height:1.4}
+.inv-stats b{display:block;font-size:1.35rem;color:#0b3d2e}
+.inv-stats .left b{color:#7a5b12}
+.inv-stats .wait b{color:#b3261e}
+.inv-stats.three{grid-template-columns:repeat(3,1fr)}
+.inv-wait{background:#fdf0d3;color:#7a5b12;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-weight:700}
+.inv-more{background:rgba(255,255,255,.07);border-radius:12px;padding:0 14px;margin-bottom:20px;color:#dfe8e0}
+.inv-more summary{cursor:pointer;padding:11px 0;font-weight:700;color:#f0d9a0;min-height:44px}
+.inv-more ul{margin:0 0 12px;padding-left:20px}
+.inv-line{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px dashed rgba(201,168,106,.45)}
+.inv-line b{white-space:nowrap}
+
+/* first login */
+.inv-setup{padding:16px;margin:4px 0 16px}
+.card .inv-setup label{display:block;margin:10px 0 6px;color:#f3d58f;font-weight:700}
+.inv-setup input{width:100%;padding:12px 14px;border:1.5px dashed #c9a86a;border-radius:10px;font:inherit;background:#fffdf7;color:#1d2b25;text-transform:uppercase}
+.inv-setup input::placeholder{text-transform:none;color:#6a776f}
+.inv-setup p{margin:8px 0 0;color:#eef3ec;font-size:.95rem}
+.inv-setup .inv-small{color:#cfdcd2;font-size:.88rem}
+
+/* admin */
+.inv-count{background:#b3261e;color:#fff;border-radius:999px;padding:1px 8px;font-size:.85rem;margin-left:4px}
+.inv-tag{display:inline-block;border-radius:999px;padding:1px 10px;font-size:.82rem;font-weight:700;color:#fff;background:#00623e}
+.inv-tag.teacher{background:#7a5b12}
+.inv-chip{display:inline-block;font:600 .88rem/1.6 ui-monospace,Consolas,monospace;background:#e9dfc4;color:#5c4510;border-radius:6px;padding:0 8px;overflow-wrap:anywhere}
+.card .inv-stats{margin:10px 0}
+.card .inv-stats>div{background:#ece2c9;border:0;padding:8px 4px}
+.card .inv-stats b{font-size:1.1rem}
+.inv-act{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.inv-act input,.inv-act select{padding:10px;border:1.5px solid #ddd2b8;border-radius:8px;font:inherit;background:#fff;color:#1d2b25;min-height:44px;max-width:100%}
+.inv-act input[type=number]{width:104px}
+.inv-act .grow{flex:1;min-width:150px}
+.exam-main .btn.inv-no{background:#fff;color:#b3261e;border-color:#b3261e}
+.exam-main .btn.inv-no.sure{background:#b3261e;color:#fff}
+.inv-warn{color:#8c1d1d;font-weight:700}
+.card .inv-line{border-color:#ddd2b8;align-items:center}
+.card details summary{cursor:pointer;color:#14624a;font-weight:700;padding:10px 0 4px}
+@media(max-width:640px){
+  .inv-card{padding:16px}
+  .inv-stats{grid-template-columns:1fr 1fr}
+  .inv-stats.three{gap:8px}
+  .inv-stats.three b{font-size:1.15rem}
+}

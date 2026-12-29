@@ -40,7 +40,7 @@
   function showTab(name) {
     currentTab = name;
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-    ['exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'orders', 'recordings', 'ratings', 'salary', 'live', 'password'].forEach((t) => {
+    ['exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'orders', 'recordings', 'ratings', 'salary', 'invite', 'live', 'password'].forEach((t) => {
       document.getElementById('tab-' + t).hidden = t !== name;
     });
     if (name === 'bank') loadBank();
@@ -53,6 +53,7 @@
     if (name === 'recordings') loadRecordingsTab();
     if (name === 'ratings') loadRatingsTab();
     if (name === 'salary') loadSalaryTab();
+    if (name === 'invite') window.loadInviteTab();
     if (name === 'live') loadLiveTab();
     if (name === 'password') loadPasswordTab();
   }
@@ -1166,7 +1167,10 @@
         if (nEx) msg += ` পরীক্ষার রেকর্ড থাকায় ${bnN(nEx)} জন শিক্ষার্থীকে মোছা হয়নি।`;
         if (nPay) msg += ` বেতনের রেকর্ড থাকায় ${bnN(nPay)} জন শিক্ষককে মোছা হয়নি।`;
         if (nQuran) msg += ` কোরআন ক্লাসের হিসাব থাকায় ${bnN(nQuran)} জনকে মোছা হয়নি।`;
-        if (sk.length - nEx - nPay - nQuran > 0) msg += ` ${bnN(sk.length - nEx - nPay - nQuran)} জন বাদ গেছে।`;
+        const nInv = sk.filter((s) => s.reason === 'invite').length;
+        if (nInv) msg += ` Invite ব্যালেন্সের হিসাব থাকায় ${bnN(nInv)} জনকে মোছা হয়নি।`;
+        const nRest = sk.length - nEx - nPay - nQuran - nInv;
+        if (nRest > 0) msg += ` ${bnN(nRest)} জন বাদ গেছে।`;
         window.toast(msg);
         loadUsers();
       } catch (ex) {
@@ -2656,6 +2660,7 @@
         <div class="sal-stat"><small>কোরআন ক্লাস Due</small><b>৳${bn(t.quran_due)}</b></div>
         <div class="sal-stat"><small>আলেম ক্লাস Due</small><b>৳${bn(t.alim_due)}</b></div>
       </div>
+      ${window.inviteDueHtml()}
       <div class="subtabs">
         <button type="button" data-sal-sub="quran" class="${salSubTab === 'quran' ? 'on' : ''}">কোরআন ক্লাসের শিক্ষক</button>
         <button type="button" data-sal-sub="alim" class="${salSubTab === 'alim' ? 'on' : ''}">আলেম ক্লাসের শিক্ষক</button>
@@ -3242,6 +3247,7 @@
       } catch (ex) { window.toast(ex.message, true); }
     });
     showTab('users'); // the office opens the user list first
+    window.refreshInviteBadge();
     loadExams();
     loadDrafts();
   }

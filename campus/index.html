@@ -8,6 +8,7 @@
 <link rel="icon" type="image/png" href="/assets/favicon.png">
 <link rel="stylesheet" href="/assets/style.css">
 <link rel="stylesheet" href="/campus/assets/exam.css?v=8">
+<link rel="stylesheet" href="/campus/assets/invite.css?v=1">
 </head>
 <body>
 <div id="examHeader"></div>
@@ -48,6 +49,13 @@
         <label for="npw2" data-i18n="login.newPw2Label">নতুন পাসওয়ার্ড আবার লিখুন</label>
         <input id="npw2" name="npw2" type="password" autocomplete="new-password" placeholder="আবার লিখুন" data-i18n-ph="login.newPw2Ph" required minlength="6">
       </div>
+      <div class="inv-setup" id="inviteBox" hidden>
+        <span class="inv-pill">🎁 <span id="invPill">ঐচ্ছিক</span></span>
+        <label for="invCode" id="invLabel">Invite Code (যদি থাকে)</label>
+        <input id="invCode" name="invCode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="60" placeholder="যেমন: IOMBD-27000406">
+        <p id="invHelp"></p>
+        <p class="inv-small" id="invOnce"></p>
+      </div>
       <p id="setupErr" class="muted" style="color:#8c1d1d" hidden></p>
       <button class="btn btn-em" type="submit" style="width:100%" data-i18n="login.setupBtn">পাসওয়ার্ড তৈরি করে লগইন করুন</button>
     </form>
@@ -71,6 +79,30 @@
   const pwForm = document.getElementById('pwForm');
   const setupForm = document.getElementById('setupForm');
   let currentId = '';
+
+  // Invite code of the person who brought this student. Shown only on a new
+  // student's first login. A shared link (/campus/?invite=IOMBD-…) is kept on
+  // this phone, because the first login often comes days after the message.
+  let inviteInfo = null;
+  const invStore = {
+    get() { try { return localStorage.getItem('campus-invite') || ''; } catch { return ''; } },
+    set(v) { try { if (v) localStorage.setItem('campus-invite', v); else localStorage.removeItem('campus-invite'); } catch { /* ignore */ } },
+  };
+  const fromLink = (new URLSearchParams(location.search).get('invite') || '').trim().slice(0, 60);
+  if (fromLink) invStore.set(fromLink);
+  function renderInviteBox() {
+    document.getElementById('inviteBox').hidden = !inviteInfo;
+    if (!inviteInfo) return;
+    const en = window.examLang() === 'en', amt = Number(inviteInfo.amount).toLocaleString(en ? 'en-US' : 'bn-BD');
+    const put = (id, b, e) => { document.getElementById(id).textContent = en ? e : b; };
+    put('invPill', 'ঐচ্ছিক', 'Optional');
+    put('invLabel', 'Invite Code (যদি থাকে)', 'Invite Code (if you have one)');
+    put('invHelp', `যার মাধ্যমে ভর্তি হয়েছেন, তার code থাকলে এখানে লিখুন। অফিস অনুমোদন দিলে তার ব্যালেন্সে ${amt} টাকা যোগ হবে ইনশাআল্লাহ।`,
+      `If someone brought you here, type their code. After the office approves, ${amt} taka is added to their balance, in sha Allah.`);
+    put('invOnce', 'শুধু এই প্রথম লগইনে একবারই বসানো যাবে, পরে বদলানো যাবে না। code না থাকলে ঘরটি খালি রাখুন।',
+      'It can be given only once, on this first login, and cannot be changed later. No code? Leave it empty.');
+  }
+  window.onExamLangChange(renderInviteBox);
 
   function showErr(el, msg) {
     el.textContent = msg;
@@ -115,6 +147,9 @@
       } else {
         document.getElementById('setupId').textContent = id;
         document.getElementById('setupErr').hidden = true;
+        inviteInfo = d.invite || null;
+        document.getElementById('invCode').value = inviteInfo ? invStore.get() : '';
+        renderInviteBox();
         setupForm.hidden = false;
         document.getElementById('npw').focus();
       }
@@ -160,8 +195,9 @@
       const d = await window.api('/api/auth/setup-password', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ id: currentId, password: pw, confirm: pw2 }),
+        body: JSON.stringify({ id: currentId, password: pw, confirm: pw2, invite_code: inviteInfo ? document.getElementById('invCode').value.trim() : '' }),
       });
+      invStore.set('');
       goToDashboard(d.user);
     } catch (ex) {
       showErr(err, ex.message || window.t('login.errSetup'));

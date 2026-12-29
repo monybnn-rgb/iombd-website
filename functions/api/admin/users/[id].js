@@ -6,6 +6,7 @@ import { json, error, auth, body, hashPassword, randomToken, checkOrigin, parseS
 import { validateRate, teacherRate } from '../../_lib/salary.js';
 import { validateEmail } from '../../_lib/email.js';
 import { deleteAccounts } from '../../_lib/accounts.js';
+import { closeInviteFor } from '../../_lib/invite.js';
 
 export async function onRequestPut(context) {
   const { env, request, params } = context;
@@ -35,6 +36,8 @@ export async function onRequestPut(context) {
   // their next login. The admin never sees or sets the user's password.
   // All sessions are deleted, so the user is logged out everywhere.
   if (d.clear_password) {
+    // Not a first login any more: no invite code on the next password screen.
+    if (user.role === 'student' && user.password_hash) await closeInviteFor(env, user.id);
     await env.EXAM_DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id).run();
     await env.EXAM_DB.prepare('UPDATE users SET password_hash = ?, salt = ? WHERE id = ?')
       .bind('', '', user.id).run();
@@ -118,6 +121,7 @@ export async function onRequestDelete(context) {
     if (s && s.reason === 'exams') return error('এই শিক্ষার্থীর পরীক্ষার খাতা ও নম্বর আছে — নম্বরসহ মুছতে হলে নিশ্চিত করুন, অথবা Inactive করে রাখুন।', 409);
     if (s && s.reason === 'payments') return error('এই শিক্ষকের বেতনের রেকর্ড আছে, তাই মোছা যাবে না — Inactive করে রাখুন।', 409);
     if (s && s.reason === 'quran') return error('কোরআন ক্লাসের হিসাব/রুটিনে এই অ্যাকাউন্ট আছে, তাই মোছা যাবে না — Inactive করে রাখুন।', 409);
+    if (s && s.reason === 'invite') return error('এই অ্যাকাউন্টের Invite ব্যালেন্সের হিসাব আছে, তাই মোছা যাবে না — Inactive করে রাখুন, অথবা আগে Invite ট্যাব থেকে এন্ট্রি মুছুন।', 409);
     if (s) return error('মোছা যায়নি।', 400);
     return json({ ok: true, attempts: r.attempts });
   }
