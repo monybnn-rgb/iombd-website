@@ -468,15 +468,6 @@
     const host = document.getElementById('quranPanel');
     if (!host || !quranData) return;
     const d = quranData;
-    host.hidden = false;
-    ['liveClassCard','viewTabs','examList','bookList','recList','resultList'].forEach((id) => {
-      const el = document.getElementById(id); if (el) el.hidden = true;
-    });
-    document.querySelectorAll('main.exam-main > h2').forEach((el) => { el.hidden = true; });
-    const h1 = document.querySelector('main.exam-main > h1');
-    if (h1) { h1.removeAttribute('data-i18n'); h1.textContent = 'আসসালামু আলাইকুম, ' + (d.student ? d.student.name : ''); }
-    const lede = document.querySelector('main.exam-main > .lede');
-    if (lede) { lede.removeAttribute('data-i18n'); lede.textContent = 'কোরআন ক্লাস — আপনার ক্লাসের রুটিন, শিক্ষক ও বই ডাউনলোড।'; }
     const routine = d.routine || [];
     const books = d.books || [];
     host.innerHTML = `
@@ -499,22 +490,73 @@
       </div>`;
   }
 
+  // ---------- the left menu ----------
+  // One page visible at a time (student.html + admin-menu.js + panel.js).
+  // Menu tabs routine/questions share the exams section; the rest map to
+  // their own pv-<tab> section.
+  let panelView = 'home';
+  let examsLoaded = false;
+  window.setPanelView = function (v) {
+    if (!window.panel || !window.panel.has(v)) return;
+    panelView = v;
+    const section = (v === 'routine' || v === 'questions') ? 'exams' : v;
+    window.panel.open(v, section);
+    if (v === 'home') renderHome();
+    if (v === 'routine' || v === 'questions' || v === 'books' || v === 'recordings') window.setStudentView(v);
+  };
+
+  function renderHome() {
+    const host = document.getElementById('homeBody');
+    if (!host || panelView !== 'home' || !window.panel) return;
+    const P = window.panel, t = (k) => window.t('panel.' + k);
+    if (quranData) {
+      const routine = quranData.routine || [];
+      const today = routine.filter((r) => r.day === P.today());
+      host.innerHTML = P.cards([
+        P.card('quran', t('myTeacher'), quranData.teacher ? esc(quranData.teacher.name) : t('noTeacher'), t('quranClass')),
+        P.card('quran', t('todayQuran'), today.length ? window.routineTime(today[0]) : t('noClassToday'), ''),
+        P.card('books', t('books'), (quranData.books || []).length ? P.count(quranData.books.length) : t('none'), ''),
+      ]);
+      return;
+    }
+    const now = Date.now();
+    const next = examsData.filter((e) => e.status === 'open' || e.status === 'upcoming')
+      .sort((a, b) => String(a.start_at).localeCompare(String(b.start_at)))[0];
+    const links = ((liveData && liveData.links) || []).filter((l) => l.meet_link);
+    host.innerHTML = links.map((l) => P.live(l, '')).join('')
+      + P.cards([
+        P.card('routine', t('nextExam'), next ? (Date.parse(next.start_at) <= now ? t('examNow') : P.date(next.start_at)) : examsLoaded ? t('none') : '…', next ? next.title : ''),
+        P.card('live', t('live'), links.length ? esc(links[0].year_name || '') : t('none'), ''),
+        P.card('books', t('books'), booksData ? P.count((booksData.books || booksData || []).length || 0) : '…', ''),
+        P.card('results', t('results'), '', t('seeAll')),
+      ]);
+  }
+
   async function load() {
     bindTabs();
     window.renderPwCard();
     try {
       const q = await window.api('/api/student/quran');
-      if (q && q.quran) { quranData = q; renderQuranPanel(); return; }
+      if (q && q.quran) {
+        quranData = q;
+        renderQuranPanel();
+        if (window.panel) window.panel.start('quran', window.setPanelView);
+        return;
+      }
     } catch { /* fall through to the Alim panel */ }
+    if (window.panel) window.panel.start('alim', window.setPanelView);
     window.loadLiveClass();
     const examsEl = document.getElementById('examList');
-    const resEl = document.getElementById('resultList');
     try {
       const d = await window.api('/api/student/exams');
       examsData = d.exams || [];
+      examsLoaded = true;
       renderExams();
+      renderHome();
     } catch (ex) {
-      examsEl.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
+      examsLoaded = true;
+      if (examsEl) examsEl.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
+      renderHome();
     }
     loadResults();
   }
@@ -544,8 +586,9 @@
   // — never wipe a half-typed password change. Books/recordings re-render
   // from their cache FIRST (instant), then refresh in the background.
   if (window.onExamLangChange) window.onExamLangChange(() => {
-    if (quranData) { renderQuranPanel(); const f2 = document.getElementById('pwForm'); if (!f2 || ![...f2.querySelectorAll('input')].some((i) => i.value)) window.renderPwCard(); return; }
+    if (quranData) { renderQuranPanel(); renderHome(); const f2 = document.getElementById('pwForm'); if (!f2 || ![...f2.querySelectorAll('input')].some((i) => i.value)) window.renderPwCard(); return; }
     renderExams();
+    renderHome();
     loadResults();
     if (liveLoaded) refreshLiveClass();
     if (booksLoaded) refreshBooks();
