@@ -1,4 +1,4 @@
-/* Notice bell, list and সারসংক্ষেপ card (student + teacher panels),
+/* Notice bell and list (student + teacher panels),
    and the admin notice form. Cream / dark emerald / gold, same as the
    panels. Explicit colours only, same rule as exam.css. */
 
@@ -24,16 +24,6 @@
 .ntc-urgent-tag{flex:none;background:#b3261e;color:#fff;border-radius:6px;padding:1px 7px;font-size:.78rem;font-weight:700}
 .ntc-empty{padding:18px 16px;color:#44544c}
 
-/* সারসংক্ষেপ card */
-.ntc-home{margin:0 0 14px;padding:16px 20px;border:1.5px solid #c9a86a;border-radius:14px;background:#f5efe0;color:#1d2b25}
-.ntc-home.urgent{border-color:#b3261e;background:#fbeae8}
-.ntc-home .ntc-kicker{display:flex;align-items:center;gap:8px;font-size:.88rem;font-weight:700;color:#7a5b12;letter-spacing:.02em}
-.ntc-home.urgent .ntc-kicker{color:#b3261e}
-.ntc-home h2{margin:6px 0 4px;color:#0b3d2e;font-size:1.15rem;line-height:1.45}
-.ntc-home p{margin:0;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
-.ntc-home .ntc-when{display:block;margin-top:8px;font-size:.85rem;color:#7a6a45}
-.ntc-home .ntc-more{margin-top:10px;border:0;background:none;color:#00623e;font:inherit;font-weight:700;cursor:pointer;padding:0}
-.ntc-home .ntc-more:hover{text-decoration:underline}
 
 /* admin form + list */
 .ntc-aud{display:flex;flex-wrap:wrap;gap:8px 18px;margin:6px 0 4px}
@@ -47,6 +37,5 @@
 .ntc-meta{font-size:.88rem;color:#7a6a45}
 .ntc-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 @media(max-width:640px){
-  .ntc-home{padding:14px 16px}
   .ntc-panel{right:-52px}
 }

@@ -1,4 +1,5 @@
-// Notice bell + সারসংক্ষেপ card for the student and teacher panels
+// Notice bell for the student and teacher panels (notices live
+// only behind the bell — nothing on the সারসংক্ষেপ page, per Nazrin)
 // (2026-12-31). The office posts notices from the admin panel; this file
 // only shows the ones meant for the logged-in person (the server decides
 // by role + year) and marks them read in the database, so the unread
@@ -38,24 +39,7 @@
         : `<p class="ntc-empty">${T('notice.empty', 'এখনো কোনো নোটিশ নেই।')}</p>`);
   }
 
-  // সারসংক্ষেপ: urgent notices stay pinned as red cards; the latest
-  // notice shows as a card at the top. Reading from here clears the bell.
-  function renderHome() {
-    const host = document.getElementById('noticeHome');
-    if (!host) return;
-    const urgent = list.filter((n) => n.urgent).slice(0, 3);
-    const latest = list.find((n) => !urgent.includes(n));
-    const card = (n, isUrgent) => `<div class="ntc-home${isUrgent ? ' urgent' : ''}">
-      <span class="ntc-kicker">🔔 ${isUrgent ? T('notice.urgentNotice', 'জরুরি নোটিশ') : T('notice.latest', 'সর্বশেষ নোটিশ')}</span>
-      <h2>${esc(n.title)}</h2><p>${esc(n.body)}</p>
-      <span class="ntc-when">${esc(when(n.created_at))}</span>
-      ${list.length > 1 ? `<button type="button" class="ntc-more" data-ntc-open>${T('notice.seeAll', 'সব নোটিশ দেখুন')}</button>` : ''}
-    </div>`;
-    host.innerHTML = urgent.map((n) => card(n, true)).join('')
-      + (latest ? card(latest, false) : '');
-  }
-
-  function render() { badge(); renderPanel(); renderHome(); }
+  function render() { badge(); renderPanel(); }
 
   async function load() {
     const d = await window.api('/api/notices');
@@ -118,15 +102,6 @@
       if (open && !e.target.closest('.ntc-wrap')) setOpen(false);
     });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) setOpen(false); });
-    const home = document.getElementById('pv-home');
-    if (home && !document.getElementById('noticeHome')) {
-      const div = document.createElement('div');
-      div.id = 'noticeHome';
-      home.insertBefore(div, home.firstChild);
-      div.addEventListener('click', (e) => {
-        if (e.target.closest('[data-ntc-open]')) { setOpen(true); window.scrollTo(0, 0); }
-      });
-    }
     load().catch(() => { /* bell stays, badge empty */ });
     // Keep the badge fresh while the panel stays open.
     setInterval(() => {
