@@ -90,11 +90,12 @@
   function showTab(name) {
     currentTab = name;
     window.admMenuSync(name, name === 'salary' ? salSubTab : null); // left menu (admin-menu.js)
-    ['home', 'support', 'exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'orders', 'recordings', 'ratings', 'salary', 'invite', 'live', 'password'].forEach((t) => {
+    ['home', 'support', 'notice', 'exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'orders', 'recordings', 'ratings', 'salary', 'invite', 'live', 'password'].forEach((t) => {
       document.getElementById('tab-' + t).hidden = t !== name;
     });
     if (name === 'home') window.loadHomeTab();
     if (name === 'support') window.loadSupportTab(); // admin-support.js
+    if (name === 'notice') window.loadNoticeTab(); // admin-notice.js
     if (name === 'bank') loadBank();
     if (name === 'users') loadUsers();
     if (name === 'import') loadImport();

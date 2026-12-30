@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/campus/assets/invite.css?v=1">
 <link rel="stylesheet" href="/campus/assets/admin-menu.css?v=1">
 <link rel="stylesheet" href="/campus/assets/support.css?v=1">
+<link rel="stylesheet" href="/campus/assets/notice.css?v=1">
 </head>
 <body>
 <div class="adm-shell" id="admShell">
@@ -26,6 +27,7 @@
     <nav class="adm-nav" id="tabs">
       <div class="adm-group"><button type="button" class="adm-top" data-tab="home" title="সারসংক্ষেপ"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4ZM13 4h7v5h-7ZM13 11h7v9h-7ZM4 15h7v5H4Z"/></svg><span class="adm-name" data-i18n="admin.menuHome">সারসংক্ষেপ</span></button></div>
       <div class="adm-group"><button type="button" class="adm-top" data-tab="support" title="সাপোর্ট চ্যাট"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4ZM8 9h8M8 12.4h5"/></svg><span class="adm-name" data-i18n="admin.menuSupport">সাপোর্ট চ্যাট</span> <span class="inv-count" id="supportBadge" hidden></span></button></div>
+      <div class="adm-group"><button type="button" class="adm-top" data-tab="notice" title="নোটিশ"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15ZM10 21a2.2 2.2 0 0 0 4 0"/></svg><span class="adm-name" data-i18n="admin.menuNotice">নোটিশ</span></button></div>
       <div class="adm-group">
         <button type="button" class="adm-top" aria-expanded="false" aria-controls="admSub0" title="ব্যবহারকারী ও ভর্তি"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 3.5a4 4 0 0 1 0 7M18.5 14.5A6 6 0 0 1 22 20v1"/></svg><span class="adm-name" data-i18n="admin.menuPeople">ব্যবহারকারী ও ভর্তি</span><span class="adm-dot"></span><svg class="adm-arrow" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         <div class="adm-sub" id="admSub0" hidden>
@@ -86,6 +88,7 @@
   <h1 class="adm-crumb"><span id="admCrumbGroup"></span><span id="admCrumbPage"></span></h1>
   <div id="tab-home"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
   <div id="tab-support" hidden></div>
+  <div id="tab-notice" hidden></div>
   <div id="tab-exams" hidden></div>
   <div id="tab-bank" hidden></div>
   <div id="tab-users" hidden></div>
@@ -105,12 +108,13 @@
 </div>
 </div>
 <script src="/campus/assets/exam.js?v=6"></script>
-<script src="/campus/assets/i18n.js?v=10"></script>
+<script src="/campus/assets/i18n.js?v=11"></script>
 <script src="/assets/order-memo.js?v=2"></script>
 <script src="/campus/assets/admin-invite.js?v=1"></script>
 <script src="/campus/assets/admin-support.js?v=1"></script>
+<script src="/campus/assets/admin-notice.js?v=1"></script>
 <script src="/campus/assets/admin-menu.js?v=2"></script>
-<script src="/campus/assets/admin.js?v=31"></script>
+<script src="/campus/assets/admin.js?v=32"></script>
 <script src="/campus/assets/assistant.js?v=2"></script>
 </body>
 </html>
