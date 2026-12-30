@@ -65,6 +65,7 @@
       <details class="inv-more"><summary>📌 ${L('নিয়ম ও হিসাবের খাতা', 'Rules and history')}</summary>
         <ul>
           <li>${L('নতুন শিক্ষার্থী তলাবা ক্যাম্পাসে প্রথম লগইনে পাসওয়ার্ড তৈরির সময় code বসাবে। ভুলে গেলে অফিসে জানাতে বলুন।', 'A new student gives the code while making a password on the first login. If they forget, ask them to tell the office.')}</li>
+          <li>${L(`প্রতি নতুন ভর্তির জন্য নির্দিষ্ট ${amt} ব্যালেন্স পাবেন — কোনো শতাংশের হিসাব নয়।`, `You get a fixed ${amt} balance for every new admission — it is not a percentage.`)}</li>
           <li>${L('অফিস অনুমোদন দেওয়ার আগে টাকা যোগ হয় না। একজন নতুন শিক্ষার্থীর জন্য একবারই যোগ হয়।', 'Nothing is added before the office approves, and only once per new student.')}</li>
           <li>${T ? L('ব্যালেন্স বেতনের সাথে পরিশোধ করা হয়।', 'The balance is paid with your salary.') : L('ব্যালেন্স শুধু মাসিক বেতনে কাটা যায়, নগদ তোলা যায় না।', 'The balance is only for the monthly fee; it cannot be taken as cash.')}</li>
         </ul>

@@ -21,10 +21,10 @@
     'asst.chipMyBooks': 'আমার বই',
     'asst.chipMyScripts': 'আমার খাতা',
     'asst.chipMySalary': 'আমার বেতন',
-    'asst.chipHowMark': 'খাতা কিভাবে দেখবো',
+    'asst.chipHowMark': 'খাতা কীভাবে দেখবো',
     'asst.chipStudents': 'কতজন শিক্ষার্থী',
     'asst.chipTodayExams': 'আজকের পরীক্ষা',
-    'asst.chipHowExam': 'পরীক্ষা কিভাবে বানাবো',
+    'asst.chipHowExam': 'পরীক্ষা কীভাবে বানাবো',
   };
   var WELCOME = {
     student: ['asst.welcomeStudent', 'আসসালামু আলাইকুম! আপনার পরীক্ষা, ফলাফল, বই আর রেকর্ডের ব্যাপারে জিজ্ঞেস করতে পারেন।'],

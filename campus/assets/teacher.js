@@ -214,11 +214,12 @@
     lastRoutineTeacher = user ? user.name : '';
     renderHome();
     renderRoutine(lastRoutineExams, lastRoutineTeacher);
-    if (!d.exams.length) {
-      el.innerHTML = '<p class="empty">' + window.t('teacher.noRoutine') + '</p>';
+    const upcoming = d.exams.filter((e) => Date.now() <= Date.parse(e.end_at));
+    if (!upcoming.length) {
+      el.innerHTML = '<p class="empty">' + window.t('teacher.noUpcomingSyl') + '</p>';
       return;
     }
-    el.innerHTML = d.exams.map((e) => {
+    el.innerHTML = upcoming.map((e) => {
       const s = e.syllabus || {};
       return `<div class="card" data-exam="${esc(e.id)}">
       <div class="row between"><h3>${esc(e.title)}</h3>
@@ -300,7 +301,7 @@
       }
       return `<tr><td>${esc(q.question)}${extra}</td><td>${typeBn(q.type)}</td><td>${bn(q.marks)}</td></tr>`;
     };
-    el.innerHTML = `<div class="tbl-wrap"><table class="tbl card"><thead><tr><th>${window.t('teacher.qLabel')}</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th></tr></thead><tbody>
+    el.innerHTML = `<div class="tbl-wrap"><table class="tbl card bank-tbl"><colgroup><col class="bank-q"><col class="bank-type"><col class="bank-marks"></colgroup><thead><tr><th>${window.t('teacher.qLabel')}</th><th>${window.t('teacher.qType')}</th><th>${window.t('mark.marksLabel')}</th></tr></thead><tbody>
       ${d.questions.filter((q) => q.type === 'mcq').map(qRow).join('')}
       ${d.questions.filter((q) => q.type === 'typed').map(qRow).join('')}
       ${d.questions.filter((q) => q.type === 'khata').map(qRow).join('')}
@@ -604,8 +605,8 @@
     const profile = d.profile || { this_month_payable: cm.total, total_due: d.unpaid_total.amount, quran_due: 0, alim_due: d.unpaid_total.amount };
     const head = `${d.notice ? `<div class="card"><p style="color:#8c1d1d"><b>${esc(d.notice)}</b></p></div>` : ''}
       <div class="sal-stats">
-        <div class="sal-stat"><small>এই মাসে পাবেন (${esc(salaryMonthLabel(cm.month))})</small><b>৳${bn(profile.this_month_payable)}</b></div>
-        <div class="sal-stat due"><small>বকেয়া (Due)</small><b>৳${bn(profile.total_due)}</b></div>
+        <div class="sal-stat"><small>চলতি মাসে পাবেন (${esc(salaryMonthLabel(cm.month))})</small><b>৳${bn(profile.this_month_payable)}</b></div>
+        <div class="sal-stat due"><small>মোট বকেয়া, সব মাস (Due)</small><b>৳${bn(profile.total_due)}</b></div>
       </div>`;
     // ---- Alim section (class-based) — shown when the teacher has classes ----
     const range = d.range;
@@ -632,7 +633,7 @@
     (d.routine || []).forEach((r) => { (routineByStudent[r.student_id] = routineByStudent[r.student_id] || []).push(r); });
     const quranHtml = q && q.assignments.length ? `<h3>কোরআন ক্লাসের বেতন (শিক্ষার্থী ও মাস অনুযায়ী)</h3>
       <div class="card">
-        <p>শিক্ষার্থী: <b>${bn(q.totals.students)} জন</b> · এই মাসে পাবেন: <b>৳${bn(q.totals.this_month_amount)}</b> · কোরআন বকেয়া: <b style="color:#b3261e">৳${bn(q.totals.due_amount)}</b></p>
+        <p>শিক্ষার্থী: <b>${bn(q.totals.students)} জন</b> · চলতি মাসে পাবেন: <b>৳${bn(q.totals.this_month_amount)}</b> · কোরআন বকেয়া (সব মাস): <b style="color:#b3261e">৳${bn(q.totals.due_amount)}</b></p>
       </div>
       ${q.assignments.map((a) => `<div class="card">
         <div class="row between"><div><b>${esc(a.student_name || a.student_id)}</b>

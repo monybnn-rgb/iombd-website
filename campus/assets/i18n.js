@@ -38,6 +38,7 @@
     'common.navLogin': { bn: 'লগইন', en: 'Login' },
     'common.navLogout': { bn: 'লগআউট', en: 'Logout' },
     'common.footNote': { bn: 'পরীক্ষা সংক্রান্ত সমস্যা হলে অফিসে জানান।', en: 'For exam problems, contact the office.' },
+    'common.footOffice': { bn: 'অফিস (কল ও WhatsApp)', en: 'Office (call & WhatsApp)' },
     'common.sylTitle': { bn: '📖 সিলেবাস', en: '📖 Syllabus' },
     'common.sylChapters': { bn: 'অধ্যায়:', en: 'Chapters:' },
     'common.sylChapterNames': { bn: 'অধ্যায়ের নাম:', en: 'Chapter names:' },
@@ -201,7 +202,8 @@
     'teacher.locked': { bn: '🔒 লক', en: '🔒 Locked' },
     'teacher.noRoutine': { bn: 'আপনার বিষয়গুলোর কোনো পরীক্ষা এখনো তৈরি হয়নি — অফিস পরীক্ষা বানালে এখানে আসবে।', en: 'No exam for your subjects yet — it will appear here once the office creates one.' },
     'teacher.noBank': { bn: 'আপনার বিষয়গুলোর ব্যাংকে এখনো কোনো প্রশ্ন নেই — উপরে প্রথম প্রশ্ন লিখুন।', en: 'No questions in your subjects’ bank yet — write the first one above.' },
-    'teacher.sylNone2': { bn: 'সিলেবাস এখনো দেওয়া হয়নি — নিচে সিলেবাস দিন।', en: 'Syllabus not given yet — give it below.' },
+    'teacher.sylNone2': { bn: 'সিলেবাস এখনো দেওয়া হয়নি — “পরীক্ষার সিলেবাস” মেনু থেকে সিলেবাস দিন।', en: 'Syllabus not given yet — add it from the “Exam Syllabus” menu.' },
+    'teacher.noUpcomingSyl': { bn: 'আসন্ন কোনো পরীক্ষা নেই, তাই এখন সিলেবাস দেওয়ার কিছু নেই।', en: 'No upcoming exam, so there is no syllabus to give right now.' },
     'teacher.examRunning': { bn: 'পরীক্ষা চলছে — শিক্ষার্থীরা এখন পরীক্ষা দিচ্ছে।', en: 'Exam ongoing — students are taking it now.' },
     'teacher.sylFrom': { bn: 'অধ্যায় (থেকে)', en: 'Chapter (from)' },
     'teacher.sylTo': { bn: 'অধ্যায় (পর্যন্ত)', en: 'Chapter (to)' },
@@ -628,10 +630,10 @@
     'asst.chipMyBooks': { bn: 'আমার বই', en: 'My books' },
     'asst.chipMyScripts': { bn: 'আমার খাতা', en: 'My scripts' },
     'asst.chipMySalary': { bn: 'আমার বেতন', en: 'My salary' },
-    'asst.chipHowMark': { bn: 'খাতা কিভাবে দেখবো', en: 'How do I mark scripts?' },
+    'asst.chipHowMark': { bn: 'খাতা কীভাবে দেখবো', en: 'How do I mark scripts?' },
     'asst.chipStudents': { bn: 'কতজন শিক্ষার্থী', en: 'How many students?' },
     'asst.chipTodayExams': { bn: 'আজকের পরীক্ষা', en: "Today's exams" },
-    'asst.chipHowExam': { bn: 'পরীক্ষা কিভাবে বানাবো', en: 'How do I create an exam?' },
+    'asst.chipHowExam': { bn: 'পরীক্ষা কীভাবে বানাবো', en: 'How do I create an exam?' },
   };
 
   var listeners = [];

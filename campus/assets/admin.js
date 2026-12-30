@@ -731,10 +731,10 @@
         <div id="mailLog" hidden style="margin-top:.7rem"></div>
         <div id="bulkConfirm" hidden style="margin-top:.7rem;padding:.8rem;border:2px solid #8c1d1d;border-radius:10px;background:rgba(140,29,29,.06)"></div>
       </div>
-      <div class="tbl-wrap"><table class="tbl card"><thead><tr><th><input type="checkbox" id="uPickVisible" title="এখন দেখানো সবাইকে বাছুন" aria-label="এখন দেখানো সবাইকে বাছুন"></th><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>অবস্থা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th data-i18n="admin.rateCol">বেতন/ক্লাস</th><th data-i18n="admin.emailLabel">ইমেইল</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
+      <div class="tbl-wrap"><table class="tbl card users-tbl"><thead><tr><th><input type="checkbox" id="uPickVisible" title="এখন দেখানো সবাইকে বাছুন" aria-label="এখন দেখানো সবাইকে বাছুন"></th><th>আইডি</th><th>নাম</th><th>ভূমিকা</th><th>অবস্থা</th><th>বর্ষ / বিষয়</th><th data-i18n="admin.teacherSubjects">বিষয়সমূহ</th><th data-i18n="admin.teachYearsLabel">পড়ানোর বর্ষ</th><th data-i18n="admin.rateCol">বেতন/ক্লাস</th><th data-i18n="admin.emailLabel">ইমেইল</th><th>পাসওয়ার্ড</th><th></th></tr></thead><tbody>
       ${d.users.map((u) => `<tr data-urow="${esc(u.id)}" data-role="${esc(u.role)}" data-active="${u.active === false ? '0' : '1'}"${u.active === false ? ' style="opacity:.6"' : ''}>
         <td>${u.role === 'admin' ? '' : `<input type="checkbox" data-pick-user="${esc(u.id)}" aria-label="${esc(u.id)} বাছুন">`}</td>
-        <td><b>${esc(u.id)}</b></td><td><span data-name-cell><span data-name-text>${esc(u.name)}</span> <button type="button" class="btn btn-ghost btn-sm" data-edit-name="${esc(u.id)}" style="padding:.1rem .45rem" title="নাম ঠিক করুন" aria-label="${esc(u.id)} — নাম ঠিক করুন">✏️</button></span>${u.role === 'teacher' ? `<br><a class="btn btn-ghost btn-sm" data-view-teacher href="/campus/teacher.html?view=${encodeURIComponent(u.id)}" target="_blank" rel="noopener" title="এই শিক্ষকের প্যানেল যেমন দেখায় — শুধু দেখার জন্য" style="white-space:nowrap">👁️ প্যানেল দেখুন</a>` : ''}</td>
+        <td><b>${esc(u.id)}</b></td><td><span data-name-cell><span data-name-text title="নামে চাপ দিলে পুরো সারিটা রঙিন হবে" style="cursor:pointer">${esc(u.name)}</span> <button type="button" class="btn btn-ghost btn-sm" data-edit-name="${esc(u.id)}" style="padding:.1rem .45rem" title="নাম ঠিক করুন" aria-label="${esc(u.id)} — নাম ঠিক করুন">✏️</button></span>${u.role === 'teacher' ? `<br><a class="btn btn-ghost btn-sm" data-view-teacher href="/campus/teacher.html?view=${encodeURIComponent(u.id)}" target="_blank" rel="noopener" title="এই শিক্ষকের প্যানেল যেমন দেখায় — শুধু দেখার জন্য" style="white-space:nowrap">👁️ প্যানেল দেখুন</a>` : ''}</td>
         <td>${u.role === 'admin' ? 'অ্যাডমিন' : u.role === 'teacher' ? 'শিক্ষক' : 'শিক্ষার্থী'}</td>
         <td>${u.role === 'admin' ? '<span class="badge badge-done">সবসময় Active</span>'
           : `<button type="button" class="btn btn-sm ${u.active === false ? 'btn-ghost' : 'btn-em'}" data-toggle-active="${esc(u.id)}" data-now="${u.active === false ? '0' : '1'}" title="${u.active === false ? 'চাপলে Active হবে — লগইন করতে পারবে' : 'চাপলে Inactive হবে — লগইন করতে পারবে না'}" style="white-space:nowrap">${u.active === false ? '⛔ Inactive' : '✅ Active'}</button>`}</td>
@@ -1030,6 +1030,9 @@
     function hideConfirm() { confirmBox.hidden = true; confirmBox.innerHTML = ''; }
     function refreshPicked() {
       host.querySelectorAll('[data-pick-user]').forEach((cb) => { cb.checked = picked.has(cb.dataset.pickUser); });
+      // Highlight every picked row end to end, so after scrolling right
+      // (password/edit columns) it is still clear whose row it is.
+      host.querySelectorAll('tr[data-urow]').forEach((tr) => tr.classList.toggle('row-hl', picked.has(tr.dataset.urow)));
       let s = 0, t = 0;
       picked.forEach((id) => { const u = byId.get(id); if (u && u.role === 'teacher') t++; else s++; });
       document.getElementById('bulkCount').textContent = picked.size
@@ -1040,6 +1043,14 @@
       const mp = document.getElementById('mailPanel');
       if (mp) { mp.hidden = true; mp.innerHTML = ''; }
     }
+    // Clicking a name highlights that whole row (one at a time); clicking
+    // another name moves the highlight. Independent of checkbox picking.
+    host.querySelectorAll('tr[data-urow] [data-name-text]').forEach((el) => el.addEventListener('click', () => {
+      const tr = el.closest('tr[data-urow]');
+      const was = tr.classList.contains('row-focus');
+      host.querySelectorAll('tr.row-focus').forEach((r) => r.classList.remove('row-focus'));
+      if (!was) tr.classList.add('row-focus');
+    }));
     host.querySelectorAll('[data-pick-user]').forEach((cb) => cb.addEventListener('change', () => {
       if (cb.checked) picked.add(cb.dataset.pickUser); else picked.delete(cb.dataset.pickUser);
       refreshPicked();

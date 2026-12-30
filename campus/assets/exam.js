@@ -292,12 +292,12 @@
     const host = document.getElementById('examHeader');
     if (!host) return;
     const links = [
-      { href: '/campus/student.html', label: T('common.navStudent', 'আমার পরীক্ষা'), roles: ['student'] },
-      { href: '/campus/teacher.html', label: T('common.navTeacher', 'খাতা দেখুন'), roles: ['teacher'] },
-      { href: '/campus/admin.html', label: T('common.navAdmin', 'অ্যাডমিন'), roles: ['admin'] },
+      { href: '/campus/student.html', key: 'common.navStudent', label: T('common.navStudent', 'আমার পরীক্ষা'), roles: ['student'] },
+      { href: '/campus/teacher.html', key: 'common.navTeacher', label: T('common.navTeacher', 'খাতা দেখুন'), roles: ['teacher'] },
+      { href: '/campus/admin.html', key: 'common.navAdmin', label: T('common.navAdmin', 'অ্যাডমিন'), roles: ['admin'] },
     ];
     const nav = user ? links.filter((l) => l.roles.includes(user.role))
-      .map((l) => `<a href="${l.href}">${l.label}</a>`).join('') : '';
+      .map((l) => `<a href="${l.href}" data-i18n="${l.key}">${l.label}</a>`).join('') : '';
     // In-app language toggle (i18n.js): one button, "EN" while Bengali,
     // "বাংলা" while English. Instant, same page, no session loss — the
     // Google Translate switcher used to live here and is gone (it cannot
@@ -305,10 +305,10 @@
     const langLabel = (typeof window.examLang === 'function' && window.examLang() === 'en') ? 'বাংলা' : 'EN';
     host.innerHTML = `
       <div class="exam-head"><div class="wrap">
-        <a class="brand2" href="/campus/">${T('common.brand', 'তলাবা ক্যাম্পাস — IOMBD')}<small>${T('common.brandSub', 'ইসলামিক অনলাইন মাদ্রাসা বাংলাদেশ')}</small></a>
+        <a class="brand2" href="/campus/"><span data-i18n="common.brand">${T('common.brand', 'তলাবা ক্যাম্পাস — IOMBD')}</span><small data-i18n="common.brandSub">${T('common.brandSub', 'ইসলামিক অনলাইন মাদ্রাসা বাংলাদেশ')}</small></a>
         <nav class="exam-nav">${nav}
           ${user ? `<span class="exam-user">${esc(user.name)} (${esc(user.id)})</span>
-          ${user.viewed_by ? '' : `<a href="#" id="logoutLink">${T('common.navLogout', 'লগআউট')}</a>`}` : `<a href="/campus/">${T('common.navLogin', 'লগইন')}</a>`}
+          ${user.viewed_by ? '' : `<a href="#" id="logoutLink" data-i18n="common.navLogout">${T('common.navLogout', 'লগআউট')}</a>`}` : `<a href="/campus/" data-i18n="common.navLogin">${T('common.navLogin', 'লগইন')}</a>`}
           <button class="lang-btn" id="langToggle" type="button" title="English / বাংলা">${langLabel}</button>
         </nav>
       </div></div>${user && user.viewed_by ? `
@@ -322,8 +322,8 @@
     const host = document.getElementById('examFooter');
     if (!host) return;
     host.innerHTML = `<footer class="exam-foot"><div class="wrap">
-      <a href="https://iombd.com">iombd.com</a> · অফিস (কল ও WhatsApp): <a href="tel:+8801647399303">০১৬৪৭-৩৯৯৩০৩</a><br>
-      ${T('common.footNote', 'পরীক্ষা সংক্রান্ত সমস্যা হলে অফিসে জানান।')}</div></footer>`;
+      <a href="https://iombd.com">iombd.com</a> · <span data-i18n="common.footOffice">${T('common.footOffice', 'অফিস (কল ও WhatsApp)')}</span>: <a href="tel:+8801647399303">০১৬৪৭-৩৯৯৩০৩</a><br>
+      <span data-i18n="common.footNote">${T('common.footNote', 'পরীক্ষা সংক্রান্ত সমস্যা হলে অফিসে জানান।')}</span></div></footer>`;
   };
 
   // Guard a page: require login (+ optional roles). Returns the user.
