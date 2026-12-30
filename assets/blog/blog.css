@@ -78,3 +78,12 @@
 .bx-js .float-wa{bottom:152px}.bx-js .float-msg{bottom:220px}.bx-js .float-call{bottom:290px}
 .bx-js.bx-open .float-wa,.bx-js.bx-open .float-msg,.bx-js.bx-open .float-call{visibility:visible;opacity:1}}
 @media(prefers-reduced-motion:reduce){.bx *{transition:none!important}}
+.bx .bx-body ul,.bx .bx-body ol{padding-inline-start:1.5em;margin-top:0}.bx .bx-body ul{list-style:disc}.bx .bx-body ol{list-style:bengali}
+.bx .bx-body li{margin-bottom:8px;padding-inline-start:4px}.bx .bx-body li::marker{color:var(--lk);font-weight:700}
+.bx-tb{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+.bx-tb table{width:100%;border-collapse:collapse;font-size:17px;line-height:1.6}
+.bx-tb th,.bx-tb td{padding:10px 14px;text-align:start;vertical-align:top;border-bottom:1px solid var(--line)}
+.bx-tb th{font-weight:700;background:color-mix(in srgb,var(--gold) 14%,transparent)}.bx-tb tr:last-child td{border-bottom:0}
+.bx-tb td{min-width:92px}
+.bx .ar{font-family:"Amiri","Noto Naskh Arabic","Traditional Arabic","Geeza Pro",serif;font-size:1.2em;line-height:1.7}
+@media (max-width:600px){.bx-tb table{font-size:16px}.bx-tb th,.bx-tb td{padding:9px 10px}}
