@@ -273,6 +273,7 @@
     'admin.menuFind': { bn: 'মেনু খুঁজুন…', en: 'Search menu…' },
     'admin.menuNone': { bn: 'এই নামে কোনো মেনু নেই।', en: 'No menu with this name.' },
     'admin.menuHome': { bn: 'সারসংক্ষেপ', en: 'Summary' },
+    'admin.menuSupport': { bn: 'সাপোর্ট চ্যাট', en: 'Support Chat' },
     'admin.menuPeople': { bn: 'ব্যবহারকারী ও ভর্তি', en: 'Users & Admission' },
     'admin.menuExams': { bn: 'পরীক্ষা ও ফলাফল', en: 'Exams & Results' },
     'admin.menuClass': { bn: 'ক্লাস', en: 'Classes' },

@@ -40,10 +40,11 @@
   function showTab(name) {
     currentTab = name;
     window.admMenuSync(name, name === 'salary' ? salSubTab : null); // left menu (admin-menu.js)
-    ['home', 'exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'orders', 'recordings', 'ratings', 'salary', 'invite', 'live', 'password'].forEach((t) => {
+    ['home', 'support', 'exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'orders', 'recordings', 'ratings', 'salary', 'invite', 'live', 'password'].forEach((t) => {
       document.getElementById('tab-' + t).hidden = t !== name;
     });
     if (name === 'home') window.loadHomeTab();
+    if (name === 'support') window.loadSupportTab(); // admin-support.js
     if (name === 'bank') loadBank();
     if (name === 'users') loadUsers();
     if (name === 'import') loadImport();
@@ -3252,6 +3253,7 @@
     document.getElementById('admWho').textContent = `${user.name} (${user.id})`;
     showTab('home'); // the office sees the summary first
     window.refreshInviteBadge();
+    window.refreshSupportBadge();
     loadExams();
     loadDrafts();
   }

@@ -1,0 +1,71 @@
+/* Support chat: the "চ্যাট করুন" button and window on the student and teacher
+   panels, and the "সাপোর্ট চ্যাট" tab on the admin panel. Explicit colours
+   only, same rule as exam.css. The AI button (.asst-fab) sits below ours. */
+.sup-fab{position:fixed;right:16px;bottom:84px;z-index:59;display:flex;align-items:center;gap:9px;min-height:54px;padding:0 20px 0 16px;border:2px solid #e0c48c;border-radius:999px;background:#00623e;color:#fff;font:inherit;font-size:1.05rem;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.sup-fab:hover{background:#0b7a50}
+.sup-fab svg,.sup-head svg,.sup-send svg{flex:none}
+.sup-badge{position:absolute;top:-10px;right:-3px;display:grid;place-items:center;min-width:25px;height:25px;padding:0 5px;border-radius:999px;background:#b3261e;color:#fff;font-size:.92rem;line-height:1}
+.sup-badge[hidden]{display:none}
+.sup-win{box-sizing:border-box;margin:0;padding:0;position:fixed;right:16px;bottom:16px;z-index:70;width:400px;max-width:calc(100vw - 32px);height:min(580px,calc(100vh - 32px));height:min(580px,calc(100dvh - 32px));display:flex;flex-direction:column;overflow:hidden;border:1px solid #00623e;border-radius:16px;background:#f5efe0;color:#1d2b25;box-shadow:0 8px 28px rgba(0,0,0,.4)}
+.sup-win[hidden]{display:none}
+body.sup-open .sup-fab,body.sup-open .asst-fab,body.sup-open .asst-panel{display:none}
+.sup-head{display:flex;align-items:center;gap:12px;padding:10px 8px 10px 16px;background:#00623e;color:#fff}
+.sup-head div{flex:1;min-width:0;line-height:1.4}
+.sup-head b{display:block;font-size:1.1rem}
+.sup-head span{display:block;font-size:.92rem;color:#e4efe8}
+.sup-x{display:grid;place-items:center;width:44px;height:44px;flex:none;border:0;border-radius:10px;background:transparent;color:inherit;font-size:1.25rem;cursor:pointer}
+.sup-msgs{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 14px;display:flex;flex-direction:column;gap:12px;background:#f5efe0}
+.sup-hello{margin:0;padding:10px 14px;border-radius:12px;background:#e3efe7;color:#0b3d2e;line-height:1.6}
+.sup-m{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.sup-m p{margin:0;max-width:84%;box-sizing:border-box;padding:9px 13px;border:1px solid #ddd2b8;border-radius:14px;background:#fffdf7;color:#1d2b25;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.sup-m small{font-size:.85rem;color:#55645c}
+.sup-m.own{align-items:flex-end}
+.sup-m.own p{background:#00623e;border-color:#00623e;color:#fff}
+.sup-form{display:flex;align-items:flex-end;gap:8px;margin:0;padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid #ddd2b8;background:#fffdf7}
+.sup-form textarea{flex:1;min-width:0;height:48px;max-height:130px;box-sizing:border-box;padding:10px 14px;border:1.5px solid #cbbd99;border-radius:12px;background:#fff;color:#1d2b25;font:inherit;font-size:max(16px,1rem);line-height:1.5;resize:none}
+.sup-send{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border:0;border-radius:12px;background:#00623e;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.sup-send:disabled{opacity:.6;cursor:default}
+.sup-err{margin:0;padding:8px 14px;background:#fbe3e3;color:#8c1d1d;font-weight:700}
+.sup-err[hidden]{display:none}
+@media(max-width:640px){
+  .sup-fab{right:12px;bottom:80px}
+  .sup-win{left:0;right:0;bottom:0;width:auto;max-width:none;height:85vh;height:85dvh;border-radius:18px 18px 0 0}
+}
+
+/* ---------- admin tab ---------- */
+/* The AI button would cover "পাঠান" here, so it steps aside on this tab. */
+body:has(#tab-support:not([hidden])) .asst-fab{display:none}
+.sup-box{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);height:max(460px,calc(100vh - 230px));overflow:hidden;border:1px solid #ddd2b8;border-radius:14px;background:#f5efe0;color:#1d2b25}
+.sup-side{display:flex;flex-direction:column;min-height:0;border-right:1px solid #ddd2b8;background:#fffdf7}
+.sup-tools{display:flex;flex-direction:column;gap:10px;padding:12px;border-bottom:1px solid #ddd2b8}
+.sup-tools input{width:100%;box-sizing:border-box;min-height:44px;padding:8px 14px;border:1.5px solid #cbbd99;border-radius:10px;background:#fff;color:#1d2b25;font:inherit}
+.sup-filters{display:flex;flex-wrap:wrap;gap:6px}
+.sup-filters button{min-height:44px;padding:0 12px;border:1.5px solid #0b3d2e;border-radius:999px;background:#fffdf7;color:#0b3d2e;font:inherit;font-size:.95rem;font-weight:700;cursor:pointer}
+.sup-filters button[aria-pressed=true]{background:#0b3d2e;color:#fffdf7}
+.sup-list{flex:1;min-height:0;overflow-y:auto}
+.sup-row{display:block;width:100%;box-sizing:border-box;padding:11px 14px;border:0;border-bottom:1px solid #ddd2b8;background:transparent;color:#1d2b25;font:inherit;text-align:left;cursor:pointer}
+.sup-row:hover{background:#f3ecd9}
+.sup-row.on{background:#e3efe7}
+.sup-row>span{display:flex;align-items:center;gap:8px}
+.sup-row b{min-width:0;color:#0b3d2e;overflow-wrap:anywhere}
+.sup-row time{margin-left:auto;flex:none;font-size:.85rem;color:#44544c}
+.sup-row .id{display:block;font-size:.88rem;color:#44544c}
+.sup-row .last{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#33443b}
+.sup-row.wait .last{font-weight:700}
+.sup-tag{flex:none;padding:1px 10px;border-radius:999px;background:#00623e;color:#fff;font-size:.82rem;font-weight:700}
+.sup-tag.teacher{background:#7a5b12}
+.sup-tag.new{background:#b3261e}
+.sup-chat{display:flex;flex-direction:column;min-height:0;min-width:0}
+.sup-who{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 14px;min-height:48px;border-bottom:1px solid #ddd2b8;background:#fffdf7}
+.sup-who b{font-size:1.1rem;color:#0b3d2e;overflow-wrap:anywhere}
+.sup-who span:not(.sup-tag){color:#44544c}
+.sup-who .sup-done{margin-left:auto;min-height:44px;padding:0 14px;border:1.5px solid #0b3d2e;border-radius:10px;background:#fffdf7;color:#0b3d2e;font:inherit;font-weight:700;cursor:pointer}
+.sup-back{display:none}
+.sup-none{margin:auto;padding:24px;text-align:center;color:#44544c}
+@media(max-width:760px){
+  .sup-box{grid-template-columns:minmax(0,1fr);height:max(420px,calc(100vh - 190px));height:max(420px,calc(100dvh - 190px))}
+  .sup-side{border-right:0}
+  .sup-box .sup-chat,.sup-box.open .sup-side{display:none}
+  .sup-box.open .sup-chat{display:flex}
+  .sup-back{display:grid;margin-left:-8px;color:#0b3d2e}
+}

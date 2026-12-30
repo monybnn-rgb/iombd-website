@@ -98,7 +98,10 @@ export async function deleteAccounts(env, ids, { withExamData = false, selfId = 
     ]);
     // A deleted student's waiting invite entry goes with the account.
     for (const sql of [`DELETE FROM invite_referrals WHERE status != 'approved' AND student_id IN (${ph(chunk)})`,
-      `DELETE FROM invite_closed WHERE user_id IN (${ph(chunk)})`]) {
+      `DELETE FROM invite_closed WHERE user_id IN (${ph(chunk)})`,
+      // ... and so does the person's support chat with the office.
+      `DELETE FROM support_messages WHERE user_id IN (${ph(chunk)})`,
+      `DELETE FROM support_threads WHERE user_id IN (${ph(chunk)})`]) {
       try { await env.EXAM_DB.prepare(sql).bind(...chunk).run(); } catch { /* tables not made yet */ }
     }
   }
