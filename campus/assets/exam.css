@@ -267,3 +267,22 @@ table.tbl.users-tbl th:nth-child(1),table.tbl.users-tbl td:nth-child(1){position
 table.tbl.users-tbl th:nth-child(2),table.tbl.users-tbl td:nth-child(2){position:sticky;left:38px;z-index:2;width:92px;min-width:92px;background:#f5efe0}
 table.tbl.users-tbl th:nth-child(3),table.tbl.users-tbl td:nth-child(3){position:sticky;left:130px;z-index:2;width:190px;min-width:190px;background:#f5efe0;box-shadow:6px 0 8px -6px rgba(11,46,31,.45)}
 table.tbl.users-tbl tr.row-hl td:nth-child(-n+3),table.tbl.users-tbl tr.row-focus td:nth-child(-n+3){background:#f6e3ae}
+
+/* Panel guide video: first-login modal, sidebar link, summary card
+   (Nazrin, 2026-12-31). Cream/gold/deep-green, like the rest. */
+.guide-modal{position:fixed;inset:0;z-index:200;background:rgba(11,46,31,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+.guide-card{background:#f5efe0;color:#1d2b25;border:2px solid #c9a86a;border-radius:18px;max-width:720px;width:100%;max-height:92vh;overflow-y:auto;padding:22px 22px 16px;box-shadow:0 18px 50px rgba(0,0,0,.4)}
+.guide-card h2{margin:0 0 6px;color:#0b3d2e;font-size:1.35rem;line-height:1.4}
+.guide-card p{margin:0 0 14px;color:#44544c}
+.guide-frame{position:relative;padding-top:56.25%;border-radius:12px;overflow:hidden;background:#0b2e1f}
+.guide-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.guide-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.guide-note{margin-top:12px!important;font-size:.92rem}
+.adm-nav a.guide-link{display:flex;align-items:center;gap:12px;min-height:46px;padding:8px 12px;border-radius:10px;font-weight:700;font-size:1rem;color:#7a5b12;text-decoration:none;line-height:1.35}
+.adm-nav a.guide-link:hover{background:#f6e3ae}
+.guide-home{display:flex;align-items:center;gap:16px;margin:0 0 14px;padding:16px 20px;border:1.5px dashed #c9a86a;border-radius:14px;background:#0f3b2a;color:#dfe8e0;text-decoration:none}
+.guide-home:hover{border-color:#f3d58f}
+.guide-home .tx{flex:1;min-width:0}
+.guide-home b{display:block;color:#f3d58f;font-size:1.08rem;line-height:1.45}
+.guide-home span{display:block;font-size:.93rem}
+.guide-home .play{flex:none;width:46px;height:46px;border-radius:50%;background:#c9a86a;color:#0b2e1f;display:grid;place-items:center;font-size:1.1rem}

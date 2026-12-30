@@ -338,4 +338,38 @@
     window.renderFooter();
     return user;
   };
+
+  // Panel guide video (Nazrin, 2026-12-31): shown once right after login
+  // ("আগে ভিডিওটা দেখুন", skippable), then never auto-shown again on this
+  // browser (localStorage per role+user). A permanent sidebar/card link
+  // in the panel HTML keeps the video reachable any time.
+  window.guideVideo = function (cfg) {
+    try { if (localStorage.getItem(cfg.storageKey)) return; } catch (e) { /* private mode: still show */ }
+    const wrap = document.createElement('div');
+    wrap.className = 'guide-modal';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.setAttribute('aria-label', cfg.title);
+    wrap.innerHTML = `<div class="guide-card">
+      <h2>${esc(cfg.title)}</h2>
+      <p>${esc(cfg.desc)}</p>
+      <div class="guide-frame"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(cfg.videoId)}?rel=0" title="${esc(cfg.title)}" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>
+      <div class="guide-actions">
+        <button type="button" class="btn btn-gold" data-guide-close>দেখা হয়েছে, প্যানেলে যান</button>
+        <button type="button" class="btn btn-ghost" data-guide-close>এড়িয়ে যান (Skip)</button>
+      </div>
+      <p class="guide-note">পরে আবার দেখতে চাইলে বাম দিকের মেনুতে “ভিডিও গাইড” লিংকটি সবসময় থাকবে।</p>
+    </div>`;
+    function close() {
+      try { localStorage.setItem(cfg.storageKey, '1'); } catch (e) { /* ignore */ }
+      wrap.remove();
+      document.removeEventListener('keydown', onKey);
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    wrap.addEventListener('click', (e) => {
+      if (e.target === wrap || e.target.closest('[data-guide-close]')) close();
+    });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(wrap);
+  };
 })();

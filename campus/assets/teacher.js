@@ -813,6 +813,7 @@
 
   window.guard(['teacher']).then(async (user) => {
     me = user;
+    if (window.guideVideo) window.guideVideo({ storageKey: 'guideSeen-teacher-' + user.id, videoId: '6PzShkETKv0', title: 'আগে ভিডিওটা দেখুন — শিক্ষক প্যানেল গাইড', desc: 'আসসালামু আলাইকুম। প্যানেলে পরীক্ষা বসানো, খাতা দেখে নম্বর দেওয়া, বেতন দেখাসহ সবকিছু এই ভিডিওতে দেখানো হয়েছে।' });
     try {
       quranData = await window.api('/api/teacher/quran');
       quranOnly = !!quranData.quran_only;

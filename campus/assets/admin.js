@@ -36,6 +36,56 @@
     return Number.isFinite(t) ? new Date(t).toISOString() : '';
   }
 
+
+  // ---------- inline ask modal (replaces native prompt()) ----------
+  // Native prompt() is auto-dismissed in automated/embedded browsers, so
+  // the button looked dead. This shows an in-page modal instead and
+  // resolves with the typed value, or null on cancel.
+  // opts: { title, hint, value, inputType, validate(v)->errorText|null }
+  function askModal(opts) {
+    return new Promise((resolve) => {
+      const old = document.getElementById('askModalOverlay');
+      if (old) old.remove();
+      const ov = document.createElement('div');
+      ov.id = 'askModalOverlay';
+      ov.style.cssText = 'position:fixed;inset:0;background:rgba(6,32,22,.55);z-index:400;display:flex;align-items:center;justify-content:center;padding:16px';
+      ov.innerHTML = `
+        <div style="background:#fdf8ec;color:#123528;border-radius:14px;max-width:420px;width:100%;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.35);border-top:5px solid #c9a86a">
+          <div style="font-weight:800;font-size:1.05rem;margin-bottom:6px"></div>
+          <div class="ask-hint" style="font-size:.9rem;opacity:.85;margin-bottom:12px;white-space:pre-line"></div>
+          <input class="ask-input" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1.5px solid #c9a86a;border-radius:9px;font-size:1rem;background:#fff;color:#123528">
+          <div class="ask-err" style="color:#8c1d1d;font-weight:700;font-size:.88rem;min-height:1.2em;margin:6px 0"></div>
+          <div style="display:flex;gap:10px;justify-content:flex-end">
+            <button type="button" class="ask-cancel" style="padding:10px 18px;border-radius:9px;border:1.5px solid #00623e;background:transparent;color:#00623e;font-weight:700;cursor:pointer">বাতিল</button>
+            <button type="button" class="ask-save" style="padding:10px 22px;border-radius:9px;border:none;background:#00623e;color:#f5efdd;font-weight:800;cursor:pointer">সেভ করুন</button>
+          </div>
+        </div>`;
+      ov.querySelector('div').firstElementChild.textContent = opts.title || '';
+      ov.querySelector('.ask-hint').textContent = opts.hint || '';
+      const input = ov.querySelector('.ask-input');
+      input.type = opts.inputType || 'text';
+      input.value = opts.value || '';
+      if (opts.placeholder) input.placeholder = opts.placeholder;
+      const err = ov.querySelector('.ask-err');
+      const done = (v) => { ov.remove(); resolve(v); };
+      ov.querySelector('.ask-cancel').addEventListener('click', () => done(null));
+      ov.addEventListener('click', (e) => { if (e.target === ov) done(null); });
+      const save = () => {
+        const v = input.value;
+        const msg = opts.validate ? opts.validate(v) : null;
+        if (msg) { err.textContent = msg; input.focus(); return; }
+        done(v);
+      };
+      ov.querySelector('.ask-save').addEventListener('click', save);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); save(); }
+        if (e.key === 'Escape') done(null);
+      });
+      document.body.appendChild(ov);
+      input.focus(); input.select();
+    });
+  }
+
   // ---------- tabs ----------
   function showTab(name) {
     currentTab = name;
@@ -973,7 +1023,12 @@
       } catch (ex) { window.toast(ex.message, true); }
     }));
     host.querySelectorAll('[data-reset]').forEach((b) => b.addEventListener('click', async () => {
-      const pw = prompt('অস্থায়ী পাসওয়ার্ড লিখুন (কমপক্ষে ৬ অক্ষর) — ব্যবহারকারীকে জানিয়ে দিন, সে পরে নিজে বদলাতে পারবে:');
+      const pw = await askModal({
+        title: 'অস্থায়ী পাসওয়ার্ড দিন',
+        hint: 'কমপক্ষে ৬ অক্ষর। ব্যবহারকারীকে জানিয়ে দিন — সে পরে নিজে বদলাতে পারবে।',
+        placeholder: 'পাসওয়ার্ড লিখুন',
+        validate: (v) => (v && v.length >= 6 ? null : 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষর হতে হবে।'),
+      });
       if (!pw) return;
       try {
         await window.api(`/api/admin/users/${b.dataset.reset}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: pw }) });
@@ -2931,7 +2986,13 @@
       } catch (ex) { window.toast(ex.message, true); }
     });
     document.querySelectorAll('[data-due-edit]').forEach((b) => b.addEventListener('click', async () => {
-      const val = prompt('এই মাসের প্রাপ্য টাকা কত হবে? (আংশিক মাস হলে কমিয়ে দিন)', b.dataset.dueAmount);
+      const val = await askModal({
+        title: 'এই মাসের প্রাপ্য টাকা',
+        hint: 'আংশিক মাস হলে কমিয়ে দিন।',
+        value: b.dataset.dueAmount,
+        inputType: 'number',
+        validate: (v) => (v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? null : 'সঠিক টাকার অঙ্ক লিখুন।'),
+      });
       if (val === null) return;
       try {
         await window.api('/api/admin/salary/quran/due', {
@@ -2956,7 +3017,13 @@
       } catch (ex) { window.toast(ex.message, true); }
     }));
     document.querySelectorAll('[data-assign-end]').forEach((b) => b.addEventListener('click', async () => {
-      const endDate = prompt('এই শিক্ষার্থীর শেষ ক্লাস কত তারিখে? (বছর-মাস-দিন)\nওই মাসের পরের অপরিশোধিত বেতনের হিসাব মুছে যাবে, পরিশোধিতগুলো থাকবে।', window.todayKey());
+      const endDate = await askModal({
+        title: 'শিক্ষার্থীর শেষ ক্লাসের তারিখ',
+        hint: 'ওই মাসের পরের অপরিশোধিত বেতনের হিসাব মুছে যাবে, পরিশোধিতগুলো থাকবে।',
+        value: window.todayKey(),
+        inputType: 'date',
+        validate: (v) => (/^\d{4}-\d{2}-\d{2}$/.test((v || '').trim()) ? null : 'তারিখ বাছুন (বছর-মাস-দিন)।'),
+      });
       if (!endDate) return;
       try {
         await window.api(`/api/admin/salary/quran/${encodeURIComponent(b.dataset.assignEnd)}`, {

@@ -1,8 +1,6 @@
 // Student dashboard: my exams + my (published) results.
 //
-// The left menu (student.html + admin-menu.js + panel.js) opens one page at a
-// time with setStudentView(); the first page is সারসংক্ষেপ (renderHome).
-// Two separate exam pages:
+// Two separate buttons (tabs) on top:
 //   "পরীক্ষার রুটিন" — the date-grouped routine (today's exam separate,
 //     upcoming with per-date headings, finished last). Always visible once
 //     the office creates the routine — including future exams.
@@ -22,10 +20,7 @@
   const TYPE_BADGE = { 'মাসিক': 'badge-gold', 'প্রথম সাময়িক': 'badge-done', 'দ্বিতীয় সাময়িক': 'badge-done', 'বার্ষিক পরীক্ষা': 'badge-done' };
 
   let examsData = [];
-  let examsLoaded = false;
-  let examsError = '';
-  let view = 'home'; // the page that is open
-  let resultsData = null;
+  let view = 'routine'; // 'routine' | 'questions' | 'books' | 'recordings'
   let booksLoaded = false;
   let recData = null; // { books, recordings } from GET /api/recordings
   let recLoaded = false;
@@ -152,7 +147,7 @@
 
   function renderExams() {
     const examsEl = document.getElementById('examList');
-    if (!examsEl || !examsLoaded) return;
+    if (!examsEl) return;
     examsEl.innerHTML = examsData.length
       ? groupHtml(examsData, view)
       : '<p class="empty">' + window.t('student.noExams') + '</p>';
@@ -366,7 +361,7 @@
     const host = document.getElementById('liveClassCard');
     if (!host) return;
     const links = d.links || [];
-    let inner = `<p class="muted">${window.t('student.liveTime')}</p>`;
+    let inner = `<h2>${window.t('student.liveTitle')}</h2><p class="muted">${window.t('student.liveTime')}</p>`;
     if (!d.year) {
       inner += `<div class="card"><p class="muted">${window.t('student.liveNoYear')}</p></div>`;
     } else if (!links.length || !links[0].meet_link) {
@@ -397,67 +392,37 @@
     window.api('/api/live-class').then((d) => { liveData = d; renderLiveClass(d); }).catch(() => { /* keep cache */ });
   }
 
-  // Open one page of the menu. Exposed on window so the mock harness can
-  // drive it. The routine and the questions share one list (#examList).
-  const SECTION = { routine: 'exams', questions: 'exams' };
+  // Switch between the four views. Exposed on window so the mock harness
+  // can drive it.
   window.setStudentView = function (v) {
-    if (!window.panel.has(v)) return;
+    if (v !== 'routine' && v !== 'questions' && v !== 'books' && v !== 'recordings') return;
     view = v;
-    window.panel.open(v, SECTION[v] || v);
-    if (v === 'home') renderHome();
-    else if (v === 'books') { if (!quranData && !booksLoaded) window.loadBooks(); }
-    else if (v === 'recordings') { if (!recLoaded) window.loadRecordings(); }
-    else if (SECTION[v]) renderExams();
+    document.querySelectorAll('#viewTabs button').forEach((b) => {
+      b.classList.toggle('on', b.dataset.view === v);
+    });
+    const examEl = document.getElementById('examList');
+    const bookEl = document.getElementById('bookList');
+    const recEl = document.getElementById('recList');
+    if (examEl) examEl.hidden = v === 'books' || v === 'recordings';
+    if (bookEl) bookEl.hidden = v !== 'books';
+    if (recEl) recEl.hidden = v !== 'recordings';
+    if (v === 'books') {
+      if (!booksLoaded) window.loadBooks();
+    } else if (v === 'recordings') {
+      if (!recLoaded) window.loadRecordings();
+    } else {
+      renderExams();
+    }
   };
 
-  // ---------- সারসংক্ষেপ (first page) ----------
-  // Every number comes from the same requests as the pages themselves.
-  function renderHome() {
-    const host = document.getElementById('homeBody');
-    if (!host || view !== 'home') return;
-    const P = window.panel, t = (k) => window.t('panel.' + k);
-    if (quranData) { host.innerHTML = quranHome(); return; }
-    const running = examsData.filter((e) => e.status === 'open' && (!e.attempt || e.attempt.status === 'in_progress'));
-    const coming = examsData.filter((e) => e.status === 'upcoming').sort((a, b) => String(a.start_at).localeCompare(String(b.start_at)));
-    const next = running[0] || coming[0];
-    const res = resultsData && resultsData[0];
-    const rec = recData && [...(recData.recordings || [])].sort((a, b) => String(b.class_date).localeCompare(String(a.class_date)))[0];
-    const inv = window.inviteInfo;
-    const links = ((liveData && liveData.links) || []).filter((l) => l.meet_link);
-    const wait = (ok) => (ok ? t('none') : '…');
-    const row = (e) => {
-      const go = e.attempt ? 'attempt=' + encodeURIComponent(e.attempt.id) : 'exam=' + encodeURIComponent(e.id);
-      return P.row(e.title, (e.subject ? e.subject + ' · ' : '') + P.dateTime(e.start_at), e.status === 'open'
-        ? `<a class="btn btn-em" href="/campus/take.html?${go}">${e.attempt ? window.t('student.continueBtn') : t('take')}</a>`
-        : `<span class="badge badge-soon">${t('soon')}</span>`);
-    };
-    const list = [...running, ...coming].slice(0, 3);
-    host.innerHTML = links.map((l) => P.live(l, window.t('student.liveTime'))).join('')
-      + P.cards([
-        P.card('routine', t('nextExam'), next ? (next.status === 'open' ? t('examNow') : P.date(next.start_at)) : wait(examsLoaded), next ? next.title : ''),
-        P.card('results', t('lastResult'), res ? `${P.num(res.total_marks)} / ${P.num(res.max_marks)}` : wait(resultsData), res ? res.title : ''),
-        P.card('recordings', t('newRec'), rec ? P.date(rec.class_date + 'T00:00:00Z') : wait(recData), rec ? rec.book : ''),
-        P.card('invite', t('inviteBal'), inv ? P.taka(inv.balance) : '…', t('inviteBalNote'), 'gold'),
-      ])
-      + P.head(t('nextExam'), 'routine', t('fullRoutine'))
-      + (list.length ? P.box(list.map(row)) : `<p class="empty">${examsLoaded ? t('noExams') : esc(examsError) || window.t('common.loading')}</p>`);
-  }
-  function quranHome() {
-    const P = window.panel, t = (k) => window.t('panel.' + k), d = quranData;
-    const routine = d.routine || [], books = d.books || [], next = P.nextClass(routine);
-    return (d.notice ? `<div class="card"><p style="color:#8c1d1d"><b>${esc(d.notice)}</b></p></div>` : '')
-      + P.cards([
-        P.card('quran', t('myTeacher'), d.teacher ? esc(d.teacher.name) : t('noTeacher'), t('quranClass')),
-        P.card('quran', t('nextClass'), next ? (next.today ? t('today') : esc(next.day_name)) : t('none'), next ? window.routineTime(next) : ''),
-      ])
-      + P.head(window.t('panel.classRoutine'), 'quran', t('seeAll'))
-      + (routine.length ? P.box(routine.map((r) => P.row(r.day_name, '', `<span class="badge badge-gold">${esc(window.routineTime(r))}</span>`))) : `<p class="empty">${t('noRoutine')}</p>`)
-      + (books.length ? P.head(window.t('panel.books'), 'books', t('seeAll')) + quranBooksHtml(books.slice(0, 3)) : '');
-  }
-  const quranBooksHtml = (books) => window.panel.box(books.map((b) => window.panel.row(b.title, '',
-    `<a class="btn btn-em btn-sm" href="${esc(b.download_url)}" target="_blank" rel="noopener">ডাউনলোড করুন</a>`)));
-
-  function bindLists() {
+  function bindTabs() {
+    const tabs = document.getElementById('viewTabs');
+    if (tabs) {
+      tabs.addEventListener('click', (ev) => {
+        const b = ev.target.closest('button[data-view]');
+        if (b) window.setStudentView(b.dataset.view);
+      });
+    }
     const list = document.getElementById('examList');
     if (list) {
       list.addEventListener('click', (ev) => {
@@ -503,6 +468,15 @@
     const host = document.getElementById('quranPanel');
     if (!host || !quranData) return;
     const d = quranData;
+    host.hidden = false;
+    ['liveClassCard','viewTabs','examList','bookList','recList','resultList'].forEach((id) => {
+      const el = document.getElementById(id); if (el) el.hidden = true;
+    });
+    document.querySelectorAll('main.exam-main > h2').forEach((el) => { el.hidden = true; });
+    const h1 = document.querySelector('main.exam-main > h1');
+    if (h1) { h1.removeAttribute('data-i18n'); h1.textContent = 'আসসালামু আলাইকুম, ' + (d.student ? d.student.name : ''); }
+    const lede = document.querySelector('main.exam-main > .lede');
+    if (lede) { lede.removeAttribute('data-i18n'); lede.textContent = 'কোরআন ক্লাস — আপনার ক্লাসের রুটিন, শিক্ষক ও বই ডাউনলোড।'; }
     const routine = d.routine || [];
     const books = d.books || [];
     host.innerHTML = `
@@ -516,31 +490,31 @@
         ${routine.length ? routine.map((r) => `<div class="row between" style="padding:8px 0;border-bottom:1px dashed #ddd2b8">
           <b>${esc(r.day_name)}</b><span class="badge badge-gold">${esc(window.routineTime(r))}</span></div>`).join('')
         : '<p class="muted">এখনো রুটিন দেওয়া হয়নি — অফিস থেকে রুটিন তৈরি হলে এখানে দেখা যাবে।</p>'}
+      </div>
+      <div class="card"><h3>বই ডাউনলোড</h3>
+        ${books.length ? books.map((b) => `<div class="row between" style="padding:8px 0;border-bottom:1px dashed #ddd2b8">
+          <b>${esc(b.title)}</b>
+          <a class="btn btn-em btn-sm" href="${esc(b.download_url)}" target="_blank" rel="noopener">ডাউনলোড করুন</a></div>`).join('')
+        : '<p class="muted">এখনো বই দেওয়া হয়নি।</p>'}
       </div>`;
-    document.getElementById('bookList').innerHTML = books.length ? quranBooksHtml(books) : '<p class="empty">এখনো বই দেওয়া হয়নি।</p>';
   }
 
   async function load() {
-    bindLists();
+    bindTabs();
     window.renderPwCard();
     try {
       const q = await window.api('/api/student/quran');
-      if (q && q.quran) { quranData = q; renderQuranPanel(); window.panel.start('quran', window.setStudentView); return; }
+      if (q && q.quran) { quranData = q; renderQuranPanel(); return; }
     } catch { /* fall through to the Alim panel */ }
-    window.panel.start('alim', window.setStudentView);
-    window.loadLiveClass().then(renderHome);
-    window.loadRecordings().then(renderHome); // newest recording on the first page
+    window.loadLiveClass();
     const examsEl = document.getElementById('examList');
+    const resEl = document.getElementById('resultList');
     try {
       const d = await window.api('/api/student/exams');
       examsData = d.exams || [];
-      examsLoaded = true;
       renderExams();
-      renderHome();
     } catch (ex) {
       examsEl.innerHTML = `<p class="empty">${esc(ex.message)}</p>`;
-      examsError = ex.message;
-      renderHome();
     }
     loadResults();
   }
@@ -552,8 +526,6 @@
     if (!resEl) return;
     try {
       const r = await window.api('/api/student/results');
-      resultsData = r.results;
-      renderHome();
       resEl.innerHTML = r.results.length
         ? r.results.map((x) => `<div class="card"><div class="row between">
             <div><h3>${esc(x.title)}</h3>
@@ -572,7 +544,6 @@
   // — never wipe a half-typed password change. Books/recordings re-render
   // from their cache FIRST (instant), then refresh in the background.
   if (window.onExamLangChange) window.onExamLangChange(() => {
-    renderHome();
     if (quranData) { renderQuranPanel(); const f2 = document.getElementById('pwForm'); if (!f2 || ![...f2.querySelectorAll('input')].some((i) => i.value)) window.renderPwCard(); return; }
     renderExams();
     loadResults();
@@ -583,7 +554,8 @@
     if (!f || ![...f.querySelectorAll('input')].some((i) => i.value)) window.renderPwCard();
   });
 
-  document.addEventListener('campus-invite', renderHome);
-
-  window.guard(['student']).then(load).catch(() => { /* redirect handled in guard */ });
+  window.guard(['student']).then((user) => {
+    if (window.guideVideo) window.guideVideo({ storageKey: 'guideSeen-student-' + user.id, videoId: 'B9SIxobnm5Q', title: 'আগে ভিডিওটা দেখুন — শিক্ষার্থী প্যানেল গাইড', desc: 'আসসালামু আলাইকুম। আপনার প্যানেলে ক্লাস, বই, পরীক্ষা ও ফলাফলসহ কী কী আছে, এই ভিডিওতে সব দেখানো হয়েছে।' });
+    return load();
+  }).catch(() => { /* redirect handled in guard */ });
 })();
