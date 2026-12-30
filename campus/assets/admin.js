@@ -39,10 +39,11 @@
   // ---------- tabs ----------
   function showTab(name) {
     currentTab = name;
-    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-    ['exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'orders', 'recordings', 'ratings', 'salary', 'invite', 'live', 'password'].forEach((t) => {
+    window.admMenuSync(name, name === 'salary' ? salSubTab : null); // left menu (admin-menu.js)
+    ['home', 'exams', 'bank', 'users', 'import', 'results', 'sheet', 'books', 'orders', 'recordings', 'ratings', 'salary', 'invite', 'live', 'password'].forEach((t) => {
       document.getElementById('tab-' + t).hidden = t !== name;
     });
+    if (name === 'home') window.loadHomeTab();
     if (name === 'bank') loadBank();
     if (name === 'users') loadUsers();
     if (name === 'import') loadImport();
@@ -59,6 +60,7 @@
   }
   document.getElementById('tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-tab]');
+    if (b && b.dataset.sal) salSubTab = b.dataset.sal; // কোরআন / আলেম sub-menu
     if (b) showTab(b.dataset.tab);
   });
 
@@ -2682,6 +2684,7 @@
       <div id="salMemos">${salMemosHtml()}</div>`;
     host.querySelectorAll('[data-sal-sub]').forEach((b) => b.addEventListener('click', () => {
       salSubTab = b.dataset.salSub;
+      window.admMenuSync('salary', salSubTab);
       renderSalaryTab();
     }));
     const search = document.getElementById('salSearch');
@@ -3246,7 +3249,8 @@
         loadExams();
       } catch (ex) { window.toast(ex.message, true); }
     });
-    showTab('users'); // the office opens the user list first
+    document.getElementById('admWho').textContent = `${user.name} (${user.id})`;
+    showTab('home'); // the office sees the summary first
     window.refreshInviteBadge();
     loadExams();
     loadDrafts();

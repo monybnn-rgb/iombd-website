@@ -1,0 +1,101 @@
+/* Admin panel only: left sidebar menu + সারসংক্ষেপ page. Explicit colours,
+   like exam.css (never the theme variables, which flip in dark mode). */
+.adm-shell{display:flex;align-items:stretch;min-height:100vh}
+.adm-body{flex:1;min-width:0;display:flex;flex-direction:column}
+.adm-side{flex:0 0 284px;width:284px;background:#fffdf7;color:#1d2b25;border-right:1px solid #ddd2b8}
+.adm-in{position:sticky;top:0;max-height:100vh;overflow-y:auto;overscroll-behavior:contain;padding:16px 14px 24px;display:flex;flex-direction:column;gap:14px}
+.adm-brand{display:flex;align-items:center;gap:10px}
+.adm-brand img{width:44px;height:44px;flex:none}
+.adm-brand div{flex:1;min-width:0;line-height:1.3;font-weight:700;font-size:1.06rem;color:#0b3d2e}
+.adm-brand small{display:block;font-weight:400;font-size:.84rem;color:#7a5b12}
+.adm-side button{font:inherit;cursor:pointer}
+.adm-side [hidden]{display:none!important}
+.adm-ico{display:grid;place-items:center;width:44px;height:44px;flex:none;border:1px solid #ddd2b8;border-radius:10px;background:#fffdf7;color:#0b3d2e}
+.adm-ico:hover{background:#e3efe7}
+.adm-shell svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#admClose{display:none}
+#admFind{width:100%;min-height:44px;padding:8px 14px;border:1.5px solid #ddd2b8;border-radius:10px;background:#fff;color:#1d2b25;font:inherit;font-size:1rem}
+#admFind::placeholder{color:#5c6b63;opacity:1}
+.adm-nav{display:flex;flex-direction:column;gap:4px}
+.adm-group{border-bottom:1px solid #ebe3cf;padding-bottom:4px}
+.adm-nav button{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:10px;background:transparent;text-align:left;line-height:1.35}
+.adm-nav .adm-top{min-height:46px;padding:8px 12px;font-weight:700;font-size:1rem;color:#1d2b25}
+.adm-name{flex:1;min-width:0}
+.adm-nav button:hover{background:#f1ecdc}
+.adm-group.here .adm-top{color:#0b3d2e}
+.adm-group.open .adm-top{background:#e3efe7;color:#0b3d2e}
+.adm-arrow{transition:transform .15s}
+.adm-group.open .adm-arrow,.finding .adm-arrow{transform:rotate(90deg)}
+.adm-sub{padding:2px 0 6px 20px;display:flex;flex-direction:column;gap:2px}
+.adm-sub button{min-height:44px;padding:7px 12px;font-size:.96rem;color:#33443b}
+.adm-sub button::before{content:"";width:6px;height:6px;border-radius:50%;background:#9aa89f;flex:none}
+.adm-nav button.on,.adm-group .adm-top.on{background:#0b3d2e;color:#fffdf7;font-weight:700}
+.adm-nav button.on::before{background:#c9a86a}
+/* A waiting count inside a closed menu still shows as a dot on the menu. */
+.adm-dot{display:none;width:9px;height:9px;border-radius:50%;background:#b3261e;flex:none}
+.adm-group:not(.open):has(.adm-sub .inv-count:not([hidden])) .adm-dot{display:block}
+#admNone{margin:8px 12px;color:#44544c}
+.adm-foot{display:none}
+.adm-shade{display:none}
+/* top bar */
+.adm-topbar{position:sticky;top:0;z-index:60;background:#0b3d2e;border-bottom:1px solid #14624a;display:flex;align-items:center}
+.adm-topbar #examHeader{flex:1;min-width:0}
+.adm-topbar .exam-head{position:static;border-bottom:0}
+.adm-topbar .exam-head .wrap{max-width:none;padding-left:32px;padding-right:32px;min-height:64px}
+.adm-topbar .exam-nav{align-items:center;gap:4px 14px}
+.adm-topbar .exam-nav a[href="/campus/admin.html"],.adm-topbar a.brand2{display:none}
+#admBurger{display:none}
+/* page */
+.adm-body .exam-main{width:100%;max-width:1240px;margin:0;padding:24px 32px 64px;flex:1}
+.adm-body .exam-main h1.adm-crumb{font-size:.95rem;font-weight:400;color:#d9c491;margin:0 0 14px}
+#admCrumbGroup:not(:empty)::after{content:"›";margin:0 6px}
+.adm-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 8px}
+#tab-home .adm-head:first-child{margin-top:0}
+.exam-main .adm-head h2{margin:0}
+.adm-link{min-height:44px;padding:0 4px;border:0;background:transparent;color:#d9c491;font:inherit;font-size:1rem;cursor:pointer;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
+.adm-link:hover{color:#f5efe0}
+.adm-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.adm-card{background:#f5efe0;border:1px solid #ddd2b8;border-radius:14px;padding:16px 20px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.adm-card .t{font-weight:700;line-height:1.4;color:#33443b}
+.adm-card b{font-size:1.75rem;line-height:1.35;color:#0b3d2e;overflow-wrap:anywhere}
+.adm-card .n{font-size:.92rem;line-height:1.4;color:#44544c}
+.adm-card.due b{color:#8c1d1d}
+.adm-card.on b{color:#14624a}
+.adm-bar{background:#f5efe0;border:1px solid #ddd2b8;border-radius:14px;padding:14px 20px;margin-top:12px}
+.adm-bar .l{display:flex;justify-content:space-between;gap:12px;font-weight:700;color:#0b3d2e;margin-bottom:8px}
+.adm-bar .due{color:#8c1d1d}
+.adm-bar .track{height:12px;border-radius:6px;background:#e3b9ae;overflow:hidden}
+.adm-bar .track i{display:block;height:100%;background:#14624a}
+.adm-body #tab-home .muted{margin:10px 0 0}
+@media(max-width:1200px){.adm-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* desktop: icons only */
+@media(min-width:961px){
+  .rail .adm-side{flex-basis:76px;width:76px}
+  .rail .adm-brand{flex-direction:column}
+  .rail .adm-brand div,.rail #admFind,.rail .adm-name,.rail .adm-arrow,.rail .adm-sub,.rail .inv-count{display:none}
+  .rail .adm-nav .adm-top{justify-content:center;padding:8px 0;position:relative}
+  .rail .adm-group.open:not(.here) .adm-top{background:transparent}
+  .rail .adm-group.here .adm-top:not(.on){background:#e3efe7}
+  .rail .adm-group:has(.inv-count:not([hidden])) .adm-dot{display:block;position:absolute;top:8px;right:8px}
+  .rail #admRail svg{transform:rotate(180deg)}
+}
+/* phone and tablet: the menu slides in */
+@media(max-width:960px){
+  .adm-side{position:fixed;inset:0 auto 0 0;z-index:200;width:318px;max-width:86vw;transform:translateX(-100%);visibility:hidden;transition:transform .2s,visibility .2s}
+  .drawer .adm-side{transform:none;visibility:visible}
+  .adm-in{position:static;height:100%;max-height:none;gap:12px;padding:12px 14px calc(16px + env(safe-area-inset-bottom))}
+  .drawer .adm-shade{display:block;position:fixed;inset:0;z-index:199;background:rgba(4,20,13,.66)}
+  html.adm-lock{overflow:hidden}
+  #admRail{display:none}
+  #admClose{display:grid}
+  .adm-foot{display:flex;align-items:center;gap:10px;margin-top:auto;padding-top:10px;color:#44544c;font-size:.92rem}
+  .adm-foot span{flex:1;min-width:0;overflow-wrap:anywhere}
+  .adm-foot button{min-height:44px;padding:0 14px;border:1.5px solid #0b3d2e;border-radius:10px;background:#fffdf7;color:#0b3d2e;font-weight:700}
+  #admBurger{display:grid;margin-left:12px;border-color:#7d9c8e;background:#1d4d3d;color:#fff;cursor:pointer}
+  .adm-topbar a.brand2{display:block}
+  .adm-topbar .exam-head .wrap{padding:8px 12px 8px 10px;flex-wrap:nowrap;min-height:60px}
+  .adm-topbar .exam-user,.adm-topbar #logoutLink{display:none}
+  .adm-body .exam-main{padding:18px 14px 48px}
+}
+@media(max-width:640px){.adm-card{padding:12px 14px}.adm-card b{font-size:1.45rem}.adm-cards{gap:10px}}
+@media(prefers-reduced-motion:reduce){.adm-side,.adm-arrow{transition:none!important}}

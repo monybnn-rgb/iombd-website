@@ -9,31 +9,83 @@
 <link rel="stylesheet" href="/assets/style.css">
 <link rel="stylesheet" href="/campus/assets/exam.css?v=10">
 <link rel="stylesheet" href="/campus/assets/invite.css?v=1">
+<link rel="stylesheet" href="/campus/assets/admin-menu.css?v=1">
 </head>
 <body>
-<div id="examHeader"></div>
-<main class="exam-main" style="max-width:1020px">
-  <h1 data-i18n="admin.title">অ্যাডমিন — পরীক্ষা পরিচালনা</h1>
-  <p class="lede" data-i18n="admin.lede">পরীক্ষা তৈরি, Excel দিয়ে প্রশ্ন বসানো, ছাত্র-শিক্ষকের অ্যাকাউন্ট, ফলাফল প্রকাশ — সব এখানে।</p>
-  <div class="tabs" id="tabs">
-    <button data-tab="users" class="on" data-i18n="admin.tabUsers">ব্যবহারকারী</button>
-    <button data-tab="exams" data-i18n="admin.tabExams">পরীক্ষা</button>
-    <button data-tab="bank" data-i18n="admin.tabBank">প্রশ্ন ব্যাংক</button>
-    <button data-tab="import" data-i18n="admin.tabImport">শিক্ষার্থী আমদানি</button>
-    <button data-tab="results" data-i18n="admin.tabResults">ফলাফল</button>
-    <button data-tab="sheet" data-i18n="admin.tabSheet">শ্রেণির ফলাফল</button>
-    <button data-tab="books" data-i18n="admin.tabBooks">বই ডাউনলোড</button>
-    <button data-tab="orders" data-i18n="admin.tabOrders">🛒 বই অর্ডার</button>
-    <button data-tab="recordings" data-i18n="admin.tabRecordings">ক্লাস রেকর্ড</button>
-    <button data-tab="ratings" data-i18n="admin.tabRatings">⭐ ক্লাস রেটিং</button>
-    <button data-tab="salary" data-i18n="admin.tabSalary">💰 শিক্ষকের বেতন পরিচালনা</button>
-    <button data-tab="invite">🎁 Invite <span class="inv-count" id="inviteBadge" hidden></span></button>
-    <button data-tab="live" data-i18n="admin.tabLive">🔴 লাইভ ক্লাস লিংক</button>
-    <button data-tab="password">🔒 পাসওয়ার্ড</button>
+<div class="adm-shell" id="admShell">
+<aside class="adm-side" id="admSide" aria-label="অ্যাডমিন মেনু">
+  <div class="adm-in">
+    <div class="adm-brand">
+      <img src="/assets/favicon.png" alt="" width="44" height="44">
+      <div><span data-i18n="admin.menuBrand">তলাবা ক্যাম্পাস</span><small data-i18n="admin.menuPanel">অ্যাডমিন প্যানেল</small></div>
+      <button type="button" class="adm-ico" id="admRail" aria-label="মেনু ছোট বা বড় করুন" title="মেনু ছোট বা বড় করুন"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l-6 6 6 6M19 6l-6 6 6 6"/></svg></button>
+      <button type="button" class="adm-ico" id="admClose" aria-label="মেনু বন্ধ করুন"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <input type="search" id="admFind" aria-label="মেনু খুঁজুন" data-i18n-ph="admin.menuFind" placeholder="মেনু খুঁজুন…" autocomplete="off">
+    <nav class="adm-nav" id="tabs">
+      <div class="adm-group"><button type="button" class="adm-top" data-tab="home" title="সারসংক্ষেপ"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4ZM13 4h7v5h-7ZM13 11h7v9h-7ZM4 15h7v5H4Z"/></svg><span class="adm-name" data-i18n="admin.menuHome">সারসংক্ষেপ</span></button></div>
+      <div class="adm-group">
+        <button type="button" class="adm-top" aria-expanded="false" aria-controls="admSub0" title="ব্যবহারকারী ও ভর্তি"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 3.5a4 4 0 0 1 0 7M18.5 14.5A6 6 0 0 1 22 20v1"/></svg><span class="adm-name" data-i18n="admin.menuPeople">ব্যবহারকারী ও ভর্তি</span><span class="adm-dot"></span><svg class="adm-arrow" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="adm-sub" id="admSub0" hidden>
+          <button type="button" data-tab="users"><span class="adm-name" data-i18n="admin.tabUsers">ব্যবহারকারী</span></button>
+          <button type="button" data-tab="import"><span class="adm-name" data-i18n="admin.tabImport">শিক্ষার্থী আমদানি</span></button>
+          <button type="button" data-tab="invite"><span class="adm-name">Invite</span> <span class="inv-count" id="inviteBadge" hidden></span></button>
+        </div>
+      </div>
+      <div class="adm-group">
+        <button type="button" class="adm-top" aria-expanded="false" aria-controls="admSub1" title="পরীক্ষা ও ফলাফল"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6ZM15 3v4h4M9 12l2 2 4-4M9 18h6"/></svg><span class="adm-name" data-i18n="admin.menuExams">পরীক্ষা ও ফলাফল</span><span class="adm-dot"></span><svg class="adm-arrow" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="adm-sub" id="admSub1" hidden>
+          <button type="button" data-tab="exams"><span class="adm-name" data-i18n="admin.tabExams">পরীক্ষা</span></button>
+          <button type="button" data-tab="bank"><span class="adm-name" data-i18n="admin.tabBank">প্রশ্ন ব্যাংক</span></button>
+          <button type="button" data-tab="results"><span class="adm-name" data-i18n="admin.tabResults">ফলাফল</span></button>
+          <button type="button" data-tab="sheet"><span class="adm-name" data-i18n="admin.tabSheet">শ্রেণির ফলাফল</span></button>
+        </div>
+      </div>
+      <div class="adm-group">
+        <button type="button" class="adm-top" aria-expanded="false" aria-controls="admSub2" title="ক্লাস"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12v12H3ZM15 10.5l6-3.5v10l-6-3.5"/></svg><span class="adm-name" data-i18n="admin.menuClass">ক্লাস</span><span class="adm-dot"></span><svg class="adm-arrow" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="adm-sub" id="admSub2" hidden>
+          <button type="button" data-tab="live"><span class="adm-name" data-i18n="admin.menuLive">লাইভ ক্লাস লিংক</span></button>
+          <button type="button" data-tab="recordings"><span class="adm-name" data-i18n="admin.tabRecordings">ক্লাস রেকর্ড</span></button>
+          <button type="button" data-tab="ratings"><span class="adm-name" data-i18n="admin.menuRatings">ক্লাস রেটিং</span></button>
+        </div>
+      </div>
+      <div class="adm-group">
+        <button type="button" class="adm-top" aria-expanded="false" aria-controls="admSub3" title="বই"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2ZM12 6v14"/></svg><span class="adm-name" data-i18n="admin.menuBooks">বই</span><span class="adm-dot"></span><svg class="adm-arrow" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="adm-sub" id="admSub3" hidden>
+          <button type="button" data-tab="books"><span class="adm-name" data-i18n="admin.tabBooks">বই ডাউনলোড</span></button>
+          <button type="button" data-tab="orders"><span class="adm-name" data-i18n="admin.menuOrders">বই অর্ডার</span></button>
+        </div>
+      </div>
+      <div class="adm-group">
+        <button type="button" class="adm-top" aria-expanded="false" aria-controls="admSub4" title="শিক্ষকের বেতন"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3ZM3 7l12-4v4M16 13h.01"/></svg><span class="adm-name" data-i18n="admin.menuSalary">শিক্ষকের বেতন</span><span class="adm-dot"></span><svg class="adm-arrow" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="adm-sub" id="admSub4" hidden>
+          <button type="button" data-tab="salary" data-sal="quran"><span class="adm-name" data-i18n="admin.menuQuran">কোরআন ক্লাসের শিক্ষক</span></button>
+          <button type="button" data-tab="salary" data-sal="alim"><span class="adm-name" data-i18n="admin.menuAlim">আলেম ক্লাসের শিক্ষক</span></button>
+        </div>
+      </div>
+      <div class="adm-group">
+        <button type="button" class="adm-top" aria-expanded="false" aria-controls="admSub5" title="সেটিংস"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v10H5ZM8 11V7a4 4 0 0 1 8 0v4M12 15v2"/></svg><span class="adm-name" data-i18n="admin.menuSettings">সেটিংস</span><span class="adm-dot"></span><svg class="adm-arrow" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="adm-sub" id="admSub5" hidden>
+          <button type="button" data-tab="password"><span class="adm-name" data-i18n="admin.menuPassword">পাসওয়ার্ড</span></button>
+        </div>
+      </div>
+    </nav>
+    <p id="admNone" data-i18n="admin.menuNone" hidden>এই নামে কোনো মেনু নেই।</p>
+    <div class="adm-foot"><span id="admWho"></span><button type="button" id="admLogout" data-i18n="common.navLogout">লগআউট</button></div>
   </div>
+</aside>
+<div class="adm-shade" id="admShade"></div>
+<div class="adm-body">
+<div class="adm-topbar">
+  <button type="button" class="adm-ico" id="admBurger" aria-label="মেনু খুলুন" aria-controls="admSide" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <div id="examHeader"></div>
+</div>
+<main class="exam-main">
+  <h1 class="adm-crumb"><span id="admCrumbGroup"></span><span id="admCrumbPage"></span></h1>
+  <div id="tab-home"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
   <div id="tab-exams" hidden></div>
   <div id="tab-bank" hidden></div>
-  <div id="tab-users"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  <div id="tab-users" hidden></div>
   <div id="tab-import" hidden></div>
   <div id="tab-results" hidden></div>
   <div id="tab-sheet" hidden></div>
@@ -47,11 +99,14 @@
   <div id="tab-password" hidden></div>
 </main>
 <div id="examFooter"></div>
+</div>
+</div>
 <script src="/campus/assets/exam.js?v=4"></script>
-<script src="/campus/assets/i18n.js?v=6"></script>
+<script src="/campus/assets/i18n.js?v=7"></script>
 <script src="/assets/order-memo.js?v=2"></script>
 <script src="/campus/assets/admin-invite.js?v=1"></script>
-<script src="/campus/assets/admin.js?v=27"></script>
+<script src="/campus/assets/admin-menu.js?v=1"></script>
+<script src="/campus/assets/admin.js?v=28"></script>
 <script src="/campus/assets/assistant.js?v=1"></script>
 </body>
 </html>
