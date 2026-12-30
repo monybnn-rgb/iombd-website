@@ -1,5 +1,6 @@
 // Admin panel: left sidebar menu (main menus + sub-menus) and the first page,
-// সারসংক্ষেপ. Loaded before admin.js.
+// সারসংক্ষেপ. Loaded before admin.js. The student and teacher panels use the
+// same menu (same ids), but their first page is in panel.js, not here.
 //
 // The menu markup is in admin.html. Every page button has data-tab="..." and
 // admin.js opens the page (showTab), then calls window.admMenuSync(tab, sub)
@@ -73,6 +74,7 @@
     nav.classList.toggle('finding', !!q);
     let any = false;
     groups.forEach((g) => {
+      if (!g.isConnected) return; // panel.js removed it for this person
       const has = (el) => el.textContent.toLowerCase().includes(q);
       const whole = has(g.querySelector('.adm-top'));
       let n = 0;
@@ -112,6 +114,7 @@
   };
 
   // ---------- সারসংক্ষেপ ----------
+  const home = document.getElementById('tab-home');
   const num = (n) => Number(n || 0).toLocaleString(window.examLang() === 'en' ? 'en-US' : 'bn-BD');
   const people = (n) => window.examLang() === 'en' ? num(n) : num(n) + ' জন';
   const card = (title, value, note, cls) => `<div class="adm-card ${cls || ''}"><span class="t">${title}</span><b>${value}</b><span class="n">${note || ''}</span></div>`;
@@ -150,7 +153,7 @@
   const go = (tab, label) => `<button type="button" class="adm-link" data-go="${tab}">${label}</button>`;
 
   function renderHome() {
-    document.getElementById('tab-home').innerHTML = `
+    home.innerHTML = `
       <div class="adm-head"><h2>${t('admin.menuSalary')}</h2>${go('salary', t('admin.sumMore'))}</div>
       ${salary ? salaryHtml() : waitHtml()}
       <div class="adm-head"><h2>${t('admin.sumUsersTitle')}</h2>${go('users', t('admin.sumList'))}</div>
@@ -166,7 +169,7 @@
       get('/api/admin/summary', (d) => { users = d; }),
     ]);
   };
-  document.getElementById('tab-home').addEventListener('click', (e) => {
+  if (home) home.addEventListener('click', (e) => {
     if (e.target.closest('[data-sum-retry]')) { window.loadHomeTab(); return; }
     const b = e.target.closest('[data-go]');
     if (b) nav.querySelector(`[data-tab="${b.dataset.go}"]`).click();
@@ -175,6 +178,6 @@
   if (window.onExamLangChange) window.onExamLangChange(() => {
     applyFind();
     window.admMenuSync(here[0], here[1]);
-    if (here[0] === 'home') renderHome();
+    if (home && here[0] === 'home') renderHome();
   });
 })();

@@ -7,57 +7,95 @@
 <title>খাতা দেখুন | তলাবা ক্যাম্পাস</title>
 <link rel="icon" type="image/png" href="/assets/favicon.png">
 <link rel="stylesheet" href="/assets/style.css">
-<link rel="stylesheet" href="/campus/assets/exam.css?v=8">
+<link rel="stylesheet" href="/campus/assets/exam.css?v=10">
 <link rel="stylesheet" href="/campus/assets/invite.css?v=1">
 <link rel="stylesheet" href="/campus/assets/support.css?v=1">
+<link rel="stylesheet" href="/campus/assets/admin-menu.css?v=1">
+<link rel="stylesheet" href="/campus/assets/panel.css?v=1">
 </head>
 <body>
-<div id="examHeader"></div>
-<main class="exam-main">
-  <h1 data-i18n="teacher.title">খাতা দেখুন</h1>
-  <p class="lede" data-i18n="teacher.lede">শুধু আপনার বিষয়ের জমা দেওয়া খাতাগুলো এখানে দেখা যাবে। টিক-মার্কের নম্বর আপনা-আপনি হয়ে গেছে — লিখিত উত্তরে নম্বর আর মতামত দিন।</p>
-  <div id="inviteCard"></div>
-  <div class="tabs" id="teacherTabs">
-    <button type="button" data-view="quran" hidden>📖 আমার কোরআন ক্লাস</button>
-    <button type="button" class="on" data-view="scripts" data-i18n="teacher.title">খাতা দেখুন</button>
-    <button type="button" data-view="live" data-i18n="teacher.liveTitle">🔴 লাইভ ক্লাস</button>
-    <button type="button" data-view="routine" data-i18n="teacher.routineTitle">পরীক্ষার রুটিন</button>
-    <button type="button" data-view="syllabus" data-i18n="teacher.sylTitle">পরীক্ষার সিলেবাস</button>
-    <button type="button" data-view="questions" data-i18n="teacher.qTitle">প্রশ্ন তৈরি করুন</button>
-    <button type="button" data-view="bank" data-i18n="teacher.qBankTitle">আমার প্রশ্ন (ব্যাংক)</button>
-    <button type="button" data-view="ratings" data-i18n="teacher.rateTitle">⭐ ক্লাস রেটিং</button>
-    <button type="button" data-view="salary" data-i18n="teacher.salTitle">💰 আমার বেতন</button>
+<div class="adm-shell panel" id="admShell">
+<aside class="adm-side" id="admSide" aria-label="মেনু">
+  <div class="adm-in">
+    <div class="adm-brand">
+      <img src="/assets/favicon.png" alt="" width="44" height="44">
+      <div><span data-i18n="admin.menuBrand">তলাবা ক্যাম্পাস</span><small data-i18n="panel.teacher">শিক্ষক প্যানেল</small></div>
+      <button type="button" class="adm-ico" id="admRail" aria-label="মেনু ছোট বা বড় করুন" title="মেনু ছোট বা বড় করুন"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l-6 6 6 6M19 6l-6 6 6 6"/></svg></button>
+      <button type="button" class="adm-ico" id="admClose" aria-label="মেনু বন্ধ করুন"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <input type="search" id="admFind" aria-label="মেনু খুঁজুন" data-i18n-ph="admin.menuFind" placeholder="মেনু খুঁজুন…" autocomplete="off">
+    <nav class="adm-nav" id="tabs">
+      <div class="adm-group" data-mode="alim quran"><button type="button" class="adm-top" data-tab="home" title="সারসংক্ষেপ"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4ZM13 4h7v5h-7ZM13 11h7v9h-7ZM4 15h7v5H4Z"/></svg><span class="adm-name" data-i18n="panel.home">সারসংক্ষেপ</span></button></div>
+      <div class="adm-group" data-mode="quran"><button type="button" class="adm-top" data-tab="quran" title="আমার কোরআন ক্লাস"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12v12H3ZM15 10.5l6-3.5v10l-6-3.5"/></svg><span class="adm-name" data-i18n="panel.quran">আমার কোরআন ক্লাস</span></button></div>
+      <div class="adm-group" data-mode="alim">
+        <button type="button" class="adm-top" aria-expanded="false" aria-controls="admSub1" title="ক্লাস"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12v12H3ZM15 10.5l6-3.5v10l-6-3.5"/></svg><span class="adm-name" data-i18n="panel.cls">ক্লাস</span><span class="adm-dot"></span><svg class="adm-arrow" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="adm-sub" id="admSub1" hidden>
+          <button type="button" data-tab="live"><span class="adm-name" data-i18n="panel.live">লাইভ ক্লাস</span></button>
+          <button type="button" data-tab="quran"><span class="adm-name" data-i18n="panel.quran">আমার কোরআন ক্লাস</span></button>
+          <button type="button" data-tab="ratings"><span class="adm-name" data-i18n="panel.ratings">ক্লাস রেটিং</span></button>
+        </div>
+      </div>
+      <div class="adm-group" data-mode="alim">
+        <button type="button" class="adm-top" aria-expanded="false" aria-controls="admSub2" title="পরীক্ষা ও খাতা"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6ZM15 3v4h4M9 12l2 2 4-4M9 18h6"/></svg><span class="adm-name" data-i18n="panel.tExams">পরীক্ষা ও খাতা</span><span class="adm-dot"></span><svg class="adm-arrow" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="adm-sub" id="admSub2" hidden>
+          <button type="button" data-tab="scripts"><span class="adm-name" data-i18n="panel.scripts">খাতা দেখুন</span> <span class="inv-count" id="scriptBadge" hidden></span></button>
+          <button type="button" data-tab="routine"><span class="adm-name" data-i18n="panel.routine">পরীক্ষার রুটিন</span></button>
+          <button type="button" data-tab="syllabus"><span class="adm-name" data-i18n="panel.syllabus">পরীক্ষার সিলেবাস</span></button>
+        </div>
+      </div>
+      <div class="adm-group" data-mode="alim">
+        <button type="button" class="adm-top" aria-expanded="false" aria-controls="admSub3" title="প্রশ্ন"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L20 8l-4-4L4 16ZM13.5 6.5l4 4"/></svg><span class="adm-name" data-i18n="panel.ask">প্রশ্ন</span><span class="adm-dot"></span><svg class="adm-arrow" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="adm-sub" id="admSub3" hidden>
+          <button type="button" data-tab="questions"><span class="adm-name" data-i18n="panel.questionsNew">প্রশ্ন তৈরি করুন</span></button>
+          <button type="button" data-tab="bank"><span class="adm-name" data-i18n="panel.bank">আমার প্রশ্ন (ব্যাংক)</span></button>
+        </div>
+      </div>
+      <div class="adm-group" data-mode="alim quran"><button type="button" class="adm-top" data-tab="salary" title="আমার বেতন"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v12H3ZM3 7l12-4v4M16 13h.01"/></svg><span class="adm-name" data-i18n="panel.salary">আমার বেতন</span></button></div>
+      <div class="adm-group" data-mode="alim quran"><button type="button" class="adm-top" data-tab="invite" title="Invite"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v10H4ZM3 7h18v4H3ZM12 7v14M12 7c-5 0-6-4-3.5-4S12 7 12 7c0 0 1-4 3.5-4S17 7 12 7"/></svg><span class="adm-name" data-i18n="panel.invite">Invite</span></button></div>
+    </nav>
+    <p id="admNone" data-i18n="admin.menuNone" hidden>এই নামে কোনো মেনু নেই।</p>
+    <div class="adm-foot"><span id="admWho"></span><button type="button" id="admLogout" data-i18n="common.navLogout">লগআউট</button></div>
   </div>
-  <section id="tv-quran" hidden>
-  <h2>📖 আমার কোরআন ক্লাস</h2>
+</aside>
+<div class="adm-shade" id="admShade"></div>
+<div class="adm-body">
+<div class="adm-topbar">
+  <button type="button" class="adm-ico" id="admBurger" aria-label="মেনু খুলুন" aria-controls="admSide" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <div id="examHeader"></div>
+</div>
+<main class="exam-main">
+  <p class="adm-crumb" id="panelCrumb"><span id="admCrumbGroup"></span><span id="admCrumbPage"></span></p>
+  <h1 id="pageTitle"></h1>
+  <section id="pv-home" hidden>
+  <div id="homeBody"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  <div id="inviteStrip"></div>
+  </section>
+  <section id="pv-quran" hidden>
   <p class="muted">আপনার কোরআন ক্লাসের শিক্ষার্থী, সাপ্তাহিক রুটিন আর বই — সব এখানে।</p>
   <div id="quranWrap"><p class="empty">লোড হচ্ছে…</p></div>
   </section>
 
-  <section id="tv-scripts">
+  <section id="pv-scripts" hidden>
+  <p class="muted" data-i18n="teacher.lede">শুধু আপনার বিষয়ের জমা দেওয়া খাতাগুলো এখানে দেখা যাবে।</p>
   <div id="scriptList"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
   </section>
 
-  <section id="tv-live" hidden>
-  <h2 data-i18n="teacher.liveTitle">🔴 লাইভ ক্লাস</h2>
+  <section id="pv-live" hidden>
   <p class="muted" data-i18n="teacher.liveNote">আপনি যে বর্ষগুলোতে ক্লাস করেন, সেই বর্ষগুলোর লাইভ ক্লাসের লিংক এখানে পাবেন।</p>
   <div id="liveClassCard"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
   </section>
 
-  <section id="tv-routine" hidden>
-  <h2 data-i18n="teacher.routineTitle">পরীক্ষার রুটিন</h2>
+  <section id="pv-routine" hidden>
   <p class="muted" data-i18n="teacher.routineNote">আপনার বিষয়ের পরীক্ষা কোন দিন — আজকের পরীক্ষা, আগামী পরীক্ষা। সিলেবাস সবসময় দেখা যায়; প্রশ্ন পরীক্ষার সময় হলেই আসে।</p>
   <div id="routineList"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
   </section>
 
-  <section id="tv-syllabus" hidden>
-  <h2 data-i18n="teacher.sylTitle">পরীক্ষার সিলেবাস</h2>
+  <section id="pv-syllabus" hidden>
   <p class="muted" data-i18n="teacher.sylNote">আপনার বিষয়ের পরীক্ষাগুলোর সিলেবাস এখানে দিন — অধ্যায় (থেকে–পর্যন্ত + নাম), পৃষ্ঠা (থেকে–পর্যন্ত) আর পড়ার মতামত (ঐচ্ছিক)। শিক্ষার্থীরা পরীক্ষার আগেই সিলেবাস দেখতে পাবে; প্রশ্ন অফিস প্রকাশ করলেই পাবে।</p>
   <div id="sylList"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
   </section>
 
-  <section id="tv-questions" hidden>
-  <h2 data-i18n="teacher.qTitle">প্রশ্ন তৈরি করুন</h2>
+  <section id="pv-questions" hidden>
   <div class="card">
     <h3 data-i18n="teacher.paperTitle">পুরো প্রশ্নপত্র তৈরি করুন</h3>
     <p class="muted" data-i18n="teacher.paperNote">পরীক্ষা, বর্ষ আর বিষয় বাছুন — ওই পরীক্ষার পুরো ফর্ম একসাথে খুলবে। প্রশ্নের সংখ্যা আর নম্বর ডিফল্টই থাকবে, বদলানো যাবে না। জমা দিলে প্রশ্নপত্র অফিসে যাবে — অফিস সময় ঠিক করে প্রকাশ করলে তবেই শিক্ষার্থীরা দেখবে।</p>
@@ -100,29 +138,33 @@
   </div>
   </section>
 
-  <section id="tv-bank" hidden>
-  <h2 data-i18n="teacher.qBankTitle">আমার প্রশ্ন (ব্যাংক)</h2>
+  <section id="pv-bank" hidden>
   <div id="tqList"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
   </section>
 
-  <section id="tv-ratings" hidden>
-  <h2 data-i18n="teacher.rateTitle">⭐ ক্লাস রেটিং</h2>
+  <section id="pv-ratings" hidden>
   <p class="muted" data-i18n="teacher.rateNote">আপনার ক্লাসগুলোতে শিক্ষার্থীরা যে রেটিং ও মন্তব্য দিয়েছে, শুধু তা-ই এখানে দেখবেন।</p>
   <div id="ratingsWrap"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
   </section>
 
-  <section id="tv-salary" hidden>
-  <h2 data-i18n="teacher.salTitle">💰 আমার বেতন</h2>
+  <section id="pv-salary" hidden>
   <p class="muted" data-i18n="teacher.salNote">আলেম ক্লাসের বেতন ক্লাস অনুযায়ী, কোরআন ক্লাসের বেতন শিক্ষার্থী ও মাস অনুযায়ী — দুটোই এখানে দেখা যাবে। বকেয়া (Due) ও আগের Memo নিচে আছে।</p>
   <div id="inviteSalary"></div>
   <div id="salaryWrap"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
   </section>
+  <section id="pv-invite" hidden>
+  <div id="inviteCard"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  </section>
 </main>
 <div id="examFooter"></div>
-<script src="/campus/assets/exam.js?v=2"></script>
-<script src="/campus/assets/i18n.js?v=4"></script>
-<script src="/campus/assets/teacher.js?v=8"></script>
-<script src="/campus/assets/invite.js?v=1"></script>
+</div>
+</div>
+<script src="/campus/assets/exam.js?v=4"></script>
+<script src="/campus/assets/i18n.js?v=9"></script>
+<script src="/campus/assets/admin-menu.js?v=2"></script>
+<script src="/campus/assets/panel.js?v=1"></script>
+<script src="/campus/assets/teacher.js?v=9"></script>
+<script src="/campus/assets/invite.js?v=2"></script>
 <script src="/campus/assets/support.js?v=1"></script>
 <script src="/campus/assets/assistant.js?v=2"></script>
 </body>

@@ -1,6 +1,6 @@
 // Invite card on the student and teacher panels: my code, copy, WhatsApp
 // share, and my balance (GET /api/invite). On the teacher's salary tab the
-// same balance is shown as Due / Paid. Any problem here hides the card only —
+// same balance is shown as Due / Paid. Any problem here stays on the Invite page —
 // the rest of the panel never depends on it.
 (function () {
   'use strict';
@@ -75,6 +75,16 @@
     host.querySelectorAll('details').forEach((x, i) => { x.open = !!open[i]; });
     host.querySelector('.inv-copy').addEventListener('click', (e) => copyCode(e.currentTarget));
 
+    // Short strip on the first page (the full card has its own menu).
+    const strip = document.getElementById('inviteStrip');
+    if (strip) {
+      strip.innerHTML = `<div class="pn-inv"><div class="tx"><b>${T ? L(`শিক্ষার্থী ভর্তি করান, ${amt} ব্যালেন্স পান`, `Bring a student, get ${amt} balance`) : L(`বন্ধুকে ভর্তি করান, ${amt} ব্যালেন্স পান`, `Bring a friend, get ${amt} balance`)}</b>
+        <p>${L('আপনার Invite Code', 'Your invite code')}: <strong translate="no">${esc(d.code)}</strong></p></div>
+        <button type="button" class="btn inv-copy">${L('কপি করুন', 'Copy')}</button>
+        <button type="button" class="adm-link" data-go="invite">${L('বিস্তারিত', 'Details')}</button></div>`;
+      strip.querySelector('.inv-copy').addEventListener('click', (e) => copyCode(e.currentTarget));
+    }
+
     const sal = document.getElementById('inviteSalary');
     if (sal) {
       sal.innerHTML = d.earned ? `<div class="card"><div class="row between"><h3>🎁 Invite ${L('ব্যালেন্স', 'balance')}</h3>${window.salBadge(d.balance ? (d.used ? 'partial' : 'due') : 'paid')}</div>
@@ -84,5 +94,12 @@
   }
 
   window.onExamLangChange(render);
-  window.me().then(() => window.api('/api/invite')).then((x) => { d = x; render(); }).catch(() => { /* no card */ });
+  window.me().then(() => window.api('/api/invite')).then((x) => {
+    d = x; render();
+    window.inviteInfo = x;
+    document.dispatchEvent(new Event('campus-invite'));
+  }).catch(() => {
+    const host = document.getElementById('inviteCard');
+    if (host && !d) host.innerHTML = `<p class="empty">${window.t('panel.fail')}</p>`;
+  });
 })();

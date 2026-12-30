@@ -10,33 +10,93 @@
 <link rel="stylesheet" href="/campus/assets/exam.css?v=10">
 <link rel="stylesheet" href="/campus/assets/invite.css?v=1">
 <link rel="stylesheet" href="/campus/assets/support.css?v=1">
+<link rel="stylesheet" href="/campus/assets/admin-menu.css?v=1">
+<link rel="stylesheet" href="/campus/assets/panel.css?v=1">
 </head>
 <body>
-<div id="examHeader"></div>
-<main class="exam-main">
-  <h1 data-i18n="student.title">আমার পরীক্ষা</h1>
-  <p class="lede" data-i18n="student.lede">পরীক্ষার রুটিন আর প্রশ্ন — দুটো আলাদা বোতামে। “পরীক্ষার রুটিন”-এ কোন দিন কোন পরীক্ষা দেখুন; “পরীক্ষার প্রশ্ন”-এ পরীক্ষার সময় হলে প্রশ্ন পাবেন। প্রত্যেক পরীক্ষার “সিলেবাস” বোতাম চাপলে ওই বইয়ের সিলেবাস দেখা যাবে। “বই ডাউনলোড”-এ আপনার বর্ষের বইগুলো পাবেন, আর “ক্লাস রেকর্ড”-এ আপনার বর্ষের ক্লাসের রেকর্ড দেখতে পাবেন।</p>
-  <div id="inviteCard"></div>
-  <div id="liveClassCard"></div>
-  <div id="quranPanel" hidden></div>
-  <div class="tabs" id="viewTabs">
-    <button type="button" class="on" data-view="routine" data-i18n="student.tabRoutine">📅 পরীক্ষার রুটিন</button>
-    <button type="button" data-view="questions" data-i18n="student.tabQuestions">❓ পরীক্ষার প্রশ্ন</button>
-    <button type="button" data-view="books" data-i18n="student.tabBooks">📚 বই ডাউনলোড</button>
-    <button type="button" data-view="recordings" data-i18n="student.tabRecordings">🎥 ক্লাস রেকর্ড</button>
+<div class="adm-shell panel" id="admShell">
+<aside class="adm-side" id="admSide" aria-label="মেনু">
+  <div class="adm-in">
+    <div class="adm-brand">
+      <img src="/assets/favicon.png" alt="" width="44" height="44">
+      <div><span data-i18n="admin.menuBrand">তলাবা ক্যাম্পাস</span><small data-i18n="panel.student">শিক্ষার্থী প্যানেল</small></div>
+      <button type="button" class="adm-ico" id="admRail" aria-label="মেনু ছোট বা বড় করুন" title="মেনু ছোট বা বড় করুন"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l-6 6 6 6M19 6l-6 6 6 6"/></svg></button>
+      <button type="button" class="adm-ico" id="admClose" aria-label="মেনু বন্ধ করুন"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <input type="search" id="admFind" aria-label="মেনু খুঁজুন" data-i18n-ph="admin.menuFind" placeholder="মেনু খুঁজুন…" autocomplete="off">
+    <nav class="adm-nav" id="tabs">
+      <div class="adm-group" data-mode="alim quran"><button type="button" class="adm-top" data-tab="home" title="সারসংক্ষেপ"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v9H4ZM13 4h7v5h-7ZM13 11h7v9h-7ZM4 15h7v5H4Z"/></svg><span class="adm-name" data-i18n="panel.home">সারসংক্ষেপ</span></button></div>
+      <div class="adm-group" data-mode="alim">
+        <button type="button" class="adm-top" aria-expanded="false" aria-controls="admSub1" title="ক্লাস"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h12v12H3ZM15 10.5l6-3.5v10l-6-3.5"/></svg><span class="adm-name" data-i18n="panel.cls">ক্লাস</span><span class="adm-dot"></span><svg class="adm-arrow" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="adm-sub" id="admSub1" hidden>
+          <button type="button" data-tab="live"><span class="adm-name" data-i18n="panel.live">লাইভ ক্লাস</span></button>
+          <button type="button" data-tab="recordings"><span class="adm-name" data-i18n="panel.recordings">ক্লাস রেকর্ড</span></button>
+        </div>
+      </div>
+      <div class="adm-group" data-mode="alim">
+        <button type="button" class="adm-top" aria-expanded="false" aria-controls="admSub2" title="পরীক্ষা ও ফলাফল"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6ZM15 3v4h4M9 12l2 2 4-4M9 18h6"/></svg><span class="adm-name" data-i18n="panel.sExams">পরীক্ষা ও ফলাফল</span><span class="adm-dot"></span><svg class="adm-arrow" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="adm-sub" id="admSub2" hidden>
+          <button type="button" data-tab="routine"><span class="adm-name" data-i18n="panel.routine">পরীক্ষার রুটিন</span></button>
+          <button type="button" data-tab="questions"><span class="adm-name" data-i18n="panel.questions">পরীক্ষার প্রশ্ন</span></button>
+          <button type="button" data-tab="results"><span class="adm-name" data-i18n="panel.results">আমার ফলাফল</span></button>
+        </div>
+      </div>
+      <div class="adm-group" data-mode="quran"><button type="button" class="adm-top" data-tab="quran" title="ক্লাসের রুটিন"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4ZM4 10h16M8 3v4M16 3v4"/></svg><span class="adm-name" data-i18n="panel.classRoutine">ক্লাসের রুটিন</span></button></div>
+      <div class="adm-group" data-mode="alim quran"><button type="button" class="adm-top" data-tab="books" title="বই ডাউনলোড"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2ZM12 6v14"/></svg><span class="adm-name" data-i18n="panel.books">বই ডাউনলোড</span></button></div>
+      <div class="adm-group" data-mode="alim quran"><button type="button" class="adm-top" data-tab="invite" title="Invite"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v10H4ZM3 7h18v4H3ZM12 7v14M12 7c-5 0-6-4-3.5-4S12 7 12 7c0 0 1-4 3.5-4S17 7 12 7"/></svg><span class="adm-name" data-i18n="panel.invite">Invite</span></button></div>
+      <div class="adm-group" data-mode="alim quran"><button type="button" class="adm-top" data-tab="password" title="পাসওয়ার্ড"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v10H5ZM8 11V7a4 4 0 0 1 8 0v4M12 15v2"/></svg><span class="adm-name" data-i18n="panel.password">পাসওয়ার্ড</span></button></div>
+    </nav>
+    <p id="admNone" data-i18n="admin.menuNone" hidden>এই নামে কোনো মেনু নেই।</p>
+    <div class="adm-foot"><span id="admWho"></span><button type="button" id="admLogout" data-i18n="common.navLogout">লগআউট</button></div>
   </div>
+</aside>
+<div class="adm-shade" id="admShade"></div>
+<div class="adm-body">
+<div class="adm-topbar">
+  <button type="button" class="adm-ico" id="admBurger" aria-label="মেনু খুলুন" aria-controls="admSide" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <div id="examHeader"></div>
+</div>
+<main class="exam-main">
+  <p class="adm-crumb" id="panelCrumb"><span id="admCrumbGroup"></span><span id="admCrumbPage"></span></p>
+  <h1 id="pageTitle"></h1>
+  <section id="pv-home" hidden>
+  <div id="homeBody"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  <div id="inviteStrip"></div>
+  </section>
+  <section id="pv-live" hidden>
+  <div id="liveClassCard"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  </section>
+  <section id="pv-exams" hidden>
   <div id="examList"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
-  <div id="bookList" hidden><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
-  <div id="recList" hidden><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
-  <h2 data-i18n="student.resultsTitle">আমার ফলাফল</h2>
+  </section>
+  <section id="pv-results" hidden>
   <div id="resultList"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  </section>
+  <section id="pv-recordings" hidden>
+  <div id="recList"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  </section>
+  <section id="pv-books" hidden>
+  <div id="bookList"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  </section>
+  <section id="pv-quran" hidden>
+  <div id="quranPanel"></div>
+  </section>
+  <section id="pv-invite" hidden>
+  <div id="inviteCard"><p class="empty" data-i18n="common.loading">লোড হচ্ছে…</p></div>
+  </section>
+  <section id="pv-password" hidden>
   <div id="pwCard"></div>
+  </section>
 </main>
 <div id="examFooter"></div>
+</div>
+</div>
 <script src="/campus/assets/exam.js?v=4"></script>
-<script src="/campus/assets/i18n.js?v=6"></script>
-<script src="/campus/assets/student.js?v=4"></script>
-<script src="/campus/assets/invite.js?v=1"></script>
+<script src="/campus/assets/i18n.js?v=9"></script>
+<script src="/campus/assets/admin-menu.js?v=2"></script>
+<script src="/campus/assets/panel.js?v=1"></script>
+<script src="/campus/assets/student.js?v=5"></script>
+<script src="/campus/assets/invite.js?v=2"></script>
 <script src="/campus/assets/support.js?v=1"></script>
 <script src="/campus/assets/assistant.js?v=1"></script>
 </body>

@@ -1,0 +1,39 @@
+/* Student and teacher panels, on top of admin-menu.css (the left menu).
+   Explicit colours only, same rule as exam.css. */
+.panel .adm-nav:not(.ready){visibility:hidden}
+.panel .adm-topbar .exam-nav a[href="/campus/student.html"],.panel .adm-topbar .exam-nav a[href="/campus/teacher.html"]{display:none}
+/* Room below the last line, so the chat and AI buttons never cover it. */
+.adm-shell.panel .exam-main{padding-bottom:40px}
+.panel .exam-foot{padding-bottom:160px}
+.panel .exam-main>section{padding:0}
+.panel .adm-crumb{font-size:.95rem;color:#d9c491;margin:0 0 4px}
+.adm-shell.panel .exam-main h1{margin:0 0 14px;line-height:1.35}
+.panel .exam-main>section>div>h2:first-child{margin-top:0}
+.panel button.adm-card{font:inherit;color:#44544c;text-align:left;cursor:pointer;justify-content:flex-start}
+.panel button.adm-card:hover{border-color:#c9a86a;background:#fbf6e9}
+.panel .adm-card.gold b{color:#7a5b12}
+.panel .adm-card b{font-size:1.5rem}
+.pn-live{display:flex;align-items:center;gap:16px;padding:18px 20px;margin:0 0 14px;border:1.5px solid #c9a86a;border-radius:16px;background:#00623e}
+.pn-live .tx,.pn-row .tx,.pn-inv .tx{flex:1;min-width:0;overflow-wrap:anywhere}
+.exam-main .pn-live h2{margin:0;color:#fff}
+.pn-live p{margin:2px 0 0;color:#e4efe8}
+.pn-box{padding:2px 20px;border:1px solid #ddd2b8;border-radius:14px;background:#f5efe0;color:#1d2b25}
+.pn-row{display:flex;align-items:center;gap:14px;min-height:60px;padding:12px 0;border-bottom:1px solid #ddd2b8}
+.pn-row:last-child{border-bottom:0}
+.pn-row b{display:block;color:#0b3d2e;line-height:1.45}
+.pn-row .tx span{display:block;font-size:.93rem;color:#44544c}
+.pn-row .btn,.pn-row .badge{flex:none}
+.pn-inv{display:flex;align-items:center;gap:16px;margin-top:18px;padding:14px 20px;border:1.5px dashed #c9a86a;border-radius:14px;background:#0f3b2a}
+.pn-inv .tx{flex:0 1 auto;margin-right:12px}
+.pn-inv b{color:#f3d58f}
+.pn-inv p{margin:2px 0 0;color:#dfe8e0}
+@media(max-width:640px){
+  .panel .adm-card b{font-size:1.25rem}
+  .pn-live{flex-direction:column;align-items:stretch;gap:12px;padding:16px}
+  .pn-box{padding:2px 14px}
+  .pn-row{gap:10px}
+  .pn-row .btn{padding:10px 14px}
+  .pn-inv{flex-wrap:wrap;gap:10px;padding:14px}
+  .pn-inv .tx{flex:1 0 100%;margin-right:0}
+  .pn-inv .inv-copy{flex:1}
+}
