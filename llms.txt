@@ -9,8 +9,8 @@
 - Alim course (আলেম কোর্স / আলেম ক্লাস, online Alim class): 5 years — 1st year Urdu & Mizan; 2nd year Nahbemir & Hedayatun Nahu; 3rd year Kafiya, Sharhe Bekaya & Hedaya; 4th year Mishkat & Siraji (সিরাজী); 5th year Dawra-e-Hadith / দাওরায়ে হাদিস (Takmil) from 2028. Admission fee 1,500 BDT (one time), monthly fee 500 BDT. Admission open in all years up to 4th year (Mishkat). Correct Quran recitation is required; otherwise students first complete the Nazera course. Jalalain is not taught in 4th year (Tafsir Baydawi instead, Befaq board); students can sit the Befaq Mishkat exam.
 - Nazera course (নাজেরা কোর্স): one-to-one online Quran class (অনলাইন কোরআন ক্লাস) for correct recitation with makhraj and tajweed. Admission 1,000 BDT, monthly 2,000 BDT in Bangladesh, 3,000 BDT abroad. Women are taught by female teachers with pardah.
 - Online Quran class (কোরআন ক্লাস): one-to-one live Quran lessons with tajweed. Admission 1,000 BDT, monthly 2,000–3,000 BDT.
-- Online Hifzul Quran course (অনলাইনে হিফজুল কোরআন): one-to-one Hifz class with a Hafiz teacher — daily sabaq and revision. Separate women's Hifz section with a female teacher. Fees and schedule from the office.
-- Online Maktab course (মক্তব): Noorani Qaida and Quran course (নূরানী কায়দা ও কুরআন কোর্স) for children and beginners — Arabic letters, makhraj and tajweed foundations. Monthly 2,000 BDT in Bangladesh/India, 3,000 BDT abroad.
+- Online Hifzul Quran course (অনলাইনে হিফজুল কোরআন): one-to-one Hifz class with a Hafiz teacher — daily sabaq and revision. Separate women's Hifz section with a female teacher. Admission 1,000 BDT, monthly 2,000 BDT in Bangladesh, 3,000 BDT abroad. Schedule from the office.
+- Online Maktab course (মক্তব): Noorani Qaida and Quran course (নূরানী কায়দা ও কুরআন কোর্স) for children and beginners — Arabic letters, makhraj and tajweed foundations. Admission 1,000 BDT, monthly 2,000 BDT in Bangladesh/India, 3,000 BDT abroad.
 - Women's batches are separate (pardah maintained; daily revision by a female teacher).
 - Classes: 6 days a week (Saturday–Thursday, Friday off), 9–10pm Bangladesh time (8:30–9:30pm India), live on Google Meet. Recordings are available to enrolled students. Free class every Saturday 9pm Bangladesh time.
 - Talaba Campus (student portal for enrolled students — class routine, recordings, book downloads, exams): https://iombd.com/campus/
@@ -40,4 +40,5 @@
 - [Donation — Sadaqah & Zakat](https://iombd.com/donation/)
 - [Dawah & Tabligh videos](https://iombd.com/dawah/)
 - [Ulama opinions](https://iombd.com/ulama-opinions/)
+- [About IOMBD — history, recognition, certificates](https://iombd.com/about/)
 - [Contact](https://iombd.com/contact/)

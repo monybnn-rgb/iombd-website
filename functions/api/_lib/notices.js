@@ -9,7 +9,9 @@
 //   'teachers' | 'y1' | 'y2' | 'y3' | 'y4' | 'quran' | 'all'
 // 'all' is stored alone and matches everybody. notice_reads holds one
 // row per person per notice they have opened, so the unread count is
-// right on every device. The tables are created on first use, so no
+// right on every device. notices.website = 1 also puts the notice on the
+// public notice board (iombd.com/notice-board/, /api/website-notices); such
+// a notice may have no campus audience at all. The tables are created on first use, so no
 // manual migration is needed. No foreign keys: deleting an account or a
 // notice never blocks on the other table.
 import { nowIso, yearTextToInt, isQuranClass } from './util.js';
@@ -44,6 +46,16 @@ export async function ensureNotices(env) {
     )`),
     env.EXAM_DB.prepare('CREATE INDEX IF NOT EXISTS idx_notice_reads_user ON notice_reads (user_id)'),
   ]);
+  // Added after the table went live, so existing databases need the column.
+  const cols = (await env.EXAM_DB.prepare('PRAGMA table_info(notices)').all()).results || [];
+  if (!cols.some((c) => c.name === 'website')) {
+    try {
+      await env.EXAM_DB.prepare('ALTER TABLE notices ADD COLUMN website INTEGER NOT NULL DEFAULT 0').run();
+    } catch (e) {
+      // Another request added it at the same moment: fine.
+      if (!/duplicate column/i.test(String(e && e.message))) throw e;
+    }
+  }
   ready = true;
 }
 
@@ -89,9 +101,10 @@ export function validateNotice(d) {
   if (!text) return { ok: false, error: 'নোটিশের বিস্তারিত লিখুন।' };
   if (text.length > MAX_BODY) return { ok: false, error: `বিস্তারিত সর্বোচ্চ ${MAX_BODY} অক্ষর।` };
   let audience = parseAudience(d && d.audience);
-  if (!audience.length) return { ok: false, error: 'কাদের জন্য নোটিশটি, তা select করুন।' };
+  const website = !!(d && d.website);
+  if (!audience.length && !website) return { ok: false, error: 'কাদের জন্য নোটিশটি, তা select করুন।' };
   if (audience.includes('all')) audience = ['all'];
-  return { ok: true, value: { title, body: text, audience, urgent: !!(d && d.urgent) } };
+  return { ok: true, value: { title, body: text, audience, urgent: !!(d && d.urgent), website } };
 }
 
 // Newest active notices for one person, newest first, each with `read`.
@@ -112,6 +125,16 @@ export async function noticesForUser(env, user) {
       id: n.id, title: n.title, body: n.body, urgent: !!n.urgent,
       created_at: n.created_at, read: !!n.is_read,
     }));
+}
+
+// Active notices the office also put on the public website. Only what the
+// public page shows is returned: no audience, author or read counts.
+export async function websiteNotices(env, limit = HISTORY) {
+  const rows = (await env.EXAM_DB.prepare(
+    `SELECT title, body, urgent, created_at FROM notices
+     WHERE active = 1 AND website = 1 ORDER BY id DESC LIMIT ?`
+  ).bind(limit).all()).results || [];
+  return rows.map((n) => ({ ...n, urgent: !!n.urgent }));
 }
 
 export const unreadOf = (list) => list.filter((n) => !n.read).length;

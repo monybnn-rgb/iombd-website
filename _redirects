@@ -2,3 +2,9 @@
 /exam /campus/ 301
 /exam/ /campus/ 301
 /exam/* /campus/:splat 301
+/course-details /courses/ 301
+/course-details/ /courses/ 301
+/sample-video /videos/ 301
+/sample-video/ /videos/ 301
+/qualifications-for-online-quran-teachers-who-is-eligible-to-teach-quran-online /teachers/ 301
+/qualifications-for-online-quran-teachers-who-is-eligible-to-teach-quran-online/ /teachers/ 301

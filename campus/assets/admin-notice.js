@@ -36,6 +36,10 @@
             `<label><input type="checkbox" name="aud" value="${k}"> ${label}</label>`).join('')}</div>
           <p class="muted" style="margin:4px 0 0">“সবাই” select করলে বাকিগুলো আর লাগবে না — শিক্ষক ও সব শিক্ষার্থীই পাবে।</p></div>
         <div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input type="checkbox" name="website" style="width:18px;height:18px;accent-color:#00623e">
+          🌐 ওয়েবসাইটেও দেখান (iombd.com-এর নোটিশ বোর্ডে)</label>
+          <p class="muted" style="margin:4px 0 0">টিক দিলে login ছাড়াই যে কেউ নোটিশটি দেখতে পাবে। শুধু ওয়েবসাইটে দিতে চাইলে উপরে কাউকে select না করলেও চলবে।</p></div>
+        <div class="field"><label style="display:flex;align-items:center;gap:8px;cursor:pointer">
           <input type="checkbox" name="urgent" style="width:18px;height:18px;accent-color:#b3261e">
           জরুরি নোটিশ (সারসংক্ষেপের উপরে লাল কার্ডে আটকে থাকবে)</label></div>
         <button class="btn btn-em" type="submit" id="ntcSend">নোটিশ পাঠান</button>
@@ -53,14 +57,15 @@
       e.preventDefault();
       if (sending) return;
       const audience = boxes.filter((b) => b.checked).map((b) => b.value);
-      if (!audience.length) { window.toast('কাদের জন্য নোটিশটি, তা select করুন।', true); return; }
+      const website = form.website.checked;
+      if (!audience.length && !website) { window.toast('কাদের জন্য নোটিশটি, তা select করুন।', true); return; }
       sending = true;
       const btn = host().querySelector('#ntcSend');
       btn.disabled = true;
       try {
         await post({
           title: form.title.value, body: form.body.value,
-          audience, urgent: form.urgent.checked,
+          audience, urgent: form.urgent.checked, website,
         });
         form.reset();
         window.toast('নোটিশ পাঠানো হয়েছে।');
@@ -77,6 +82,15 @@
       if (b.dataset.ntcAct === 'delete'
         && !window.confirm('এই নোটিশটি একেবারে মুছে ফেলবেন?')) return;
       b.disabled = true;
+      if (b.dataset.ntcAct === 'web-on' || b.dataset.ntcAct === 'web-off') {
+        const website = b.dataset.ntcAct === 'web-on';
+        try {
+          await post({ action: 'website', id, website });
+          window.toast(website ? 'নোটিশ ওয়েবসাইটে দেখানো হচ্ছে।' : 'নোটিশ ওয়েবসাইট থেকে সরানো হয়েছে।');
+          await loadList();
+        } catch (err) { window.toast(err.message, true); b.disabled = false; }
+        return;
+      }
       try {
         await post(b.dataset.ntcAct === 'delete'
           ? { action: 'delete', id }
@@ -95,14 +109,15 @@
       const list = d.notices || [];
       el.innerHTML = list.length ? list.map((n) => `
         <div class="ntc-list-item${n.active ? '' : ' off'}">
-          <h3>${esc(n.title)}${n.urgent ? ' <span class="ntc-urgent-tag">জরুরি</span>' : ''}${n.active ? '' : ' <span class="badge badge-red">বন্ধ</span>'}</h3>
+          <h3>${esc(n.title)}${n.urgent ? ' <span class="ntc-urgent-tag">জরুরি</span>' : ''}${n.active ? '' : ' <span class="badge badge-red">বন্ধ</span>'}${n.website && n.active ? ' <span class="badge badge-done">🌐 ওয়েবসাইটে আছে</span>' : ''}</h3>
           <p>${esc(n.body)}</p>
-          <span class="ntc-meta">কাদের জন্য: ${n.audience.map(audLabel).join(', ')} ·
+          <span class="ntc-meta">কাদের জন্য: ${n.audience.map(audLabel).join(', ') || 'শুধু ওয়েবসাইট'} ·
             ${esc(window.fmtDT(n.created_at))} · পড়েছেন ${window.bn(n.read_count)} জন</span>
           <div class="ntc-actions">
             ${n.active
               ? `<button type="button" class="btn btn-ghost btn-sm" data-ntc-act="hide" data-id="${n.id}">বন্ধ করুন</button>`
               : `<button type="button" class="btn btn-em btn-sm" data-ntc-act="show" data-id="${n.id}">আবার দেখান</button>`}
+            ${n.active ? `<button type="button" class="btn btn-ghost btn-sm" data-ntc-act="${n.website ? 'web-off' : 'web-on'}" data-id="${n.id}">${n.website ? 'ওয়েবসাইট থেকে সরান' : 'ওয়েবসাইটে দেখান'}</button>` : ''}
             <button type="button" class="btn btn-ghost btn-sm" data-ntc-act="delete" data-id="${n.id}">মুছে ফেলুন</button>
           </div>
         </div>`).join('')
