@@ -86,6 +86,44 @@
     });
   }
 
+  // ---------- inline confirm modal (replaces native confirm()) ----------
+  // Native confirm() is auto-dismissed in automated/embedded browsers, so
+  // the action silently never happened (e.g. deleting a book). This shows
+  // an in-page modal instead and resolves true only on the confirm button.
+  function confirmModal(message, okLabel) {
+    return new Promise((resolve) => {
+      const old = document.getElementById('confirmModalOverlay');
+      if (old) old.remove();
+      const danger = okLabel === 'মুছুন' || okLabel === 'সরান';
+      const ov = document.createElement('div');
+      ov.id = 'confirmModalOverlay';
+      ov.style.cssText = 'position:fixed;inset:0;background:rgba(6,32,22,.55);z-index:400;display:flex;align-items:center;justify-content:center;padding:16px';
+      ov.innerHTML = `
+        <div style="background:#fdf8ec;color:#123528;border-radius:14px;max-width:440px;width:100%;padding:22px;box-shadow:0 18px 50px rgba(0,0,0,.35);border-top:5px solid ${danger ? '#b3261e' : '#c9a86a'}">
+          <div style="font-weight:800;font-size:1.05rem;margin-bottom:8px">নিশ্চিত করুন</div>
+          <div class="confirm-msg" style="font-size:.95rem;line-height:1.55;margin-bottom:16px;white-space:pre-line"></div>
+          <div style="display:flex;gap:10px;justify-content:flex-end">
+            <button type="button" class="confirm-cancel" style="padding:10px 18px;border-radius:9px;border:1.5px solid #00623e;background:transparent;color:#00623e;font-weight:700;cursor:pointer">বাতিল</button>
+            <button type="button" class="confirm-ok" style="padding:10px 22px;border-radius:9px;border:none;background:${danger ? '#b3261e' : '#00623e'};color:#f5efdd;font-weight:800;cursor:pointer"></button>
+          </div>
+        </div>`;
+      ov.querySelector('.confirm-msg').textContent = message || '';
+      const ok = ov.querySelector('.confirm-ok');
+      ok.textContent = okLabel || 'হ্যাঁ, নিশ্চিত';
+      const done = (v) => { document.removeEventListener('keydown', onKey); ov.remove(); resolve(v); };
+      const onKey = (e) => {
+        if (e.key === 'Escape') done(false);
+        if (e.key === 'Enter') { e.preventDefault(); done(true); }
+      };
+      document.addEventListener('keydown', onKey);
+      ov.querySelector('.confirm-cancel').addEventListener('click', () => done(false));
+      ok.addEventListener('click', () => done(true));
+      ov.addEventListener('click', (e) => { if (e.target === ov) done(false); });
+      document.body.appendChild(ov);
+      ok.focus();
+    });
+  }
+
   // ---------- tabs ----------
   function showTab(name) {
     currentTab = name;
@@ -282,8 +320,8 @@
     // students at any time, publish/unpublish results, lock marks, and
     // delete any exam (a taken exam asks twice, then force-deletes).
     const ctl = async (fn, msg) => { try { await fn(); window.toast(msg); loadExams(); } catch (ex) { window.toast(ex.message, true); } };
-    el.querySelectorAll('[data-hide-exam]').forEach((b) => b.addEventListener('click', () => {
-      if (!confirm('এই পরীক্ষা শিক্ষার্থীদের প্যানেল থেকে লুকানো হবে — পরীক্ষা ও ফলাফল কিছুই তারা দেখতে পাবে না। তথ্য মুছবে না, পরে আবার দেখানো যাবে। নিশ্চিত তো?')) return;
+    el.querySelectorAll('[data-hide-exam]').forEach((b) => b.addEventListener('click', async () => {
+      if (!(await confirmModal('এই পরীক্ষা শিক্ষার্থীদের প্যানেল থেকে লুকানো হবে — পরীক্ষা ও ফলাফল কিছুই তারা দেখতে পাবে না। তথ্য মুছবে না, পরে আবার দেখানো যাবে। নিশ্চিত তো?', 'হ্যাঁ, লুকান'))) return;
       ctl(() => window.api(`/api/admin/exams/${b.dataset.hideExam}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status: 'draft' }) }), 'পরীক্ষা লুকানো হয়েছে — শিক্ষার্থীরা আর দেখতে পাবে না।');
     }));
     el.querySelectorAll('[data-show-exam]').forEach((b) => b.addEventListener('click', () =>
@@ -298,8 +336,8 @@
     }));
     el.querySelectorAll('[data-del-exam]').forEach((b) => b.addEventListener('click', async () => {
       const n = Number(b.dataset.attempts || 0);
-      if (!confirm(`“${b.dataset.title}” — এই পরীক্ষা ও এর প্রশ্ন মুছে যাবে। নিশ্চিত তো?`)) return;
-      if (n > 0 && !confirm(`সাবধান: এই পরীক্ষা ${n} জন শিক্ষার্থী দিয়েছেন। মুছলে তাঁদের খাতা, উত্তর ও নম্বর — সব চিরতরে মুছে যাবে, ফেরত আনা যাবে না। সত্যিই মুছবেন?`)) return;
+      if (!(await confirmModal(`“${b.dataset.title}” — এই পরীক্ষা ও এর প্রশ্ন মুছে যাবে। নিশ্চিত তো?`, 'মুছুন'))) return;
+      if (n > 0 && !(await confirmModal(`সাবধান: এই পরীক্ষা ${n} জন শিক্ষার্থী দিয়েছেন। মুছলে তাঁদের খাতা, উত্তর ও নম্বর — সব চিরতরে মুছে যাবে, ফেরত আনা যাবে না। সত্যিই মুছবেন?`, 'মুছুন'))) return;
       ctl(() => window.api(`/api/admin/exams/${b.dataset.delExam}?force=1`, { method: 'DELETE' }), 'পরীক্ষা মোছা হয়েছে।');
     }));
   }
@@ -397,7 +435,7 @@
     });
     document.getElementById('closeDetail').addEventListener('click', () => { host.innerHTML = ''; });
     document.getElementById('draftDelete').addEventListener('click', async () => {
-      if (!confirm(window.t('admin.draftDeleteConfirm'))) return;
+      if (!(await confirmModal(window.t('admin.draftDeleteConfirm'), 'মুছুন'))) return;
       try {
         await window.api(`/api/admin/exams/${id}?force=1`, { method: 'DELETE' });
         window.toast(window.t('admin.draftDeleted'));
@@ -545,7 +583,7 @@
       window.toast(locked ? 'নম্বর লক করা হয়েছে — হুজুররা আর বদলাতে পারবেন না।' : 'নম্বরের লক খোলা হয়েছে।'); openExamDetail(id); loadExams();
     });
     document.getElementById('delExam').addEventListener('click', async () => {
-      if (!confirm('এই পরীক্ষা, এর প্রশ্ন ও জমা দেওয়া খাতা — সব মুছে যাবে। নিশ্চিত তো?')) return;
+      if (!(await confirmModal('এই পরীক্ষা, এর প্রশ্ন ও জমা দেওয়া খাতা — সব মুছে যাবে। নিশ্চিত তো?', 'মুছুন'))) return;
       try {
         await window.api(`/api/admin/exams/${id}?force=1`, { method: 'DELETE' });
         window.toast('পরীক্ষা মোছা হয়েছে।'); host.innerHTML = ''; loadExams();
@@ -592,14 +630,14 @@
     });
     const sylClear = document.getElementById('sylClear');
     if (sylClear) sylClear.addEventListener('click', async () => {
-      if (!confirm('এই পরীক্ষার সিলেবাস মুছবেন তো?')) return;
+      if (!(await confirmModal('এই পরীক্ষার সিলেবাস মুছবেন তো?', 'মুছুন'))) return;
       try {
         await window.api(`/api/admin/exams/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ syllabus: null }) });
         window.toast('সিলেবাস মোছা হয়েছে।'); openExamDetail(id); loadExams();
       } catch (ex) { window.toast(ex.message, true); }
     });
     host.querySelectorAll('[data-del-q]').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('এই প্রশ্ন মুছবেন তো?')) return;
+      if (!(await confirmModal('এই প্রশ্ন মুছবেন তো?', 'মুছুন'))) return;
       await window.api(`/api/admin/questions/${b.dataset.delQ}`, { method: 'DELETE' });
       window.toast('প্রশ্ন মোছা হয়েছে।'); openExamDetail(id); loadExams();
     }));
@@ -704,7 +742,7 @@
       } catch (ex) { window.toast(ex.message, true); }
     }));
     host.querySelectorAll('[data-unbank]').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('ব্যাংক থেকে এই প্রশ্ন সরাবেন তো?')) return;
+      if (!(await confirmModal('ব্যাংক থেকে এই প্রশ্ন সরাবেন তো?', 'সরান'))) return;
       await window.api(`/api/admin/bank?qid=${b.dataset.unbank}`, { method: 'DELETE' });
       window.toast('সরানো হয়েছে।'); loadBank();
     }));
@@ -2168,7 +2206,7 @@
     }));
     host.querySelectorAll('[data-del-book]').forEach((b) => b.addEventListener('click', async () => {
       const book = books.find((x) => x.id === b.dataset.delBook);
-      if (!confirm(`‘${book ? book.title : ''}’ বইটি মুছবেন তো? Drive-এর আসল ফাইল মোছা হবে না — শুধু এখান থেকে লিংকটা যাবে।`)) return;
+      if (!(await confirmModal(`‘${book ? book.title : ''}’ বইটি মুছবেন তো? Drive-এর আসল ফাইল মোছা হবে না — শুধু এখান থেকে লিংকটা যাবে।`, 'মুছুন'))) return;
       try {
         await window.api(`/api/admin/books/${b.dataset.delBook}`, { method: 'DELETE' });
         window.toast(window.t('admin.bookDeleted'));
@@ -2318,7 +2356,7 @@
     }));
     host.querySelectorAll('[data-del-rec]').forEach((b) => b.addEventListener('click', async () => {
       const rec = recs.find((x) => x.id === b.dataset.delRec);
-      if (!confirm(`‘${rec ? rec.book : ''}’ (${rec ? rec.class_date : ''})-এর রেকর্ডটি মুছবেন তো? YouTube-এর আসল ভিডিও মোছা হবে না — শুধু এখান থেকে লিংকটা যাবে।`)) return;
+      if (!(await confirmModal(`‘${rec ? rec.book : ''}’ (${rec ? rec.class_date : ''})-এর রেকর্ডটি মুছবেন তো? YouTube-এর আসল ভিডিও মোছা হবে না — শুধু এখান থেকে লিংকটা যাবে।`, 'মুছুন'))) return;
       try {
         await window.api(`/api/admin/recordings/${b.dataset.delRec}`, { method: 'DELETE' });
         window.toast(window.t('admin.recDeleted'));
@@ -2390,7 +2428,7 @@
     } catch (ex) { const p = dlg.querySelector('.empty'); if (p) p.textContent = 'মেমো তৈরি করা যায়নি — আবার চেষ্টা করুন।'; }
   }
   async function deleteOrder(btn, o) {
-    if (!confirm(`এই মেমোটি একেবারে মুছে যাবে, আর ফেরত আনা যাবে না।\n\n${o.name}\nমেমো নং: ${o.memo_no}\n\nমুছবেন?`)) return;
+    if (!(await confirmModal(`এই মেমোটি একেবারে মুছে যাবে, আর ফেরত আনা যাবে না।\n\n${o.name}\nমেমো নং: ${o.memo_no}\n\nমুছবেন?`, 'মুছুন'))) return;
     btn.disabled = true;
     try {
       await window.api('/api/admin/book-orders/' + encodeURIComponent(o.id), { method: 'DELETE' });
@@ -2973,7 +3011,7 @@
     if (payForm) payForm.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const f = new FormData(ev.target);
-      if (!confirm(`কোরআন ক্লাসের বেতন ৳${bn(Number(f.get('amount')))} পরিশোধ করা হয়েছে — নিশ্চিত?`)) return;
+      if (!(await confirmModal(`কোরআন ক্লাসের বেতন ৳${bn(Number(f.get('amount')))} পরিশোধ করা হয়েছে — নিশ্চিত?`, 'পরিশোধ হয়েছে'))) return;
       try {
         const d = await window.api('/api/admin/salary/quran/pay', {
           method: 'POST', headers: { 'content-type': 'application/json' },
@@ -3093,7 +3131,7 @@
       } catch (ex) { window.toast(ex.message, true); }
     });
     document.querySelectorAll('[data-qbook-del]').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('এই বইয়ের link মুছবেন? Drive-এর আসল ফাইল মোছা হবে না।')) return;
+      if (!(await confirmModal('এই বইয়ের link মুছবেন? Drive-এর আসল ফাইল মোছা হবে না।', 'মুছুন'))) return;
       try {
         const d = await window.api(`/api/admin/salary/quran/books/${encodeURIComponent(b.dataset.qbookDel)}`, { method: 'DELETE' });
         salQuranBooks = d.books || [];
@@ -3163,7 +3201,7 @@
       if (f.get('class_count')) payload.class_count = Number(f.get('class_count'));
       else if (f.get('amount')) payload.amount = Number(f.get('amount'));
       else { window.toast('কয়টি ক্লাস অথবা কত টাকা — যেকোনো একটা দিন।', true); return; }
-      if (!confirm('আলেম ক্লাসের বেতন পরিশোধ করা হয়েছে — নিশ্চিত?')) return;
+      if (!(await confirmModal('আলেম ক্লাসের বেতন পরিশোধ করা হয়েছে — নিশ্চিত?', 'পরিশোধ হয়েছে'))) return;
       try {
         const d = await window.api('/api/admin/salary/alim/pay', {
           method: 'POST', headers: { 'content-type': 'application/json' },
@@ -3311,7 +3349,7 @@
       } catch (ex) { window.toast(ex.message, true); }
     });
     document.getElementById('purgeBtn').addEventListener('click', async () => {
-      if (!confirm('১ মাসের বেশি পুরোনো খাতার ছবি মুছে যাবে। নম্বর, মন্তব্য আর ফলাফল থেকে যাবে। নিশ্চিত তো?')) return;
+      if (!(await confirmModal('১ মাসের বেশি পুরোনো খাতার ছবি মুছে যাবে। নম্বর, মন্তব্য আর ফলাফল থেকে যাবে। নিশ্চিত তো?', 'মুছুন'))) return;
       try {
         const d = await window.api('/api/admin/photos/purge', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) });
         const msg = d.deleted ? `${bn(d.deleted)}টি পুরোনো ছবি মোছা হয়েছে।` : 'মোছার মতো পুরোনো ছবি নেই।';
@@ -3320,7 +3358,7 @@
       } catch (ex) { window.toast(ex.message, true); }
     });
     document.getElementById('purgeDataBtn').addEventListener('click', async () => {
-      if (!confirm('১ বছরের বেশি পুরোনো পরীক্ষা, তার প্রশ্ন, জমা দেওয়া উত্তর আর খাতার ছবি মুছে যাবে। রেজাল্ট Edufy-তে থাকে, এখান থেকে যাবে। ছাত্র-শিক্ষকের অ্যাকাউন্ট মোছা হবে না। নিশ্চিত তো?')) return;
+      if (!(await confirmModal('১ বছরের বেশি পুরোনো পরীক্ষা, তার প্রশ্ন, জমা দেওয়া উত্তর আর খাতার ছবি মুছে যাবে। রেজাল্ট Edufy-তে থাকে, এখান থেকে যাবে। ছাত্র-শিক্ষকের অ্যাকাউন্ট মোছা হবে না। নিশ্চিত তো?', 'মুছুন'))) return;
       try {
         const d = await window.api('/api/admin/data/purge', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) });
         const msg = (d.exams || d.attempts) ? `${bn(d.exams)}টি পরীক্ষা, ${bn(d.attempts)}টি জমা, ${bn(d.questions)}টি প্রশ্ন মোছা হয়েছে।` : 'মোছার মতো ১ বছরের পুরোনো তথ্য নেই।';
